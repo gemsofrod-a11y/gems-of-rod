@@ -152,6 +152,9 @@ object Pricing {
     const val GRID_DATE = "13/09/2026"
     /** €/g par métal (titre de la bague). */
     val metalPerGram = mapOf("jaune" to 90.50, "gris" to 90.50, "rose" to 90.50, "platine" to 49.75, "palladium" to 36.13, "argent" to 1.64)
+    /** Or : prix au gramme d'après le cours de l'or 18 ct saisi, ramené au titre (585 ‰ pour le 14 ct, 375 ‰ pour le 9 ct). */
+    val goldFineness = mapOf("jaune" to 750, "gris" to 750, "rose" to 750, "vert" to 750, "jaune14" to 585, "jaune9" to 375)
+    fun pricePerGram(metal: String, gold18: Double): Double? = goldFineness[metal]?.let { gold18 * it / 750 } ?: metalPerGram[metal]
     const val QUOTE_VALIDITY_DAYS = 15
     const val DEPOSIT_PERCENT = 30
 

@@ -378,9 +378,10 @@ internal fun ChatonPanel(m: EditorModel, cat: Catalog, state: EngineState, onPic
         else {
             Chips(state.prongChoices.map { it.toString() to "$it $unit" }, state.prongCount.toString()) { m.edit(r.with("prongs", it.toInt())) }
             if (set == "couronne") Text("Une couronne compte au moins 6 griffes.", color = C.text2, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
-            else if (state.prongChoices.first() > 3) Text("Au moins ${state.prongChoices.first()} : chaque pointe de la pierre a sa griffe.", color = C.text2, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+            else if (cut.pointed) Text("Une griffe en V sur chaque pointe de la pierre, les autres réparties en miroir.", color = C.text2, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
         }
     }
+    PartMetal(cat, r, r.at("head.metal") as? String) { m.edit(r.with("head.metal", it)) }
     Label("Halo"); Chips(listOf("0" to "Aucun", "1" to "1 halo", "2" to "2 halos"), r.int("halo", 1).toString()) { m.edit(r.with("halo", it.toInt())) }
 }
 

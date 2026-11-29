@@ -17,6 +17,9 @@ export const METALS = {
   rose: { color: 0xeeb29a, rough: 0.12, density: 15.2, label: 'Or rose 18 ct' },
   platine: { color: 0xd9dad8, rough: 0.10, density: 21.4, label: 'Platine 950' },
   palladium: { color: 0xcfcfcb, rough: 0.11, density: 12.0, label: 'Palladium 950' },
+  vert: { color: 0xe2d48c, rough: 0.12, density: 15.9, label: 'Or vert 18 ct' },
+  jaune14: { color: 0xeec46f, rough: 0.12, density: 13.1, label: 'Or jaune 14 ct' },
+  jaune9: { color: 0xe6c27a, rough: 0.13, density: 11.2, label: 'Or jaune 9 ct' },
   argent: { color: 0xf3f1ec, rough: 0.09, density: 10.4, label: 'Argent 925' },
 };
 
@@ -100,28 +103,51 @@ export function prongPlan(cutId, setting, n) {
   const cut = cutById(cutId), poly = cut.outline();
   let choices;
   if (cut.corners && poly.length <= 8) choices = [4];
-  else if (setting === 'couronne') choices = [6, 8, 10];
-  else choices = [3, 4, 5, 6, 8].filter(k => k >= Math.max(3, (cut.points || []).length));
+  else {
+    // formes à pointes : seulement les nombres qui donnent une griffe en face de chaque griffe (symétrie gauche/droite)
+    const pts = cut.points || [];
+    choices = (setting === 'couronne' ? [6, 8, 10] : [3, 4, 5, 6, 8]).filter(k => k >= Math.max(3, pts.length) && (!pts.length || mirrored(pointedSpots(poly, pts, k))));
+  }
   const count = choices.includes(n) ? n : choices.reduce((best, k) => Math.abs(k - n) < Math.abs(best - n) ? k : best, choices[0]);
   return { count, choices, fixed: choices.length === 1 };
 }
 
-// Où poser les griffes : n griffes réparties sur le contour ; chaque pointe de la pierre prend la
-// griffe la plus proche (griffe en V), les formes à coins ont une griffe par coin.
+// Formes à pointes (marquise, poire, cœur, trillion) : une griffe en V sur chaque pointe, puis les autres
+// réparties à intervalles réguliers entre deux pointes, proportionnellement à la place disponible.
+function pointedSpots(poly, points, n) {
+  const ang = p => Math.atan2(p[1], p[0]), at = a => byAngle(poly, 1, a + Math.PI / 2)[0];
+  const tips = points.map(q => supportPoint(poly, q[0], q[1])).sort((p, q) => ang(p) - ang(q));
+  const A = tips.map(ang), gaps = A.map((a, i) => (i + 1 < A.length ? A[i + 1] : A[0] + 2 * Math.PI) - a);
+  const m = Math.max(0, n - tips.length), share = gaps.map(g => g / (2 * Math.PI) * m), k = share.map(Math.floor);
+  // reste au plus grand reliquat ; à égalité, le premier (les nombres non symétriques sont écartés par prongPlan)
+  for (let left = m - k.reduce((x, y) => x + y, 0); left > 0; left--) {
+    let best = 0; share.forEach((v, i) => { if (v - k[i] > share[best] - k[best] + 1e-9) best = i; }); k[best]++; share[best] = k[best];
+  }
+  const out = tips.map(p => ({ p, v: true, tip: true }));
+  A.forEach((a, i) => { for (let j = 1; j <= k[i]; j++) out.push({ p: at(a + gaps[i] * j / (k[i] + 1)), v: false }); });
+  return out;
+}
+const mirrored = spots => spots.every(s => spots.some(o => Math.abs(o.p[0] + s.p[0]) < 0.02 && Math.abs(o.p[1] - s.p[1]) < 0.02));
+
+// Coin d'une forme à pans coupés (octogone) : deux sommets à égalité → la griffe au milieu du pan, pareil des deux côtés.
+function cornerPoint(poly, dx, dy) {
+  const d = p => p[0] * dx + p[1] * dy, best = Math.max(...poly.map(d)), tie = poly.filter(p => d(p) > best - 1e-6 * (Math.abs(best) + 1));
+  return [tie.reduce((a, p) => a + p[0], 0) / tie.length, tie.reduce((a, p) => a + p[1], 0) / tie.length];
+}
+
+// Pour les tests : les points d'appui des griffes d'une taille (contour normalisé).
+export const prongLayout = (cutId, n, setting = 'griffes') => { const cut = cutById(cutId); return prongSpots({ poly: cut.outline(), cut, w: 1, L: 1 }, n, setting).map(s => s.p); };
+
+// Où poser les griffes : n griffes réparties sur le contour ; les formes à pointes ont une griffe en V
+// sur chaque pointe et les autres réparties entre elles ; les formes à coins ont une griffe par coin.
 function prongSpots(S, n, setting) {
-  const poly = S.poly, ang = p => Math.atan2(p[1], p[0]);
+  const poly = S.poly;
   if (S.cut.corners && poly.length <= 8) {
     return [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([dx, dz]) =>
-      ({ p: supportPoint(poly, dx * S.w, dz * S.L), v: poly.length <= 4 || setting === 'griffes-v' }));
+      ({ p: cornerPoint(poly, dx * S.w, dz * S.L), v: poly.length <= 4 || setting === 'griffes-v' }));
   }
-  const spots = byAngle(poly, n, Math.PI / n).map(p => ({ p, v: setting === 'griffes-v' }));
-  for (const q of S.cut.points || []) {
-    const tip = supportPoint(poly, q[0], q[1]);
-    let best = -1, bd = 1e9;
-    spots.forEach((s, i) => { if (s.tip) return; let d = Math.abs(ang(s.p) - ang(tip)); d = Math.min(d, 2 * Math.PI - d); if (d < bd) { bd = d; best = i; } });
-    if (best >= 0) spots[best] = { p: tip, v: true, tip: true };
-  }
-  return spots;
+  if ((S.cut.points || []).length) return pointedSpots(poly, S.cut.points, n).map(s => ({ ...s, v: s.v || setting === 'griffes-v' }));
+  return byAngle(poly, n, Math.PI / n).map(p => ({ p, v: setting === 'griffes-v' }));
 }
 
 // Chaton complet en coordonnées locales. P : { id, label, S, gem, setting, prongs, girdleY, lowY, lowR, railY, halos, haloTube, t, H, top, e }
@@ -240,8 +266,20 @@ export function buildRing(cfg0, mats) {
   const add = (obj, stage, kind, name, tag = '') => {
     if (stage > cfg.stage) return;
     const picked = sel.some(s => tag === s || tag.startsWith(s + ':'));   // « prong:main:1 » ne sélectionne pas « prong:main:10 »
-    obj.traverse(o => { if (!o.isMesh) return; if (o.userData.overlay) { if (picked) o.visible = false; return; } parts.push({ mesh: o, stage, kind, name, tag, picked }); if (picked) o.material = kind === 'gem' ? mats.selGem : mats.sel; });
+    const mk = kind === 'metal' ? (metalOfTag(tag) || cfg.metal || 'jaune') : null;
+    obj.traverse(o => {
+      if (!o.isMesh) return; if (o.userData.overlay) { if (picked) o.visible = false; return; }
+      parts.push({ mesh: o, stage, kind, name, tag, picked, metal: mk });
+      if (picked) o.material = kind === 'gem' ? mats.selGem : mats.sel;
+      else if (mk && mats.metalOf && (o.material === mats.metal || o.material === mats.facetMetal)) o.material = mats.metalOf(mk, o.material === mats.facetMetal);
+    });
     target.add(obj);
+  };
+  // métal propre à une partie (chaton central, chaton ajouté, élément) ; sinon celui de la bague
+  const metalOfTag = tag => {
+    const id = tag.split(':')[1] || '';
+    const k = tag.startsWith('elem:') ? cfg.elements?.[+id - 1]?.metal : id === 'main' ? cfg.head?.metal : id.startsWith('side') ? cfg.sides?.[+id.slice(4) - 1]?.metal : null;
+    return METALS[k] ? k : null;
   };
   const { metal } = mats, stones = [];
   const accent = gemById(cfg.accentGem);
@@ -538,6 +576,16 @@ export function makeView(canvas, w, h, { metal = 'jaune', bg = null } = {}) {
     selGem: new THREE.MeshPhysicalMaterial({ color: 0xa9d2ff, emissive: 0x1d4f85, metalness: 0.8, roughness: 0.05, flatShading: true }),
   };
   mats.facetMetal = mats.metal.clone(); mats.facetMetal.flatShading = true;   // plaque miroir, rayons gravés
+  // une matière par métal (métal choisi élément par élément), créée à la demande
+  const cache = {};
+  mats.metalOf = (key, facet = false) => {
+    const id = key + (facet ? ':f' : '');
+    if (!cache[id]) {
+      const N = METALS[key] || M;
+      cache[id] = mats.metal.clone(); cache[id].color.setHex(N.color); cache[id].roughness = N.rough; cache[id].flatShading = facet;
+    }
+    return cache[id];
+  };
   const draw = camera => {
     r.setSize(w, h, false); r.setClearColor(0x000000, 0); r.render(scene, camera);
     const ctx = canvas.getContext('2d'); ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.drawImage(r.domElement, 0, 0, canvas.width, canvas.height);

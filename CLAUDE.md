@@ -456,7 +456,14 @@ seul morceau. Ajouts du 29/11/2026 (soir, demandes de Sébastien) : chaque parti
 ajouté se règle elle-même (pierre au choix dans tout le catalogue, taille, serti, griffes,
 rail haut, rail bas) ; pierres d'ornement posées une à une (grains, clos, griffes, étoilé,
 rang) ; bouton « Exporter » : plans PDF (vues cotées + nomenclature) et impression 3D en
-STL, 3MF ou OBJ.
+STL, 3MF ou OBJ. Ajouts du 29/11/2026 (nuit, demandes de Sébastien) : griffes toujours
+symétriques (formes à pointes : une griffe en V par pointe, les autres réparties en miroir,
+seuls les nombres symétriques proposés — marquise 4/6/8 ; octogone : griffe au milieu du pan
+coupé ; contrôlé par `npm test`) ; **métal au choix partie par partie** (chaton central,
+chaton ajouté, chaque élément : « comme la bague » ou argent 925, or jaune/gris/rose/vert
+18 ct, or jaune 14 et 9 ct, platine, palladium), poids et chiffrage par métal dans le
+rapport ; **miroir** sur chaque élément (« Dupliquer en symétrie » retourne aussi le motif) ;
+la bague remplit l'image de l'écran Rendu.
 
 ---
 

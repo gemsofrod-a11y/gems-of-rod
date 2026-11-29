@@ -6,7 +6,11 @@ import android.graphics.BitmapFactory
 import org.json.JSONObject
 
 /** Catalogue du moteur (assets/engine/catalog.json, généré par engine/scripts/catalog.mjs). */
-data class Cut(val id: String, val label: String, val family: String, val ratio: Double, val style: String)
+data class Cut(val id: String, val label: String, val family: String, val ratio: Double, val style: String,
+               val pointed: Boolean = false, val griffes: List<Int> = listOf(3, 4, 5, 6, 8), val couronne: List<Int> = listOf(6, 8, 10)) {
+    /** Nombres de griffes possibles pour ce serti (formes à pointes : seulement ceux qui restent symétriques). */
+    fun prongChoices(setting: String) = if (setting == "couronne") couronne else griffes
+}
 data class Gem(val id: String, val name: String, val group: String, val ri: Double, val sg: Double, val disp: Double, val mohs: Double, val look: String, val cut: String)
 data class Item(val id: String, val label: String)
 data class Metal(val id: String, val label: String, val density: Double)
@@ -41,12 +45,17 @@ class Catalog(
     fun cut(id: String) = cuts.firstOrNull { it.id == id } ?: cuts.first()
     fun label(list: List<Item>, id: String) = list.firstOrNull { it.id == id }?.label ?: id
     fun metal(id: String) = metals.firstOrNull { it.id == id } ?: metals.first()
+    /** Vrai si une partie (chaton, élément) a un autre métal que la bague. */
+    fun otherMetals(r: Ring): Boolean { val b = r.str("metal", "jaune")
+        return ((r.at("head.metal") as? String) ?: b) != b || (r.sides + r.elements).any { it.optString("metal").let { m -> m.isNotBlank() && m != b } } }
 
     companion object {
+        private fun ints(a: org.json.JSONArray?) = a?.let { (0 until it.length()).map { i -> it.getInt(i) } }?.takeIf { it.isNotEmpty() }
         fun parse(text: String): Catalog {
             val o = JSONObject(text)
             fun items(k: String) = o.getJSONArray(k).let { a -> (0 until a.length()).map { a.getJSONObject(it).let { j -> Item(j.getString("id"), j.getString("label")) } } }
-            val cuts = o.getJSONArray("cuts").let { a -> (0 until a.length()).map { a.getJSONObject(it).let { j -> Cut(j.getString("id"), j.getString("label"), j.getString("family"), j.getDouble("ratio"), j.getString("style")) } } }
+            val cuts = o.getJSONArray("cuts").let { a -> (0 until a.length()).map { a.getJSONObject(it).let { j -> Cut(j.getString("id"), j.getString("label"), j.getString("family"), j.getDouble("ratio"), j.getString("style"), j.optBoolean("pointed"),
+                ints(j.optJSONObject("prongs")?.optJSONArray("griffes")) ?: listOf(3, 4, 5, 6, 8), ints(j.optJSONObject("prongs")?.optJSONArray("couronne")) ?: listOf(6, 8, 10)) } } }
             val gems = o.getJSONArray("gems").let { a -> (0 until a.length()).map { a.getJSONObject(it).let { j ->
                 Gem(j.getString("id"), j.getString("name"), j.getString("group"), j.getDouble("ri"), j.getDouble("sg"), j.getDouble("disp"), j.getDouble("mohs"), j.getString("look"), j.getString("cut")) } } }
             val groups = o.getJSONArray("groups").let { a -> (0 until a.length()).map { a.getString(it) } }

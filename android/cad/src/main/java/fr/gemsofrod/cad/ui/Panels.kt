@@ -124,7 +124,7 @@ internal fun ElementsPanel(m: EditorModel, cat: Catalog, withChatons: Boolean, o
         Text("  Ajouter un élément (${cat.motifs.size} motifs)", color = Color(0xFF1A1408), fontSize = 14.sp)
     }
     if (withChatons) AddChatons(m)
-    if (r.elements.isEmpty()) Text("Aucun élément posé. Touchez « Ajouter un élément », choisissez une feuille, une fleur… puis placez-la avec les flèches.", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+    if (r.elements.isEmpty() && r.sides.isEmpty()) Text("Aucun élément posé. Touchez « Ajouter un élément », choisissez une feuille, une fleur… puis placez-la avec les flèches.", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
     else {
         Label("Éléments posés · touchez pour régler")
         r.elements.forEachIndexed { k, e ->
@@ -198,6 +198,10 @@ internal fun ElementEditor(m: EditorModel, cat: Catalog, onPicker: (String) -> U
     ElementSize(m, k)
     if (mo.id != "boule") ElementThick(m, k)
     ElementTilt(m, k)
+    if (!isStoneMotif(mo.id)) {
+        Label("Miroir")
+        Chips(listOf("non" to "Normal", "oui" to "Retourné en miroir"), if (e.optBoolean("mirror")) "oui" else "non") { m.edit(m.ring.withElement(k, "mirror", if (it == "oui") true else null)) }
+    }
     if (mo.id == "fleur" || mo.id == "marguerite") {
         Label("Pétales")
         val opts = if (mo.id == "fleur") listOf(4, 5, 6, 8) else listOf(8, 10, 12, 16)
@@ -212,10 +216,12 @@ internal fun ElementEditor(m: EditorModel, cat: Catalog, onPicker: (String) -> U
             PickRow("Pierre du cœur", g.name, Thumbs.get(LocalContext.current, "gems", g.id)) { onPicker("elemGem:$k") }
         }
     }
+    PartMetal(cat, m.ring, e.optString("metal").ifEmpty { null }) { m.edit(m.ring.withElement(k, "metal", it)) }
     Row(Modifier.padding(top = 10.dp)) { Chip("+ Ajouter un élément", false) { onPicker("motif") } }
     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Chip("Dupliquer en symétrie", false) {
-            val c = JSONObject(e.toString()).put("th", -e.num("th", 0.0)).put("rot", 180 - e.num("rot", 0.0)).put("label", e.optString("label") + " (symétrie)")
+            // vraie symétrie : position et angle opposés, et motif retourné (une feuille qui penche à gauche penchera à droite)
+            val c = JSONObject(e.toString()).put("th", -e.num("th", 0.0)).put("rot", 180 - e.num("rot", 0.0)).put("mirror", !e.optBoolean("mirror")).put("label", e.optString("label") + " (symétrie)")
             m.edit(m.ring.withElements(m.ring.elements + c)); m.pick("elem:${m.ring.elements.size}", c.optString("label"))
         }
         Chip("Dupliquer", false) {
@@ -267,6 +273,7 @@ internal fun SideEditor(m: EditorModel, cat: Catalog, onPicker: (String) -> Unit
     ValueSlider("Position sur l’anneau", Math.toDegrees(s.optDouble("th", 0.0)), -150.0..150.0, "° du sommet", 0, step = 1.0) { m.hSet("th", Math.toRadians(it)) }
     SideStonePanel(m, cat, onPicker)
     ChatonParts(m, top = true, low = true)
+    PartMetal(cat, m.ring, s.optString("metal").ifEmpty { null }) { m.hSet("metal", it) }
     Row(Modifier.padding(top = 8.dp)) { Chip("Retirer ce chaton", false) { val r = m.ring; m.pick("", ""); m.edit(r.withSides(r.sides.filterIndexed { i, _ -> i != k })) } }
 }
 
@@ -281,8 +288,18 @@ internal fun SideStonePanel(m: EditorModel, cat: Catalog, onPicker: (String) -> 
     val set = s.optString("setting", "griffes")
     Label("Serti"); Chips(cat.settings.filter { it.id !in listOf("tension", "invisible", "illusion") }.map { it.id to it.label }, set) { m.hSet("setting", it) }
     if (set.startsWith("griff") || set == "couronne") {
-        Label("Griffes"); Chips((if (set == "couronne") listOf(6, 8, 10) else listOf(3, 4, 5, 6, 8)).map { it.toString() to "$it" }, s.optInt("prongs", 4).toString()) { m.hSet("prongs", it.toInt()) }
+        // mêmes nombres que le moteur : sur une marquise, un nombre pair, pour une griffe en face de chaque griffe
+        val ch = cut.prongChoices(set); val n = s.optInt("prongs", 4).let { p -> ch.minByOrNull { kotlin.math.abs(it - p) } ?: p }
+        Label("Griffes"); Chips(ch.map { it.toString() to "$it" }, n.toString()) { m.hSet("prongs", it.toInt()) }
+        if (cut.pointed) Text("Une griffe en V sur chaque pointe, les autres réparties en miroir.", color = C.text2, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
     }
+}
+
+/** Métal d'une partie (élément, chaton) : celui de la bague, ou un autre métal fondu à part puis soudé. */
+@Composable
+internal fun PartMetal(cat: Catalog, ring: Ring, current: String?, onSet: (String?) -> Unit) {
+    Label("Métal de cette partie")
+    Chips(listOf("" to "Comme la bague (${cat.metal(ring.str("metal", "jaune")).label})") + cat.metals.map { it.id to it.label }, current ?: "") { onSet(it.ifEmpty { null }) }
 }
 
 /** Largeur de la pierre sélectionnée : pierre centrale (center) ou pierre d'un chaton ajouté (d). */
