@@ -81,9 +81,8 @@ class Ring(private val o: JSONObject = JSONObject()) {
         fun signet() = default().with("mode", "chevaliere").with("shankStyle", "chevaliere").with("halo", 0).with("pave", false)
             .with("signet", JSONObject().put("shape", "ovale").put("w", 11.0).put("l", 13.0).put("h", 2.4).put("bevel", 0.7).put("face", "gravure").put("text", "GR")
                 .put("font", "serif").put("textMode", "creux").put("mirror", false).put("textSize", 0.85).put("depth", 0.45).put("gem", "onyx").put("cut", "cabochon-ovale").put("stoneD", 7.0))
-        /** Création libre : un anneau effilé, une fleur sertie entre deux feuilles, à compléter. */
-        fun free() = default().with("mode", "libre").with("shankStyle", "effile").with("halo", 0).with("pave", false)
-            .withElements(listOf(element("fleur", 0.0, "Fleur"), element("feuille", 0.45, "Feuille droite").put("rot", -20), element("feuille", -0.45, "Feuille gauche").put("rot", 200)))
+        /** Création libre : un anneau seul ; chaque élément s'ajoute ensuite à la demande (demande de Sébastien). */
+        fun free() = default().with("mode", "libre").with("shankStyle", "effile").with("halo", 0).with("pave", false).withElements(emptyList())
         fun element(type: String, th: Double, label: String): JSONObject = JSONObject().put("type", type).put("th", th).put("label", label)
         fun stageNames(mode: String) = when (mode) {
             "chevaliere" -> listOf("Plateau", "Corps", "Gravure et décor")

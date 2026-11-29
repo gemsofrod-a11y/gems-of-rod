@@ -28,7 +28,7 @@ function ring(cfg, cam, w = 120, h = 104) {
 }
 const ISO = { pos: [36, 24, 32], look: [0, 1.6, 0], fov: 34 }, HEAD = r => ({ pos: [11, 13, 15], look: [0, r.G.headY - 1.2, 0], fov: 36 }), SIDE = { pos: [26, 20, 12], look: [3.2, 7, 0], fov: 26 };
 const only = location.hash.slice(1);                 // #motifs,plateaux : ne refaire que ces catalogues
-const want = k => !only || only.split(',').includes(k);
+const want = k => !only || only.split('=')[0].split(',').includes(k);
 if (want('cuts')) for (const cut of CUTS) out.push(['cuts/' + cut.id, stone(gemById(cut.style === 'pearl' ? 'perle-akoya' : cut.style === 'cabochon' ? 'saphir-etoile' : 'diamant'), cut.id)]);
 if (want('gems')) for (const gem of GEMS) out.push(['gems/' + gem.id, stone(gem, gem.cut, 96, 84)]);
 if (want('shanks')) for (const [id] of SHANKS) out.push(['shanks/' + id, ring({ shankStyle: id, gem2: 'saphir', halo: 0, pave: id === 'eternite', accent: id === 'eternite' ? 'rail' : 'grains', setting: id === 'chevaliere' ? 'clos-ras' : 'griffes', center: id === 'chevaliere' ? 5 : 5.5, gem: id === 'chevaliere' ? 'onyx' : 'diamant', cut: id === 'chevaliere' ? 'cabochon-ovale' : 'rond' }, ISO)]);
@@ -45,6 +45,10 @@ if (want('templates')) for (const [id, cfg] of T) out.push(['templates/' + id, r
 // motifs posés sur un anneau fin, vus de près ; plateaux de chevalière vus de dessus en biais
 const [BW, BH] = location.search.includes('big') ? [480, 416] : [120, 104];   // ?big : gros plans de contrôle
 const CLOSE = { pos: [5.5, 21, 9.5], look: [0, 10.4, 0], fov: 30 };
-if (want('motifs')) for (const [id] of MOTIFS) out.push(['motifs/' + id, ring({ mode: 'libre', shankStyle: 'droit', halo: 0, pave: false, elements: [{ type: id, th: 0 }] }, CLOSE, BW, BH)]);
+// cadrage sur le motif lui-même (une branche de 10 mm et une boule de 1,6 mm doivent remplir la vignette)
+const FIT = r => { const b = new THREE.Box3(); r.parts.filter(p => p.tag.startsWith('elem:')).forEach(p => b.expandByObject(p.mesh)); const c = b.getCenter(new THREE.Vector3()), k = Math.max(3.2, b.getSize(new THREE.Vector3()).length());
+  return { pos: [c.x + k * 0.55, c.y + k * 1.45, c.z + k * 1.0], look: c.toArray(), fov: 30 }; };
+const ONLY_IDS = (location.hash.split('=')[1] || '').split('+').filter(Boolean);
+if (want('motifs')) for (const [id] of MOTIFS.filter(([i]) => !ONLY_IDS.length || ONLY_IDS.includes(i))) out.push(['motifs/' + id, ring({ mode: 'libre', shankStyle: 'droit', halo: 0, pave: false, elements: [{ type: id, th: 0 }] }, FIT, BW, BH)]);
 if (want('plateaux')) for (const [id] of PLATEAUX) out.push(['plateaux/' + id, ring({ mode: 'chevaliere', shankStyle: 'chevaliere', halo: 0, pave: false, signet: { shape: id, text: '', ...(id === 'rectangle' ? { w: 10, l: 14 } : {}) } }, { pos: [17, 40, 28], look: [0, 10, 0], fov: 32 }, BW, BH)]);
 window.__thumbs = out; document.body.dataset.ready = '1';

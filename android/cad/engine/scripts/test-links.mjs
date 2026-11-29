@@ -21,11 +21,12 @@ function solid(ring) {
   }
   return wasm.Manifold.union(list);
 }
+// métal fusionné : un seul morceau (les miettes de volume nul laissées par la fusion ne comptent pas)
 function run(label, cfg, expectOK = true, stl = false, check) {
   n++;
   const ring = buildRing({ ...DEFAULT, ...cfg }, mats), L = checkLinks(ring.parts), ok = !L.floating.length;
   if (ok !== expectOK) bad.push(`${label} : ${ok ? 'relié (attendu flottant)' : [...new Set(L.floating.map(p => p.name))].join(', ')}`);
-  if (stl) { try { const u = solid(ring); if (u.isEmpty() || u.genus() < 0) throw new Error('solide vide'); } catch (e) { bad.push(`${label} : métal non étanche (${e.message || e})`); } }
+  if (stl) { try { const u = solid(ring); if (u.isEmpty()) throw new Error('solide vide'); const k = u.decompose().filter(c => c.volume() > 0.01).length; if (k !== 1) throw new Error(`${k} morceaux après fusion`); } catch (e) { bad.push(`${label} : métal non étanche (${e.message || e})`); } }
   if (check) { const why = check(ring); if (why) bad.push(`${label} : ${why}`); }
 }
 const cuts = ['rond', 'ovale', 'coussin', 'princesse', 'radiant', 'emeraude', 'asscher', 'poire', 'marquise', 'coeur', 'trillion', 'baguette', 'ancienne', 'rose', 'cabochon-ovale'];
@@ -85,11 +86,20 @@ for (const [shape] of PLATEAUX) {
 }
 run('chevalière pavée, corps droit', { ...CHEV, shankStyle: 'droit', pave: true, signet: { text: 'M' } }, true, true);
 // Création libre : chaque motif sur quatre corps, seul puis à plusieurs, tout relié et fusionnable.
-for (const [type] of MOTIFS) for (const st of ['droit', 'effile', 'fendu', 'chevaliere'])
-  run(`motif ${type} · ${st}`, { mode: 'libre', shankStyle: st, halo: 0, pave: false, elements: [{ type, th: 0.1, rot: 30 }] }, true, st === 'effile');
+let nMotifs = 0;
+for (const [type] of MOTIFS) for (const st of ['droit', 'effile', 'fendu', 'chevaliere']) {
+  nMotifs++; run(`motif ${type} · ${st}`, { mode: 'libre', shankStyle: st, halo: 0, pave: false, elements: [{ type, th: 0.1, rot: 30 }] }, true, st === 'effile');
+}
+// Déplacement et rotation libres (flèches et anneaux du gizmo) : un petit déplacement garde tout soudé,
+// un motif tourné reste fusionnable ; soulevé de 3 mm, il doit être signalé flottant.
+run('motif déplacé et tourné', { mode: 'libre', shankStyle: 'effile', halo: 0, pave: false, elements: [{ type: 'papillon', th: 0.3, off: [0.4, 0, 0.6], rot3: [0, 35, 8] }] }, true, true);
+run('deux fleurs indépendantes', { mode: 'libre', shankStyle: 'effile', halo: 0, pave: false, elements: [{ type: 'fleur', th: 0, rot3: [0, 20, 0] }, { type: 'fleur', th: 0.6, off: [0, 0, 0.8] }] }, true, true, r => r.stones.length === 2 ? null : 'deux pierres attendues');
+run('motif soulevé', { mode: 'libre', shankStyle: 'effile', halo: 0, pave: false, elements: [{ type: 'feuille', th: 0, off: [0, 3, 0] }] }, false);
+run('chaton tourné', { halo: 0, pave: false, head: { rot: [0, 45, 0], stoneRot: [0, 20, 0] } }, true, true);
+run('chaton ajouté tourné', { shankStyle: 'effile', halo: 0, pave: false, sides: [{ th: 0.6, d: 3.5, rot: [0, 30, 6] }] }, true, true);
 run('composition libre', { mode: 'libre', shankStyle: 'effile', pave: true, elements: [{ type: 'fleur', th: 0 }, { type: 'feuille', th: 0.45, rot: -20 }, { type: 'feuille', th: -0.45, rot: 200 }, { type: 'volute', th: 0.9 }],
   sides: [{ th: -1, d: 3 }] }, true, true, r => r.stones.length >= 2 ? null : 'pierres manquantes');   // fleur sertie + chaton ajouté (les motifs laissent peu de place au pavé)
 run('motif décollé', { mode: 'libre', shankStyle: 'droit', halo: 0, pave: false, elements: [{ type: 'coeur', th: 0, h: 1.5 }] }, false);
-console.log(`${n} cas testés (dont ${nProngs} sur le nombre de griffes, ${nSmooth} sur la courbure), ${bad.length} anomalie(s)`);
+console.log(`${n} cas testés (dont ${nProngs} sur le nombre de griffes, ${nSmooth} sur la courbure, ${nMotifs} sur les ${MOTIFS.length} motifs), ${bad.length} anomalie(s)`);
 bad.forEach(b => console.log('  ✗ ' + b));
 process.exit(bad.length ? 1 : 0);

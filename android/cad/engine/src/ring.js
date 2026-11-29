@@ -48,6 +48,8 @@ export { profilePt };
 
 // Réglages d'édition (tous facultatifs) : thick, follow, shankBend, head { off, top, bottom, prongR, len, bend, stoneOff, prong },
 // sides [{ th, d, cut, gem, prongs, setting, off, … }], select (préfixes surlignés), noHead.
+// Rotation libre (degrés autour de X, Y, Z du monde), réglée à la souris ou au doigt par les anneaux du gizmo.
+export const rotQ = r => new THREE.Quaternion().setFromEuler(new THREE.Euler(...(r || [0, 0, 0]).map(d => d * Math.PI / 180), 'XYZ'));
 const geoCache = new Map(), roundGeo = d => { if (!geoCache.has(d)) geoCache.set(d, gemGeometry(cutById('rond'), d)); return geoCache.get(d); };
 const styleOf = cfg => ({ ...cfg, topT: cfg.shankStyle === 'chevaliere' ? 2.4 : cfg.topT,
   // chevalière : les épaules s'élargissent jusqu'à la largeur du plateau
@@ -140,16 +142,19 @@ function chaton(P, mats, add) {
       add(rod(new THREE.Vector3(-half, yb, k * s3), new THREE.Vector3(half, yb, k * s3), 0.18, metal), P.stage || 1, 'metal', P.label + ' · treillis', `top:${P.id}`);
     }
   } else {
-    const stone = mats.stone(S.geo, gem, S.w); stone.position.set(0, P.girdleY, 0).add(so);
+    const stone = mats.stone(S.geo, gem, S.w); stone.position.set(0, P.girdleY, 0).add(so); if (H.stoneRot) stone.quaternion.copy(rotQ(H.stoneRot));
     add(stone, P.stage || 1, 'gem', P.label + ' · pierre', `stone:${P.id}`); placed.push(S.w);
   }
   const ring = (k, y) => P.outline.map(p => new THREE.Vector3(p.x * k, y, p.z * k));
   const dir = p => new THREE.Vector3(p[0] * S.w / 2, 0, p[1] * S.L / 2);
   const railK = 0.82 * (H.top || 1), r0 = (H.prongR || 0.36) + t / 2;
+  let bezelY = null;                                   // hauteur du muret de serti clos (les ponts du halo y partent)
   if (pearl) {                                         // perle : coupelle + tige
     const R = S.w / 2, yc = P.girdleY - 0.6 * R, rc = Math.sqrt(R * R - (0.6 * R) ** 2);
     const cup = P.outline.map(p => new THREE.Vector3(p.x / (S.w / 2) * rc, yc, p.z / (S.L / 2) * rc));
-    add(wall(cup, 0.4 + t / 2, P.lowY, yc + 0.15, metal), P.stage || 1, 'metal', P.label + ' · coupelle', `top:${P.id}`);
+    add(new THREE.Mesh(new THREE.CylinderGeometry(rc + 0.3 + t / 2, 0.9 + t / 2, 0.95, 40).scale(1, 1, S.L / S.w).translate(0, yc - 0.325, 0), metal), P.stage || 1, 'metal', P.label + ' · coupelle', `top:${P.id}`);   // coupelle pleine, soudée à la tige
+    // tige centrale : de l'intérieur du corps jusque dans la perle (la coupelle seule ne touchait que la perle)
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.55 + t / 2, 0.75 + t / 2, yc + 0.5 - (P.lowY - 0.6), 24).translate(0, (yc + 0.5 + P.lowY - 0.6) / 2, 0), metal), P.stage || 1, 'metal', P.label + ' · tige', `top:${P.id}`);
     return placed;
   }
   if (set === 'tension') return placed;                // tenue par les bouts du corps
@@ -161,14 +166,16 @@ function chaton(P, mats, add) {
     // plaque miroir facettée autour d'une petite pierre : elle paraît plus grande
     const R = S.w / 2, g = P.girdleY, lat = new THREE.LatheGeometry([new THREE.Vector2(R * 0.55, g - 0.1), new THREE.Vector2(R * 1.75, g - 0.3), new THREE.Vector2(R * 1.75, g - 0.75),
       new THREE.Vector2(R * 0.5, g - 0.95), new THREE.Vector2(R * 0.55, g - 0.1)], 12);
+    lat.scale(1, 1, S.L / S.w);                        // plaque étirée comme la pierre (ovale, marquise, émeraude…)
     add(new THREE.Mesh(orient(lat), mats.facetMetal), P.stage || 1, 'metal', P.label + ' · plaque miroir', `top:${P.id}`);
-    for (let k = 0; k < 4; k++) { const q = P.outline[k * 16 + 8]; add(ball(q.clone().addScaledVector(q.clone().normalize(), 0.05).setY(g + 0.12), 0.2 + t / 2, metal), P.stage || 1, 'metal', P.label + ' · grain', `prong:${P.id}`); }   // grains sur le contour réel
+    for (let k = 0; k < 4; k++) { const q = P.outline[k * 16 + 8]; add(ball(q.clone().addScaledVector(q.clone().normalize(), 0.05).setY(g - 0.05), 0.25 + t / 2, metal), P.stage || 1, 'metal', P.label + ' · grain', `prong:${P.id}`); }   // grains sur le contour réel
     lowRail();
     for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; post(new THREE.Vector3(Math.cos(a) * R * 1.2, g - 0.6, Math.sin(a) * R * 1.2), `prong:${P.id}`); }
   } else if (set === 'clos' || set === 'clos-ras' || set === 'invisible') {
     // collerette courte qui entoure le rondiste, portée par 4 montants sur le rail bas
     const crown = set === 'invisible' ? S.crown / 3 : S.crown, pv = set === 'invisible' ? S.pav / 3 : S.pav;
     const y1 = P.girdleY + crown * (set === 'clos-ras' ? 0.15 : 0.35), y0 = P.girdleY - Math.min(1.2, 0.4 * pv) - (set === 'invisible' ? 0.3 : 0);
+    bezelY = [y0, y1];
     add(wall(P.outline.map(p => p.clone().add(so.clone().setY(0))), P.e + t / 2, y0, y1, metal, 0, 1, 0.3), P.stage || 1, 'metal', P.label + ' · serti clos', `top:${P.id}`);
     lowRail();
     for (const sp of prongSpots(S, 4, 'griffes')) post(dir(sp.p).addScaledVector(dir(sp.p).normalize(), P.e / 2).setY(y0 + 0.1), `prong:${P.id}`);
@@ -176,9 +183,9 @@ function chaton(P, mats, add) {
     lowRail();
     const spots = prongSpots(S, prongPlan(S.cut.id, set, P.prongs).count, set);
     // rail haut : suit la forme ; en couronne, il ondule et monte vers chaque griffe
-    let railPts = ring(railK, P.railY);
+    let railPts = ring(railK, P.railY), crownHi = null;
     if (set === 'couronne') {
-      const peaks = spots.map(s => Math.atan2(s.p[1] * S.L, s.p[0] * S.w)), hi = P.girdleY - 0.35;
+      const peaks = spots.map(s => Math.atan2(s.p[1] * S.L, s.p[0] * S.w)); crownHi = P.girdleY - 0.35; const hi = crownHi;
       railPts = railPts.map(p => { const a = Math.atan2(p.z, p.x); const w = Math.max(...peaks.map(pk => { let da = Math.abs(a - pk); da = Math.min(da, 2 * Math.PI - da); return Math.exp(-((da / 0.32) ** 2)); })); return p.setY(P.railY + (hi - P.railY) * w); });
     }
     add(tube(railPts, (H.railR || 0.3) + t / 2, metal, true), P.stage || 1, 'metal', P.label + ' · rail haut', `top:${P.id}`);
@@ -197,7 +204,7 @@ function chaton(P, mats, add) {
           const b = base.clone().addScaledVector(tg, dt), ou = b.clone().normalize();
           const p0 = ou.clone().multiplyScalar(P.lowR).setY(P.lowY);
           const po = new THREE.Vector3(...(o.off || [0, 0, 0]));          // griffe déplacée seule : le pied reste sur le rail bas
-          const p1 = b.clone().multiplyScalar(railK).setY(P.railY).addScaledVector(po, 0.5);
+          const p1 = b.clone().multiplyScalar(railK).setY(crownHi ?? P.railY).addScaledVector(po, 0.5);   // en couronne : la griffe passe par le sommet du rail
           const tipIn = 0.3 * (len - 1);
           const p2 = b.clone().addScaledVector(ou, 0.08 - tipIn).setY(P.girdleY + 0.22 + 0.25 * (len - 1)).add(so).add(po);
           const pts = [p0, p0.clone().lerp(p1, 0.5).addScaledVector(ou, bend), p1, p1.clone().lerp(p2, 0.5).addScaledVector(ou, bend * 0.7), p2];
@@ -219,7 +226,7 @@ function chaton(P, mats, add) {
     for (const h of P.halos) add(tube(h.ring.map(p => p.clone().setY(h.frameY)), P.haloTube, metal, true), P.stage || 1, 'metal', P.label + ' · siège de halo', `halo:${P.id}`);
     const last = P.halos[P.halos.length - 1], nb = Math.max(4, P.prongs);
     for (let k = 0; k < nb; k++) {                    // ponts galerie → sièges de halo, entre deux griffes
-      const i = Math.round((k + 0.5) / nb * 64 + 8) % 64, from = ['clos', 'clos-ras', 'invisible'].includes(set) ? P.outline[i].clone().multiplyScalar(1).setY(last.frameY) : P.outline[i].clone().multiplyScalar(railK * 0.95).setY(P.railY);
+      const i = Math.round((k + 0.5) / nb * 64 + 8) % 64, from = bezelY ? P.outline[i].clone().addScaledVector(P.outline[i].clone().normalize(), P.e / 2).setY(Math.min(Math.max(last.frameY, bezelY[0] + 0.15), bezelY[1] - 0.1)) : P.outline[i].clone().multiplyScalar(railK * 0.95).setY(P.railY);
       add(rod(from, last.ring[i].clone().setY(last.frameY), 0.34 + t / 2, metal), P.stage || 1, 'metal', P.label + ' · pont de halo', `halo:${P.id}`);
     }
   }
@@ -244,6 +251,10 @@ export function buildRing(cfg0, mats) {
 
   // ---------- 1. Chaton central ----------
   const head = new THREE.Group(); head.position.copy(G.off); group.add(head);
+  if (cfg.head?.rot) {                                   // chaton (ou plateau) tourné autour de son centre
+    const q = rotQ(cfg.head.rot), P = new THREE.Vector3(0, G.headY, 0);
+    head.quaternion.copy(q); head.position.add(P.clone().sub(P.clone().applyQuaternion(q)));
+  }
   const setting = style === 'tension' ? 'tension' : cfg.setting;
   if (!noHead) {
     target = head;
@@ -295,7 +306,7 @@ export function buildRing(cfg0, mats) {
     const tops = shank.map(f => surf(f, Sd.th)), n = tops[0].n, top = tops.reduce((m, q) => m.add(q.top), new THREE.Vector3()).multiplyScalar(1 / tops.length);
     const span = tops.length > 1 ? tops[0].top.distanceTo(tops[1].top) / 2 + 0.25 : 0;
     const S = stoneInfo(Sd.cut || 'rond', Sd.d), pd = S.pav;
-    const g = new THREE.Group(); g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n);
+    const g = new THREE.Group(); g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n).premultiply(rotQ(Sd.rot));
     g.position.copy(top).add(new THREE.Vector3(...(Sd.off || [0, 0, 0]))); group.add(g); target = g;
     const girdleY = pd + 0.35 + t, outline = byAngle(S.poly, 64).map(p => new THREE.Vector3(p[0] * S.w / 2, 0, p[1] * S.L / 2));
     chaton({ id: 'side' + (k + 1), stage: ST.side, label: Sd.label || `Chaton ${k + 2}`, S, gem: Sd.gem || cfg.gem, setting: Sd.setting || 'griffes', prongs: Sd.prongs || 4, girdleY,
@@ -316,13 +327,18 @@ export function buildRing(cfg0, mats) {
     const p0 = shank[0](E.th || 0), c = new THREE.Vector3(p0.dx || 0, p0.dy || 0, 0);
     const at = { R: Math.hypot(top.x - c.x, top.y - c.y), phi: E.th || 0, dx: c.x, dy: c.y, z0: top.z };
     const name = E.label || `Élément ${k + 1}`;
+    // déplacement et rotation libres (flèches X, Y, Z et anneaux du gizmo), autour du point de pose
+    const pivot = top.clone().add(new THREE.Vector3(0, 0, E.z || 0));
+    const free = new THREE.Matrix4().makeTranslation(...pivot.clone().add(new THREE.Vector3(...(E.off || [0, 0, 0]))).toArray())
+      .multiply(new THREE.Matrix4().makeRotationFromQuaternion(rotQ(E.rot3))).multiply(new THREE.Matrix4().makeTranslation(...pivot.clone().negate().toArray()));
     for (const p of placeMotif(motifParts(E, mats), E, at)) {
+      p.obj.applyMatrix4(free);
       add(p.obj, ST.motif, p.kind, `${name} · ${p.name.split(' · ').pop()}`, `elem:${k + 1}`);
       if (p.stone) stones.push(p.stone);
     }
     // corps à plusieurs branches : un pont sous le motif les relie, le motif ne tombe pas dans l'écart
     if (tops.length > 1) {
-      const sink = q => q.top.clone().addScaledVector(q.n, -0.35).add(new THREE.Vector3(0, 0, Math.sign(q.top.z - top.z) * 0.2));
+      const sink = q => q.top.clone().addScaledVector(q.n, -0.2).add(new THREE.Vector3(0, 0, Math.sign(q.top.z - top.z) * 0.2));   // dépasse de 0,25 mm : le motif s'y soude
       add(rod(sink(tops[0]), sink(tops[1]), 0.45 + t / 2, metal), ST.motif, 'metal', `${name} · pont`, `elem:${k + 1}`);
     }
   });
@@ -364,12 +380,17 @@ export function buildRing(cfg0, mats) {
           s.position.copy(top).add(new THREE.Vector3(0, 0, zr)).addScaledVector(n, star ? -accentGeo(d).userData.crown - 0.02 : -0.12 * d); s.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n);
           add(s, 3, 'gem', 'Pierre d’accompagnement', `pavestone:${stones.length}`); stones.push(d);
           if (star) {                                     // métal rabattu autour de la pierre + 6 rayons gravés
-            const ringM = new THREE.Mesh(new THREE.TorusGeometry(d / 2 + 0.02, 0.07, 8, 32), metal); ringM.position.copy(top); ringM.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+            const half = surf(f, th).p.a;                 // demi-largeur du corps ici : les rayons restent dans le métal
+            const drop = u => 0.06 + 0.5 * (Math.min(1, Math.abs(u) / half)) ** 2.2;   // le dessus bombé descend vers les bords
+            const ringM = new THREE.Mesh(new THREE.TorusGeometry(d / 2 + 0.02, 0.09, 8, 32), metal); ringM.position.copy(top).addScaledVector(n, -0.06); ringM.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
             add(ringM, 3, 'metal', 'Serti étoilé', 'grain');
             const t1 = new THREE.Vector3(Math.cos(th), -Math.sin(th), 0), t2 = new THREE.Vector3(0, 0, 1);
             for (let k = 0; k < 6; k++) {
-              const a = k * Math.PI / 3, dr = t1.clone().multiplyScalar(Math.cos(a)).addScaledVector(t2, Math.sin(a)), ray = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.07), mats.facetMetal);
-              ray.position.copy(top).addScaledVector(dr, d / 2 + 0.3); ray.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(dr, n, dr.clone().cross(n)));
+              const a = k * Math.PI / 3, dr = t1.clone().multiplyScalar(Math.cos(a)).addScaledVector(t2, Math.sin(a));
+              const dist = Math.min(d / 2 + 0.25, Math.abs(Math.sin(a)) > 0.1 ? (half - 0.2) / Math.abs(Math.sin(a)) : 9), len = Math.max(0.2, Math.min(0.5, 2 * (dist - d / 2)));
+              const ray = new THREE.Mesh(new THREE.BoxGeometry(len, 0.1, 0.08), mats.facetMetal);
+              ray.position.copy(top).addScaledVector(dr, dist).addScaledVector(n, -drop(Math.sin(a) * dist));   // rayon gravé, affleurant dans le métal
+              ray.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(dr, n, dr.clone().cross(n)));
               add(ray, 3, 'metal', 'Serti étoilé', 'grain');
             }
           }
@@ -417,34 +438,36 @@ function touches(A, B, eps) {
   return false;
 }
 export function checkLinks(parts, eps = 0.02) {
-  const W = parts.map(p => worldBVH(p.mesh));
+  // Le métal doit former un seul bloc par lui-même ; une pierre ne soude rien : elle doit seulement
+  // toucher ce bloc. (Avant, deux pièces qui ne se touchaient que par une pierre passaient pour reliées.)
+  const W = parts.map(p => worldBVH(p.mesh)), isMetal = i => parts[i].kind === 'metal';
   const parent = parts.map((_, i) => i), find = i => parent[i] === i ? i : (parent[i] = find(parent[i]));
   const near = (i, j) => W[i].box.clone().expandByScalar(eps).intersectsBox(W[j].box);
-  for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) {
+  const metal = parts.map((_, i) => i).filter(isMetal), others = parts.map((_, i) => i).filter(i => !isMetal(i));
+  const contact = (i, j, deep) => touches(W[i], W[j], eps) || touches(W[j], W[i], eps) ||
+    (deep && (W[i].g.index.count < W[j].g.index.count ? W[j].bvh.intersectsGeometry(W[i].g, IDENT) : W[i].bvh.intersectsGeometry(W[j].g, IDENT)));
+  for (let a = 0; a < metal.length; a++) for (let b = a + 1; b < metal.length; b++) {
+    const i = metal[a], j = metal[b];
     if (find(i) === find(j) || !near(i, j)) continue;
-    if (touches(W[i], W[j], eps) || touches(W[j], W[i], eps)) parent[find(i)] = find(j);
+    if (contact(i, j, false)) parent[find(i)] = find(j);
   }
   // 2e passe, pour les seules pièces encore isolées : vraie intersection de triangles. Deux faces
   // planes qui se croisent sans qu'aucun sommet de l'une soit dans l'autre (feuille posée sur un
   // pont) échappent au test des sommets ; ce test-ci est plus lent, d'où la 2e passe.
-  for (let pass = 0; pass < 3; pass++) {
-    const count = {}; parts.forEach((_, i) => { const r = find(i); count[r] = (count[r] || 0) + 1; });
-    const main = +Object.entries(count).sort((a, b) => b[1] - a[1])[0][0];
-    let joined = false;
-    for (let i = 0; i < parts.length; i++) {
+  const mainOf = () => { const c = {}; metal.forEach(i => { const r = find(i); c[r] = (c[r] || 0) + 1; }); return +(Object.entries(c).sort((x, y) => y[1] - x[1])[0] || [metal[0]])[0]; };
+  for (let pass = 0; pass < 3 && metal.length; pass++) {
+    const main = mainOf(); let joined = false;
+    for (const i of metal) {
       if (find(i) === find(main)) continue;
-      for (let j = 0; j < parts.length; j++) {
-        if (find(i) === find(j) || !near(i, j)) continue;
-        const [a, b] = W[i].g.index.count < W[j].g.index.count ? [j, i] : [i, j];
-        if (W[a].bvh.intersectsGeometry(W[b].g, IDENT)) { parent[find(i)] = find(j); joined = true; }
-      }
+      for (const j of metal) if (find(i) !== find(j) && near(i, j) && contact(i, j, true)) { parent[find(i)] = find(j); joined = true; }
     }
     if (!joined) break;
   }
-  const sizes = {}; parts.forEach((_, i) => { const r = find(i); sizes[r] = (sizes[r] || 0) + 1; });
-  const main = Object.entries(sizes).sort((a, b) => b[1] - a[1])[0][0];
-  const floating = parts.map((p, i) => ({ ...p, i })).filter(p => String(find(p.i)) !== main);
-  return { total: parts.length, blocks: Object.keys(sizes).length, floating, W };
+  const main = metal.length ? find(mainOf()) : -1;
+  const held = new Set(others.filter(g => metal.some(i => find(i) === main && near(g, i) && contact(g, i, true))));
+  const floating = parts.map((p, i) => ({ ...p, i })).filter(p => isMetal(p.i) ? find(p.i) !== main : !held.has(p.i));
+  const blocks = new Set(metal.map(find)).size;
+  return { total: parts.length, blocks, floating, W };
 }
 
 // Volume du métal par échantillonnage : un point compte s'il est dans au moins une pièce de métal

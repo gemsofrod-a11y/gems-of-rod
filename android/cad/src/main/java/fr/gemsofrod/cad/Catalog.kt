@@ -11,7 +11,7 @@ data class Gem(val id: String, val name: String, val group: String, val ri: Doub
 data class Item(val id: String, val label: String)
 data class Metal(val id: String, val label: String, val density: Double)
 /** Motif décoratif (moteur : engine/src/motifs.js) avec sa taille et son épaisseur par défaut (mm). */
-data class Motif(val id: String, val label: String, val size: Double, val thick: Double, val petals: Int, val stoneD: Double)
+data class Motif(val id: String, val label: String, val size: Double, val thick: Double, val petals: Int, val stoneD: Double, val family: String = "Motifs")
 
 class Catalog(
     val cuts: List<Cut>, val gems: List<Gem>, val groups: List<String>, val shanks: List<Item>, val profiles: List<Item>,
@@ -52,7 +52,7 @@ class Catalog(
             val groups = o.getJSONArray("groups").let { a -> (0 until a.length()).map { a.getString(it) } }
             val metals = o.getJSONArray("metals").let { a -> (0 until a.length()).map { a.getJSONObject(it).let { j -> Metal(j.getString("id"), j.getString("label"), j.getDouble("density")) } } }
             val motifs = o.optJSONArray("motifs")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).let { j ->
-                Motif(j.getString("id"), j.getString("label"), j.optDouble("size", 4.0), j.optDouble("thick", 0.7), j.optInt("petals", 0), j.optDouble("stoneD", 0.0)) } } } ?: emptyList()
+                Motif(j.getString("id"), j.getString("label"), j.optDouble("size", 4.0), j.optDouble("thick", 0.7), j.optInt("petals", 0), j.optDouble("stoneD", 0.0), j.optString("family", "Motifs")) } } } ?: emptyList()
             fun opt(k: String) = if (o.has(k)) items(k) else emptyList()
             return Catalog(cuts, gems, groups, items("shanks"), items("profiles"), items("settings"), items("accents"), items("accentCuts"), metals, motifs, opt("plateaux"), opt("fonts"))
         }

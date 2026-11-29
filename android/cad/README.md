@@ -26,6 +26,14 @@ Trois sortes de projets (champ `mode` de la configuration, `stagesOf` dans `ring
 | `chevaliere` | Plateau (7 formes) | Corps | Gravure en creux ou en relief, pierre sertie, motifs |
 | `libre` (« Créer de A à Z ») | Corps | Éléments : motifs et chatons posés un à un | Pierres de décoration |
 
+**Création libre** : rien n'est posé d'office ; « Ajouter un élément » ouvre le catalogue
+(par familles), chaque ajout est un élément indépendant (deux fleurs = deux éléments),
+sélectionné aussitôt avec son gizmo.
+
+**Gizmo** (outil Déplacer) : flèches X, Y, Z pour déplacer, trois anneaux pour tourner autour
+de chaque axe, sur un motif, un chaton (central ou ajouté), la pierre ; une griffe se déplace
+seule. Réglage fin au pas (0,01 à 0,5 mm ; 1°, 5° ou 15°) dans le panneau.
+
 **Sélection** : un toucher sélectionne exactement l'élément touché (une griffe, le rail haut,
 le rail bas, la pierre, une branche du corps, une pierre de pavé, un motif) et les outils
 (Déplacer, Échelle, Épaisseur, Courber) agissent sur lui seul ; « Sélectionner tout le
@@ -48,9 +56,19 @@ projets restent dans le téléphone (`filesDir/projets`).
   14 styles de corps × 6 profils, 11 sertis de centrale, 5 sertis d'accompagnement,
   chatons ajoutés (trilogie, toi et moi), outils d'édition (déplacer, échelle,
   épaisseur, courbure), contrôle des liaisons au 0,02 mm sur les maillages réels.
-- `motifs.js` — 11 motifs décoratifs (feuille, branche, laurier, fleur sertie, marguerite,
-  rose, volute, cœur, étoile, goutte, boule) dessinés à plat puis « enroulés » sur le
-  dessus du corps (les pierres restent rigides) ; plateau de chevalière (lissé sur le
+- `catalogue.js` — 63 motifs décoratifs en 5 familles, inspirés des classiques de la
+  bijouterie (motifs génériques, aucun modèle de maison reproduit) : feuillages (feuilles
+  pointue, ronde, de saule, dentelée, de chêne, en cœur, lierre, vigne, ginkgo, trèfles à
+  trois et quatre feuilles, fougère, branche, laurier, olivier, épi de blé, baies), fleurs
+  (sertie, marguerite, rose, myosotis, cerisier, lotus, lys, tulipe, coquelicot, camélia,
+  pivoine, jasmin, tournesol, hortensia, fleur pavée, fleur de lys), animaux (papillon,
+  libellule, abeille, coccinelle, serpent), ornements (volute, arabesque, nœud, cœurs,
+  étoiles, lune, soleil, croix, infini, goutte, boule, granulation, perle, torsade,
+  couronne, grecque, éclair) et géométrie (anneau, losange, hexagone, triangle, chevron,
+  barrette).
+- `motifs.js` — pose des motifs : dessinés à plat puis « enroulés » sur le dessus du
+  corps (les pierres restent rigides), puis déplacés et tournés librement (`off`, `rot3`) ;
+  plateau de chevalière (lissé sur le
   corps, bord arrondi) et monogramme (polices `fonts.json`, sous-ensemble des polices
   libres de three.js produit par `scripts/fonts.mjs`) gravé en creux par soustraction
   `manifold`, en relief, ou en miroir pour un cachet.
@@ -62,13 +80,14 @@ projets restent dans le téléphone (`filesDir/projets`).
 
 ### Contrôle continu
 
-`npm test` (lancé par la CI à chaque compilation) construit 1 122 configurations et vérifie :
-aucune pièce ne flotte (sommets au 0,02 mm puis, pour les pièces encore isolées, vraie
-intersection de triangles), chaque pièce de métal a un volume positif et l'ensemble se
-fusionne en un solide étanche, le nombre de griffes posé est celui annoncé, le corps n'a
+`npm test` (lancé par la CI à chaque compilation) construit 1 335 configurations et vérifie :
+le métal forme un seul bloc par lui-même (une pierre ne soude rien : elle doit seulement
+toucher ce bloc ; sommets au 0,02 mm puis vraie intersection de triangles), chaque pièce
+de métal a un volume positif et l'ensemble se fusionne en **un seul morceau** étanche, le nombre de griffes posé est celui annoncé, le corps n'a
 aucune cassure (moins de 8° d'un pas de balayage au suivant, courbure en S comprise),
 toucher une griffe ne sélectionne qu'elle ; chevalière (7 plateaux × creux, relief miroir,
-pierre) et chaque motif sur 4 corps. Trois cas volontairement faux doivent être détectés.
+pierre), chacun des 63 motifs sur 4 corps, motifs et chatons déplacés et tournés. Quatre cas
+volontairement faux doivent être détectés.
 
 ## Commandes
 
@@ -89,7 +108,7 @@ cd android
 
 Le workflow `cad-apk.yml` installe l'APK dans un émulateur (Pixel 6, API 34) et capture
 chaque écran de démonstration : `adb shell am start -n fr.gemsofrod.cad/.MainActivity --es demo <nom>`
-avec `<nom>` parmi `projets selection courbure chevaliere-plateau chevaliere chevaliere-pierre libre libre-motif libre-composition chaton couronne corps decoration deplacer echelle trilogie mesurer rapport vues rendu export`
+avec `<nom>` parmi `projets libre libre-catalogue libre-motif libre-composition selection courbure chevaliere-plateau chevaliere chevaliere-pierre chaton couronne corps decoration deplacer echelle trilogie mesurer rapport vues rendu export`
 (voir `.github/scripts/cad-screens.sh`). Les images sont poussées sur la branche `cad-screenshots`.
 
 ## Limites connues

@@ -169,6 +169,7 @@ fun PickerScreen(kind: String, catalog: Catalog, current: String, onBack: () -> 
         "gem", "accentGem" -> Triple("Pierre", "gems", catalog.gems.map { g -> Entry(g.id, g.name, (if (g.disp > 0) "IR ${fmt(g.ri, 3)} · " else "") + "d ${fmt(g.sg)} · Mohs ${fmt(g.mohs, if (g.mohs % 1.0 == 0.0) 0 else 2)}", g.group) })
         "cut" -> Triple("Taille de la pierre", "cuts", catalog.cuts.map { Entry(it.id, it.label, "", it.family) })
         "shank" -> Triple("Corps de bague", "shanks", catalog.shanks.map { Entry(it.id, it.label, "", "Style") })
+        "motif" -> Triple("Ajouter un élément", "motifs", catalog.motifs.map { Entry(it.id, it.label, "", it.family) })
         else -> Triple("Serti de la pierre centrale", "settings", catalog.settings.map { Entry(it.id, it.label, "", "Serti") })
     }
     val list = kind == "gem" || kind == "accentGem"
