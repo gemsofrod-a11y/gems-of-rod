@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -101,16 +102,33 @@ class Engine(context: Context) {
     val errors = MutableSharedFlow<String>(extraBufferCapacity = 8)
     private val pending = ArrayList<String>()
 
+    /**
+     * La WebView du moteur. Si son processus de rendu s'arrête (mémoire du téléphone, pilote
+     * graphique), Android fermerait toute l'app : on la remplace par une neuve et la bague se
+     * reconstruit d'elle-même (ready repasse à vrai, l'écran recharge la configuration).
+     */
+    val view = MutableStateFlow(create(context.applicationContext))
+    val webView: WebView get() = view.value
+    val restarts = MutableStateFlow(0)
+
     @SuppressLint("SetJavaScriptEnabled")
-    val webView: WebView = WebView(context.applicationContext).apply {
+    private fun create(ctx: Context): WebView = WebView(ctx).apply {
         layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         setBackgroundColor(0)
         settings.javaScriptEnabled = true
         settings.allowFileAccess = false
         settings.allowContentAccess = false
-        val loader = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context)).build()
+        val loader = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(ctx)).build()
         webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? = loader.shouldInterceptRequest(request.url)
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                post {
+                    ready.value = false; pending.clear()
+                    (view.parent as? ViewGroup)?.removeView(view); view.destroy()
+                    this@Engine.view.value = create(ctx); restarts.value++
+                }
+                return true
+            }
         }
         addJavascriptInterface(EngineBridge(this@Engine), "Android")
         loadUrl("https://appassets.androidplatform.net/assets/engine/index.html")

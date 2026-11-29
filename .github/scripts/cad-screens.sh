@@ -11,6 +11,9 @@ for d in projets chaton corps decoration deplacer echelle trilogie mesurer rappo
   # le moteur 3D (WebGL logiciel dans l'émulateur) a besoin de temps pour la première image
   sleep 40
   adb exec-out screencap -p > "$OUT/$d.png"
-  echo "capture $d : $(stat -c %s "$OUT/$d.png") octets"
+  # l'app est-elle toujours au premier plan ? (sinon : arrêt, à chercher dans crash.txt)
+  echo "capture $d : $(stat -c %s "$OUT/$d.png") octets · $(adb shell dumpsys activity activities | grep -m1 -o 'ResumedActivity.*' | cut -c1-90)" | tee -a "$OUT/captures.txt"
 done
 adb logcat -d -s chromium:I AndroidRuntime:E > "$OUT/logcat.txt" || true
+adb logcat -d -b crash > "$OUT/crash.txt" || true
+adb logcat -d | grep -E "gemsofrod|Render process|renderer|lowmemorykiller|ActivityManager: (Process|Killing)" | tail -300 > "$OUT/app.txt" || true

@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -89,6 +90,7 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
         }
     }
     LaunchedEffect(engine) { engine.errors.collectLatest { toast(ctx, "Moteur 3D : $it") } }
+    LaunchedEffect(engine) { engine.restarts.collectLatest { if (it > 0) toast(ctx, "Moteur 3D relancé") } }
     LaunchedEffect(engine) { engine.reports.collectLatest { report = it } }
     LaunchedEffect(engine) { engine.views.collectLatest { views = it } }
     LaunchedEffect(engine) {
@@ -131,9 +133,10 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
         // ---- moteur 3D, toujours présent ----
         val density = LocalDensity.current
         val inEditor = screen == "atelier" && picker == null && viewport.width > 0
-        AndroidView(factory = { (engine.webView.parent as? android.view.ViewGroup)?.removeView(engine.webView); engine.webView },
+        val web by engine.view.collectAsState()
+        key(web) { AndroidView(factory = { (web.parent as? android.view.ViewGroup)?.removeView(web); web },
             modifier = if (inEditor) Modifier.zIndex(1f).offset { IntOffset(viewport.left, viewport.top) }.size(with(density) { viewport.width.toDp() }, with(density) { viewport.height.toDp() })
-            else Modifier.zIndex(0f).fillMaxSize())
+            else Modifier.zIndex(0f).fillMaxSize()) }
         Box(Modifier.fillMaxSize().zIndex(if (inEditor) 0.5f else 2f)) {
             when {
                 picker != null && m != null -> PickerScreen(picker!!, catalog, current = when (picker) { "gem" -> m.ring.str("gem", "diamant"); "accentGem" -> m.ring.str("accentGem", "diamant"); "cut" -> m.ring.str("cut", "rond"); "shank" -> m.ring.str("shankStyle", "fendu"); else -> m.ring.str("setting", "griffes") },
