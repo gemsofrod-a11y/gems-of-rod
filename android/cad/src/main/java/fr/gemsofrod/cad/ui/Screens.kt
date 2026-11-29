@@ -190,11 +190,19 @@ fun PickerScreen(kind: String, catalog: Catalog, current: String, onBack: () -> 
 // ---------------- Rapport technique ----------------
 
 @Composable
-fun ReportScreen(project: Project, catalog: Catalog, report: Report?, goldPrice: Double, onGoldPrice: (Double) -> Unit, onBack: () -> Unit, onCopy: (String) -> Unit) {
+fun ReportScreen(project: Project, catalog: Catalog, report: Report?, error: String?, goldPrice: Double, onGoldPrice: (Double) -> Unit, onBack: () -> Unit, onCopy: (String) -> Unit) {
     val r = project.ring
     Column(Modifier.fillMaxSize().background(C.bg)) {
         TopBar("Rapport technique", project.name, onBack)
-        if (report == null) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Column(horizontalAlignment = Alignment.CenterHorizontally) { CircularProgressIndicator(color = C.gold); Gap(); Text("Fusion du métal et contrôles…", color = C.text2) } }; return }
+        if (report == null) {
+            Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (error == null) { CircularProgressIndicator(color = C.gold); Gap(); Text("Fusion du métal et contrôles…", color = C.text2) }
+                    else { Icon(Icons.Filled.Warning, null, tint = C.warn); Gap(); Text("Le rapport n’a pas pu être calculé : $error. Revenez à l’atelier puis rouvrez le rapport.", color = C.text2) }
+                }
+            }
+            return
+        }
         val metal = r.str("metal", "jaune"); val price = if (metal in listOf("jaune", "gris", "rose")) goldPrice else Pricing.metalPerGram[metal] ?: 0.0
         val center = r.num("center", 6.5); val serti = Pricing.centerSetting(r.str("setting", "griffes"), center)
         val totalCt = report.stones.sumOf { carats(it) }

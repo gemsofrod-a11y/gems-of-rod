@@ -15,7 +15,9 @@ const send = (fn, obj) => { try { A[fn](typeof obj === 'string' ? obj : JSON.str
 let cfg = { ...DEFAULT }, view = { tool: 'choisir', select: [], ambiance: 'studio' };
 let v = null, ring = null, metalKey = null, camera, controls, gizmo = null, dirty = true, linkTimer = 0;
 let manifold = null;
-Module({ locateFile: f => f }).then(m => { m.setup(); manifold = m; }).catch(e => send('onError', 'manifold: ' + e));
+// La fusion (WASM) se charge en parallèle : le rapport et l'export l'attendent au lieu d'échouer.
+const manifoldReady = Module({ locateFile: f => f }).then(m => { m.setup(); manifold = m; return m; });
+manifoldReady.catch(e => send('onError', 'fusion du métal indisponible : ' + e));
 
 const canvasHost = () => document.getElementById('view');
 function size() { const el = canvasHost(); return [el.clientWidth || 400, el.clientHeight || 400]; }
@@ -212,7 +214,8 @@ window.cad = {
     const P = { iso: [42, 26, 32], face: [0, 4, 62], profil: [62, 4, 0], dessus: [0, 64, 0.01], tete: [16, 20, 18] }[preset] || [42, 26, 32];
     camera.position.set(...P); controls.target.set(0, preset === 'tete' ? ring.G.headY - 1.5 : 3, 0); controls.update(); dirty = true;
   },
-  report() {
+  report() { manifoldReady.then(() => this._report(), e => send('onError', 'rapport : ' + e)); },
+  _report() {
     try {
       const L = checkLinks(ring.parts), u = metalSolid(), vol = u.volume(), m = METALS[cfg.metal];
       const stones = {}; ring.parts.filter(p => p.kind === 'gem').forEach(p => { const k = p.name; stones[k] = (stones[k] || 0) + 1; });
@@ -220,7 +223,8 @@ window.cad = {
         parts: L.total, floating: [...new Set(L.floating.map(p => p.name))], stones: ring.stones, topT: cfg.topT + (cfg.thick || 0), prongD: 2 * ((cfg.head?.prongR || 0.36) + (cfg.thick || 0) / 2) });
     } catch (e) { send('onError', 'rapport : ' + e); }
   },
-  exportStl(json) {
+  exportStl(json) { manifoldReady.then(() => this._exportStl(json), e => send('onError', 'export : ' + e)); },
+  _exportStl(json) {
     try { const o = JSON.parse(json || '{}'); const u = metalSolid({ shrink: o.shrink ? 0.015 : 0, sprue: !!o.sprue }); send('onFile', { kind: 'stl', data: b64(solidToStl(u)), triangles: u.numTri(), volume: u.volume() }); }
     catch (e) { send('onError', 'export : ' + e); }
   },

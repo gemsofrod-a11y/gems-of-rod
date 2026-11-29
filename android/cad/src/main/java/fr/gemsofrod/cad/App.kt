@@ -89,7 +89,8 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
             else mm.edit(mm.ring.with(if (path == "stone") "head.stoneOff" else "head.off", v))
         }
     }
-    LaunchedEffect(engine) { engine.errors.collectLatest { toast(ctx, "Moteur 3D : $it") } }
+    var reportError by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(engine) { engine.errors.collectLatest { toast(ctx, "Moteur 3D : $it"); if (it.startsWith("rapport") || it.startsWith("fusion")) reportError = it; if (it.startsWith("export") || it.startsWith("fusion")) exportBusy = false } }
     LaunchedEffect(engine) { engine.restarts.collectLatest { if (it > 0) toast(ctx, "Moteur 3D relancé") } }
     LaunchedEffect(engine) { engine.reports.collectLatest { report = it } }
     LaunchedEffect(engine) { engine.views.collectLatest { views = it } }
@@ -114,7 +115,7 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
     fun open(s: String) {
         val mm = editor ?: return
         when (s) {
-            "rapport" -> { report = null; engine.load(mm.ring, 3, mm.view()); engine.report() }
+            "rapport" -> { report = null; reportError = null; engine.load(mm.ring, 3, mm.view()); engine.report() }
             "rendu" -> { render = null; engine.load(mm.ring, 3, org.json.JSONObject().put("tool", "choisir")); engine.render(1080, 1350, ambiance, "rendu") }
             "vues" -> { views = null; engine.load(mm.ring, 3, org.json.JSONObject().put("tool", "choisir")); engine.views() }
             "export" -> exportMsg = null
@@ -152,7 +153,7 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
                     onDelete = { p -> store.delete(p); refresh++ })
                 m == null -> {}
                 screen == "atelier" -> EditorScreen(m, catalog, state, onViewport = { viewport = it }, onBack = { leaveEditor() }, onOpen = { open(it) }, onPicker = { picker = it }, onCamera = { engine.camera(it) })
-                screen == "rapport" -> ReportScreen(m.project, catalog, report, goldPrice, onGoldPrice = { goldPrice = it; prefs.edit().putFloat("gold18", it.toFloat()).apply() },
+                screen == "rapport" -> ReportScreen(m.project, catalog, report, reportError, goldPrice, onGoldPrice = { goldPrice = it; prefs.edit().putFloat("gold18", it.toFloat()).apply() },
                     onBack = { screen = "atelier" }, onCopy = { Exports.copy(ctx, it); toast(ctx, "Récapitulatif copié") })
                 screen == "rendu" -> RenderScreen(m.project, catalog, render, ambiance, onAmbiance = { ambiance = it; render = null; engine.render(1080, 1350, it, "rendu") }, onBack = { screen = "atelier" }) {
                     render?.let { val f = Exports.file(ctx, Exports.safeName(m.project, "png")); f.writeBytes(it); Exports.share(ctx, f, "image/png", m.project.name) }
