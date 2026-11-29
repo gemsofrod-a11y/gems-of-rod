@@ -221,7 +221,7 @@ private fun InfoLine(m: EditorModel, s: EngineState, modifier: Modifier) {
         2 -> "Tour de doigt ${fmt(size, 1)} · Ø int. ${fmt(RingSizes.diameterMm(size))} mm"
         else -> s.stones.entries.sortedByDescending { it.key }.joinToString(" · ") { "${it.value} × ${fmt(it.key)} mm" }
     }
-    Text(text, color = Color(0xFFB9B4AA), fontSize = 11.5.sp, modifier = modifier)
+    Text(text, color = Color(0xFFCFCAC0), fontSize = 11.5.sp, modifier = modifier.clip(RoundedCornerShape(50)).background(C.panel.copy(alpha = 0.85f)).padding(horizontal = 10.dp, vertical = 4.dp))
 }
 
 @Composable

@@ -297,9 +297,11 @@ fun DimensionedView(v: OrthoView) {
                 val t = if (d.vertical) Offset(10f, 0f) else Offset(0f, 10f)
                 drawLine(ink, a - t, a + t, 2f); drawLine(ink, b - t, b + t, 2f)
                 drawIntoCanvas { c ->
-                    val p = android.graphics.Paint().apply { color = android.graphics.Color.rgb(122, 84, 20); textSize = 30f * k * 1.6f; isAntiAlias = true; textAlign = android.graphics.Paint.Align.CENTER; isFakeBoldText = true }
-                    if (d.vertical) { c.nativeCanvas.save(); c.nativeCanvas.rotate(-90f, a.x + 26f, (a.y + b.y) / 2); c.nativeCanvas.drawText(d.text, a.x + 26f, (a.y + b.y) / 2, p); c.nativeCanvas.restore() }
-                    else c.nativeCanvas.drawText(d.text, (a.x + b.x) / 2, a.y - 10f, p)
+                    // cotes à taille de lecture fixe (13 sp), sous le trait quand il touche le haut de l'image
+                    val p = android.graphics.Paint().apply { color = android.graphics.Color.rgb(122, 84, 20); textSize = 13.sp.toPx(); isAntiAlias = true; textAlign = android.graphics.Paint.Align.CENTER; isFakeBoldText = true }
+                    val off = 13.sp.toPx()
+                    if (d.vertical) { c.nativeCanvas.save(); c.nativeCanvas.rotate(-90f, a.x + off, (a.y + b.y) / 2); c.nativeCanvas.drawText(d.text, a.x + off, (a.y + b.y) / 2, p); c.nativeCanvas.restore() }
+                    else c.nativeCanvas.drawText(d.text, (a.x + b.x) / 2, if (a.y < off * 2) a.y + off * 1.3f else a.y - off * 0.5f, p)
                 }
             }
         }
