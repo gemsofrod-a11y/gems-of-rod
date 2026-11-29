@@ -305,8 +305,10 @@ window.cad = {
       const L = checkLinks(ring.parts), u = metalSolid(), vol = u.volume(), m = METALS[cfg.metal] || METALS.jaune;
       // plusieurs métaux : le volume fusionné est réparti selon le volume de chaque métal (les soudures se recouvrent un peu)
       const byMetal = {};
-      for (const p of only || ring.parts) if (p.kind === 'metal') { const k = p.metal || cfg.metal; byMetal[k] = byMetal[k] || []; byMetal[k].push(p); }
-      const keys = Object.keys(byMetal), share = keys.length > 1 ? keys.map(k => metalSolid({ only: byMetal[k] }).volume()) : [vol], tot = share.reduce((a, b) => a + b, 0) || 1;
+      for (const p of ring.parts) if (p.kind === 'metal') { const k = p.metal || cfg.metal; byMetal[k] = byMetal[k] || []; byMetal[k].push(p); }
+      const keys = Object.keys(byMetal), share = keys.length > 1 ? keys.map(k => { try { return metalSolid({ only: byMetal[k] }).volume(); } catch (e) { return 0; } }) : [vol];
+      if (!share.some(v => v > 0)) share.fill(1);   // repli : parts égales plutôt qu'un rapport en erreur
+      const tot = share.reduce((a, b) => a + b, 0);
       const metals = keys.map((k, i) => { const M = METALS[k] || m, v2 = vol * share[i] / tot; return { key: k, label: M.label, volume: v2, grams: v2 / 1000 * M.density }; });
       const grams = metals.reduce((a, b) => a + b.grams, 0);
       const stones = {}; ring.parts.filter(p => p.kind === 'gem').forEach(p => { const k = p.name; stones[k] = (stones[k] || 0) + 1; });
