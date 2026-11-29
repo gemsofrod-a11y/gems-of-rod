@@ -28,6 +28,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
 import fr.gemsofrod.cad.ui.C
 import fr.gemsofrod.cad.ui.EditorModel
+import fr.gemsofrod.cad.ui.EditorOverlay
 import fr.gemsofrod.cad.ui.EditorScreen
 import fr.gemsofrod.cad.ui.ExportScreen
 import fr.gemsofrod.cad.ui.PickerScreen
@@ -138,6 +139,8 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
         key(web) { AndroidView(factory = { (web.parent as? android.view.ViewGroup)?.removeView(web); web },
             modifier = if (inEditor) Modifier.zIndex(1f).offset { IntOffset(viewport.left, viewport.top) }.size(with(density) { viewport.width.toDp() }, with(density) { viewport.height.toDp() })
             else Modifier.zIndex(0f).fillMaxSize()) }
+        if (inEditor && m != null) EditorOverlay(m, state, onCamera = { engine.camera(it) },
+            Modifier.zIndex(1.5f).offset { IntOffset(viewport.left, viewport.top) }.size(with(density) { viewport.width.toDp() }, with(density) { viewport.height.toDp() }))
         Box(Modifier.fillMaxSize().zIndex(if (inEditor) 0.5f else 2f)) {
             when {
                 picker != null && m != null -> PickerScreen(picker!!, catalog, current = when (picker) { "gem" -> m.ring.str("gem", "diamant"); "accentGem" -> m.ring.str("accentGem", "diamant"); "cut" -> m.ring.str("cut", "rond"); "shank" -> m.ring.str("shankStyle", "fendu"); else -> m.ring.str("setting", "griffes") },
@@ -152,7 +155,7 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
                     onNew = { name, client, ring -> val p = Project(name = name, client = client, ring = ring); store.save(p); editor = EditorModel(p); screen = "atelier" },
                     onDelete = { p -> store.delete(p); refresh++ })
                 m == null -> {}
-                screen == "atelier" -> EditorScreen(m, catalog, state, onViewport = { viewport = it }, onBack = { leaveEditor() }, onOpen = { open(it) }, onPicker = { picker = it }, onCamera = { engine.camera(it) })
+                screen == "atelier" -> EditorScreen(m, catalog, state, onViewport = { viewport = it }, onBack = { leaveEditor() }, onOpen = { open(it) }, onPicker = { picker = it })
                 screen == "rapport" -> ReportScreen(m.project, catalog, report, reportError, goldPrice, onGoldPrice = { goldPrice = it; prefs.edit().putFloat("gold18", it.toFloat()).apply() },
                     onBack = { screen = "atelier" }, onCopy = { Exports.copy(ctx, it); toast(ctx, "Récapitulatif copié") })
                 screen == "rendu" -> RenderScreen(m.project, catalog, render, ambiance, onAmbiance = { ambiance = it; render = null; engine.render(1080, 1350, it, "rendu") }, onBack = { screen = "atelier" }) {
@@ -174,8 +177,14 @@ private fun fmtFr(v: Double, d: Int = 2) = String.format(java.util.Locale.FRANCE
 private fun demoScreen(d: String) = when (d) { "projets" -> "projets"; "rapport", "rendu", "vues", "export" -> d; else -> "atelier" }
 private fun demoProject(d: String): Project {
     val t = Ring.TEMPLATES.associate { it.first to it.third }
-    val ring = when (d) { "rendu", "rapport" -> t.getValue("saphir-cathedrale"); "trilogie" -> t.getValue("trilogie"); "corps" -> t.getValue("corps-fendu"); else -> Ring.default() }
-    return Project(name = "Halo Céleste", client = "Mme L.", ring = ring, stage = when (d) { "chaton" -> 1; "corps" -> 2; else -> 3 })
+    val ring = when (d) {
+        "rendu", "rapport" -> t.getValue("saphir-cathedrale"); "trilogie" -> t.getValue("trilogie"); "corps" -> t.getValue("corps-fendu")
+        // cas signalé par Sébastien : spinelle ovale en serti couronne avec « 4 griffes » demandées
+        "couronne", "interactions" -> Ring.default().with("gem", "spinelle-cobalt").with("cut", "ovale").with("center", 8.25).with("setting", "couronne")
+            .with("prongs", 4).with("halo", 0).with("pave", false).with("shankStyle", "effile")
+        else -> Ring.default()
+    }
+    return Project(name = "Halo Céleste", client = "Mme L.", ring = ring, stage = when (d) { "chaton", "couronne", "interactions" -> 1; "corps" -> 2; else -> 3 })
 }
 private fun demoSetup(m: EditorModel, d: String) {
     when (d) {

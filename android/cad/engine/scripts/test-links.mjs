@@ -3,7 +3,8 @@
 //  - métal fusionnable en un seul solide étanche (export STL pour la fonte).
 import * as THREE from 'three';
 import Module from 'manifold-3d';
-import { buildRing, checkLinks, DEFAULT, SHANKS, PROFILES, SETTINGS, ACCENTS } from '../src/ring.js';
+import { buildRing, checkLinks, prongPlan, DEFAULT, SHANKS, PROFILES, SETTINGS, ACCENTS } from '../src/ring.js';
+import { CUTS } from '../src/cuts.js';
 const wasm = await Module(); wasm.setup();
 const M = new THREE.MeshBasicMaterial(), mats = { metal: M, facetMetal: M, sel: M, selGem: M, gem: M, float: M, stone: g => new THREE.Mesh(g, M) };
 const bad = []; let n = 0;
@@ -38,6 +39,16 @@ run('courbure', { shankStyle: 'effile', shankBend: 2.5, head: { bend: 0.6 } }, t
 run('toi et moi', { shankStyle: 'toi-et-moi', gem2: 'saphir', cut: 'poire', pave: true }, true, true);
 for (const st of ['effile', 'fendu', 'double']) run(`trilogie ${st}`, { shankStyle: st, halo: 0, pave: true, sides: [{ th: -0.7, d: 3 }, { th: 0.7, d: 3 }] }, true, true);
 run('chaton ajouté décollé', { shankStyle: 'effile', halo: 0, pave: false, sides: [{ th: 0.5, d: 4, off: [0, 1.0, 0] }] }, false);
-console.log(`${n} cas testés, ${bad.length} anomalie(s)`);
+// Nombre de griffes : le moteur pose exactement le nombre que l'interface affiche, pour chaque taille et serti à griffes.
+let nProngs = 0;
+for (const cut of CUTS.filter(c => !['cabochon', 'pearl', 'briolette'].includes(c.style))) for (const set of ['griffes', 'griffes-doubles', 'griffes-v', 'griffe-aigle', 'couronne']) for (const asked of [3, 4, 6, 8]) {
+  const plan = prongPlan(cut.id, set, asked), ring = buildRing({ ...DEFAULT, cut: cut.id, setting: set, prongs: asked, halo: 0, pave: false, stage: 1 }, mats);
+  const made = new Set(ring.parts.filter(p => p.tag.startsWith('prong:main:')).map(p => p.tag)).size;
+  nProngs++;
+  if (made !== plan.count) bad.push(`griffes ${cut.id} · ${set} · demandé ${asked} : ${made} posées, ${plan.count} annoncées`);
+  if (!plan.choices.includes(plan.count)) bad.push(`griffes ${cut.id} · ${set} : ${plan.count} hors des choix ${plan.choices}`);
+}
+n += nProngs;
+console.log(`${n} cas testés (dont ${nProngs} sur le nombre de griffes), ${bad.length} anomalie(s)`);
 bad.forEach(b => console.log('  ✗ ' + b));
 process.exit(bad.length ? 1 : 0);

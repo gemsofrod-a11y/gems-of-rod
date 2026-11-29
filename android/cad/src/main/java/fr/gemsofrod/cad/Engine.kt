@@ -28,6 +28,9 @@ data class EngineState(
     val size: List<Double> = listOf(0.0, 0.0, 0.0),
     val headWidth: Double = 0.0,
     val headHeight: Double = 0.0,
+    /** Griffes réellement posées et choix possibles pour cette taille et ce serti (moteur : prongPlan). */
+    val prongCount: Int = 0,
+    val prongChoices: List<Int> = emptyList(),
 )
 
 data class Report(
@@ -75,6 +78,8 @@ class EngineBridge(private val engine: Engine) {
                 rin = o.optDouble("rin"), splitGap = o.optDouble("splitGap", 0.0),
                 size = o.optJSONArray("size")?.let { a -> (0 until a.length()).map { a.getDouble(it) } } ?: listOf(0.0, 0.0, 0.0),
                 headWidth = o.optDouble("headWidth", 0.0), headHeight = o.optDouble("headHeight", 0.0),
+                prongCount = o.optJSONObject("prongs")?.optInt("count") ?: 0,
+                prongChoices = o.optJSONObject("prongs")?.optJSONArray("choices")?.let { a -> (0 until a.length()).map { a.getInt(it) } } ?: emptyList(),
             )
         }
         fun parseReport(o: JSONObject) = Report(

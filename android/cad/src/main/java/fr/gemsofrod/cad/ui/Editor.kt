@@ -118,7 +118,7 @@ class EditorModel(start: Project) {
 
 @Composable
 fun EditorScreen(m: EditorModel, catalog: Catalog, state: EngineState, onViewport: (IntRect) -> Unit, onBack: () -> Unit,
-                 onOpen: (String) -> Unit, onPicker: (String) -> Unit, onCamera: (String) -> Unit) {
+                 onOpen: (String) -> Unit, onPicker: (String) -> Unit) {
     Column(Modifier.fillMaxSize().background(C.bg)) {
         // ---- barre du haut ----
         Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -137,16 +137,7 @@ fun EditorScreen(m: EditorModel, catalog: Catalog, state: EngineState, onViewpor
         // ---- vue 3D (la WebView du moteur est posée à cet endroit par l'écran racine) ----
         Box(Modifier.fillMaxWidth().weight(1f).onGloballyPositioned { c ->
             val p = c.positionInRoot(); onViewport(IntRect(p.x.toInt(), p.y.toInt(), (p.x + c.size.width).toInt(), (p.y + c.size.height).toInt()))
-        }) {
-            LinkChip(state, Modifier.align(Alignment.TopCenter).padding(top = 10.dp))
-            ToolRail(m.tool, Modifier.align(Alignment.CenterStart).padding(start = 10.dp)) { t -> m.tool = t }
-            Column(Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("iso" to "ISO", "face" to "FACE", "profil" to "PROFIL", "dessus" to "DESSUS").forEach { (id, l) ->
-                    Text(l, color = C.text2, fontSize = 10.sp, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(C.panel.copy(alpha = 0.85f)).border(1.dp, C.line, RoundedCornerShape(8.dp)).clickable { onCamera(id) }.padding(horizontal = 8.dp, vertical = 5.dp))
-                }
-            }
-            InfoLine(m, state, Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp))
-        }
+        })
         // ---- panneau de réglages ----
         Column(Modifier.fillMaxWidth().height(318.dp).clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).background(C.panel)) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 10.dp)) {
@@ -156,11 +147,30 @@ fun EditorScreen(m: EditorModel, catalog: Catalog, state: EngineState, onViewpor
                     "epaisseur" -> ThickPanel(m)
                     "courber" -> BendPanel(m)
                     "mesurer" -> MeasurePanel(m, state)
-                    else -> when (m.stage) { 1 -> ChatonPanel(m, catalog, onPicker); 2 -> CorpsPanel(m, catalog, onPicker); else -> DecorPanel(m, catalog, onPicker) }
+                    else -> when (m.stage) { 1 -> ChatonPanel(m, catalog, state, onPicker); 2 -> CorpsPanel(m, catalog, onPicker); else -> DecorPanel(m, catalog, onPicker) }
                 }
             }
             NextBar(m, onDone = { onOpen("rapport") })
         }
+    }
+}
+
+/**
+ * Commandes posées sur la vue 3D (outils, vues, contrôle des liaisons). Dessinées par l'écran racine
+ * AU-DESSUS de la WebView du moteur : sinon la WebView reçoit les touchers à leur place.
+ * Le fond de ce calque ne capte rien : un glissé hors des boutons fait tourner la bague.
+ */
+@Composable
+fun EditorOverlay(m: EditorModel, state: EngineState, onCamera: (String) -> Unit, modifier: Modifier) {
+    Box(modifier) {
+        ToolRail(m.tool, Modifier.align(Alignment.CenterStart).padding(start = 10.dp)) { t -> m.tool = t }
+        LinkChip(state, Modifier.align(Alignment.TopStart).padding(start = 82.dp, top = 10.dp, end = 78.dp))
+        Column(Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("iso" to "ISO", "face" to "FACE", "profil" to "PROFIL", "dessus" to "DESSUS").forEach { (id, l) ->
+                Text(l, color = C.text2, fontSize = 10.sp, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(C.panel.copy(alpha = 0.85f)).border(1.dp, C.line, RoundedCornerShape(8.dp)).clickable { onCamera(id) }.padding(horizontal = 9.dp, vertical = 7.dp))
+            }
+        }
+        InfoLine(m, state, Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp))
     }
 }
 
@@ -194,7 +204,7 @@ private fun LinkChip(s: EngineState, modifier: Modifier) {
         Icon(if (bad) Icons.Filled.Warning else Icons.Filled.Link, null, tint = if (bad) C.err else C.ok, modifier = Modifier.size(15.dp))
         Text(
             when { s.checking -> "  Contrôle des liaisons…"; bad -> "  ${s.floating.size} pièce(s) flottante(s) : ${s.floating.joinToString(", ")}"; else -> "  ${s.parts} pièces · toutes reliées" },
-            color = if (bad) C.err else C.ok, fontSize = 11.5.sp, maxLines = 2, modifier = Modifier.width(240.dp),
+            color = if (bad) C.err else C.ok, fontSize = 11.5.sp, maxLines = 2,
         )
     }
 }
@@ -251,7 +261,7 @@ fun PickRow(label: String, value: String, thumb: Bitmap?, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ChatonPanel(m: EditorModel, cat: Catalog, onPicker: (String) -> Unit) {
+private fun ChatonPanel(m: EditorModel, cat: Catalog, state: EngineState, onPicker: (String) -> Unit) {
     val ctx = LocalContext.current; val r = m.ring
     val gem = cat.gem(r.str("gem", "diamant")); val cut = cat.cut(r.str("cut", "rond")); val d = r.num("center", 6.5)
     PickRow("Pierre", gem.name, Thumbs.get(ctx, "gems", gem.id)) { onPicker("gem") }
@@ -259,8 +269,16 @@ private fun ChatonPanel(m: EditorModel, cat: Catalog, onPicker: (String) -> Unit
     val ct = carats(d, gem.sg) * cut.ratio * (if (cut.style == "step") 1.08 else 1.0)
     ValueSlider("Largeur de la pierre", d, 2.0..14.0, "mm", hint = if (cut.style == "pearl") "perle" else "≈ ${fmt(ct)} ct (${gem.name.lowercase()}, estimation)") { m.edit(r.with("center", it)) }
     PickRow("Serti", cat.label(cat.settings, r.str("setting", "griffes")), Thumbs.get(ctx, "settings", r.str("setting", "griffes"))) { onPicker("setting") }
-    if (r.str("setting", "griffes").startsWith("griff") || r.str("setting", "") == "couronne") {
-        Label("Griffes"); Chips(listOf("3", "4", "6", "8").map { it to "$it griffes" }, r.int("prongs", 4).toString()) { m.edit(r.with("prongs", it.toInt())) }
+    val set = r.str("setting", "griffes")
+    if ((set.startsWith("griff") || set == "couronne") && state.prongChoices.isNotEmpty()) {
+        val unit = if (set == "griffes-doubles") "paires de griffes" else "griffes"
+        Label("Griffes")
+        if (state.prongChoices.size == 1) Text("${state.prongCount} $unit, une par coin de la pierre (fixé par la taille ${cut.label.lowercase()})", color = Color(0xFFCFCAC0), fontSize = 13.sp)
+        else {
+            Chips(state.prongChoices.map { it.toString() to "$it $unit" }, state.prongCount.toString()) { m.edit(r.with("prongs", it.toInt())) }
+            if (set == "couronne") Text("Une couronne compte au moins 6 griffes.", color = C.text2, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+            else if (state.prongChoices.first() > 3) Text("Au moins ${state.prongChoices.first()} : chaque pointe de la pierre a sa griffe.", color = C.text2, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+        }
     }
     Label("Halo"); Chips(listOf("0" to "Aucun", "1" to "1 halo", "2" to "2 halos"), r.int("halo", 1).toString()) { m.edit(r.with("halo", it.toInt())) }
 }

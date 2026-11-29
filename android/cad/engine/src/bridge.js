@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import Module from 'manifold-3d';
-import { buildRing, makeView, checkLinks, DEFAULT, METALS, geometryOf } from './ring.js';
+import { buildRing, makeView, checkLinks, DEFAULT, METALS, geometryOf, prongPlan } from './ring.js';
 import { gemById } from './gems.js';
 import { cutById } from './cuts.js';
 
@@ -52,7 +52,8 @@ function rebuild({ check = true } = {}) {
   const box = new THREE.Box3().setFromObject(ring.group), sz = box.getSize(new THREE.Vector3());
   // cotes utiles à l'outil Mesurer : encombrement, largeur et hauteur de la tête au-dessus du doigt
   const state = { parts: ring.parts.length, stones: counts, rin: G.rin, headY: G.headY, splitGap: ring.splitGap, checking: check,
-    size: [sz.x, sz.y, sz.z], headWidth: cfg.noHead ? 0 : 2 * G.outerR, headHeight: box.max.y - G.rin };
+    size: [sz.x, sz.y, sz.z], headWidth: cfg.noHead ? 0 : 2 * G.outerR, headHeight: box.max.y - G.rin,
+    prongs: prongPlan(G.S.cut.id, cfg.setting, cfg.prongs) };
   send('onState', state);
   if (check) { clearTimeout(linkTimer); linkTimer = setTimeout(() => {
     const L = checkLinks(ring.parts);

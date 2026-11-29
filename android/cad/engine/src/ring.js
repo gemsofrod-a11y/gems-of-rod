@@ -176,21 +176,35 @@ export function geometryOf(cfg0) {
   return { cfg, rin, S, pd, d, top, headY, lowY, lowR, railY, outline, bezel, e, halos, haloTube, outerR, off, t };
 }
 
-// Où poser les griffes : pointes (griffes en V), coins des formes à angles, sinon n griffes réparties.
+// Nombre de griffes possible pour une taille et un serti : l'interface ne propose que ceux-là
+// et le moteur pose exactement le nombre retenu (jamais un autre en silence).
+//  - formes à coins (princesse, émeraude, baguette…) : une griffe par coin, nombre fixe ;
+//  - serti couronne : 6, 8 ou 10 griffes ;
+//  - sinon 3 à 8, et jamais moins que le nombre de pointes à protéger (poire, marquise, cœur, trillion).
+export function prongPlan(cutId, setting, n) {
+  const cut = cutById(cutId), poly = cut.outline();
+  let choices;
+  if (cut.corners && poly.length <= 8) choices = [4];
+  else if (setting === 'couronne') choices = [6, 8, 10];
+  else choices = [3, 4, 5, 6, 8].filter(k => k >= Math.max(3, (cut.points || []).length));
+  const count = choices.includes(n) ? n : choices.reduce((best, k) => Math.abs(k - n) < Math.abs(best - n) ? k : best, choices[0]);
+  return { count, choices, fixed: choices.length === 1 };
+}
+
+// Où poser les griffes : n griffes réparties sur le contour ; chaque pointe de la pierre prend la
+// griffe la plus proche (griffe en V), les formes à coins ont une griffe par coin.
 function prongSpots(S, n, setting) {
-  const spots = [], poly = S.poly, ang = p => Math.atan2(p[1], p[0]);
-  for (const q of S.cut.points || []) spots.push({ p: supportPoint(poly, q[0], q[1]), v: true });
+  const poly = S.poly, ang = p => Math.atan2(p[1], p[0]);
   if (S.cut.corners && poly.length <= 8) {
-    for (const [dx, dz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
-      const p = supportPoint(poly, dx * S.w, dz * S.L);
-      if (!spots.some(s => Math.hypot(s.p[0] - p[0], s.p[1] - p[1]) < 0.3)) spots.push({ p, v: poly.length <= 4 || setting === 'griffes-v' });
-    }
-  } else {
-    const k = setting === 'couronne' ? Math.max(6, n) : n;
-    for (const p of byAngle(poly, k, Math.PI / k)) {
-      if (spots.some(s => { let da = Math.abs(ang(s.p) - ang(p)); da = Math.min(da, 2 * Math.PI - da); return da < 0.6; })) continue;
-      spots.push({ p, v: setting === 'griffes-v' });
-    }
+    return [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([dx, dz]) =>
+      ({ p: supportPoint(poly, dx * S.w, dz * S.L), v: poly.length <= 4 || setting === 'griffes-v' }));
+  }
+  const spots = byAngle(poly, n, Math.PI / n).map(p => ({ p, v: setting === 'griffes-v' }));
+  for (const q of S.cut.points || []) {
+    const tip = supportPoint(poly, q[0], q[1]);
+    let best = -1, bd = 1e9;
+    spots.forEach((s, i) => { if (s.tip) return; let d = Math.abs(ang(s.p) - ang(tip)); d = Math.min(d, 2 * Math.PI - d); if (d < bd) { bd = d; best = i; } });
+    if (best >= 0) spots[best] = { p: tip, v: true, tip: true };
   }
   return spots;
 }
@@ -247,7 +261,7 @@ function chaton(P, mats, add) {
     for (const sp of prongSpots(S, 4, 'griffes')) post(dir(sp.p).addScaledVector(dir(sp.p).normalize(), P.e / 2).setY(y0 + 0.1), `prong:${P.id}`);
   } else {
     lowRail();
-    const spots = prongSpots(S, P.prongs, set);
+    const spots = prongSpots(S, prongPlan(S.cut.id, set, P.prongs).count, set);
     // rail haut : suit la forme ; en couronne, il ondule et monte vers chaque griffe
     let railPts = ring(railK, P.railY);
     if (set === 'couronne') {
