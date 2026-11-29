@@ -3,11 +3,22 @@
 # (MainActivity --es demo <nom>, voir App.kt). Usage : cad-screens.sh <apk> <dossier>
 set -u
 APK="$1"; OUT="$2"; mkdir -p "$OUT"
+# fenêtre « … isn't responding » d'une appli de l'émulateur (lanceur, services Google) : on la ferme
+dismiss_anr() {
+  adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb pull /sdcard/ui.xml /tmp/ui.xml > /dev/null 2>&1
+  if grep -q "isn't responding\|ne répond pas" /tmp/ui.xml 2>/dev/null; then
+    xy=$(python3 -c "import re,xml.etree.ElementTree as E
+for n in E.parse('/tmp/ui.xml').iter('node'):
+    if (n.get('text') or '') in ('Wait','Attendre'):
+        a=list(map(int,re.findall(r'\\d+',n.get('bounds'))));print((a[0]+a[2])//2,(a[1]+a[3])//2);break")
+    [ -n "$xy" ] && adb shell input tap $xy && echo "fenêtre « ne répond pas » fermée" | tee -a "$OUT/captures.txt" && sleep 2
+  fi
+}
 adb install -r "$APK"
 adb shell settings put system screen_off_timeout 1800000
 # l'appli Google de l'émulateur plante parfois (SIGILL) et ramène le lanceur au premier plan
 adb shell pm disable-user --user 0 com.google.android.googlequicksearchbox > /dev/null 2>&1 || true
-for d in projets libre libre-catalogue libre-motif libre-composition selection courbure chevaliere-plateau chevaliere chevaliere-pierre chaton couronne corps decoration deplacer echelle trilogie mesurer rapport vues rendu export; do
+for d in projets libre libre-catalogue libre-motif libre-composition chaton-ajoute chaton-railbas pierres selection courbure chevaliere-plateau chevaliere chevaliere-pierre chaton couronne corps decoration deplacer echelle trilogie mesurer rapport vues rendu export; do
   adb shell am force-stop fr.gemsofrod.cad
   adb shell am start -W -n fr.gemsofrod.cad/.MainActivity --es demo "$d" > /dev/null
   # le moteur 3D (WebGL logiciel dans l'émulateur) a besoin de temps pour la première image
@@ -17,6 +28,7 @@ for d in projets libre libre-catalogue libre-motif libre-composition selection c
     echo "$d : app absente du premier plan, nouvelle tentative" | tee -a "$OUT/captures.txt"
     adb shell am start -W -n fr.gemsofrod.cad/.MainActivity --es demo "$d" > /dev/null; sleep 40
   fi
+  dismiss_anr
   adb exec-out screencap -p > "$OUT/$d.png"
   # l'app est-elle toujours au premier plan ? (sinon : arrêt, à chercher dans crash.txt)
   echo "capture $d : $(stat -c %s "$OUT/$d.png") octets · $(adb shell dumpsys activity activities | grep -m1 -o 'ResumedActivity.*' | cut -c1-90)" | tee -a "$OUT/captures.txt"
@@ -27,6 +39,7 @@ adb logcat -d | grep -E "gemsofrod|Render process|renderer|lowmemorykiller|Activ
 
 # ---- Touchers réels : chaque bouton est retrouvé par son texte (arbre d'accessibilité), puis touché ----
 tap_text() {
+  dismiss_anr
   adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
   adb pull /sdcard/ui.xml /tmp/ui.xml > /dev/null 2>&1
   xy=$(python3 - "$1" <<'PY'

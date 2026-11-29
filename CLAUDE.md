@@ -452,7 +452,11 @@ demande (« Ajouter un élément »), indépendant des autres ; catalogue de **6
 familles (feuillages, fleurs, animaux, ornements, géométrie ; `engine/src/catalogue.js`) ;
 gizmo **flèches X/Y/Z + anneaux de rotation** sur motifs, chatons et pierres. Contrôle
 renforcé : le métal doit former un seul bloc sans passer par une pierre, et fusionner en un
-seul morceau.
+seul morceau. Ajouts du 29/11/2026 (soir, demandes de Sébastien) : chaque partie d'un chaton
+ajouté se règle elle-même (pierre au choix dans tout le catalogue, taille, serti, griffes,
+rail haut, rail bas) ; pierres d'ornement posées une à une (grains, clos, griffes, étoilé,
+rang) ; bouton « Exporter » : plans PDF (vues cotées + nomenclature) et impression 3D en
+STL, 3MF ou OBJ.
 
 ---
 

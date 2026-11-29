@@ -170,6 +170,7 @@ fun PickerScreen(kind: String, catalog: Catalog, current: String, onBack: () -> 
         "cut" -> Triple("Taille de la pierre", "cuts", catalog.cuts.map { Entry(it.id, it.label, "", it.family) })
         "shank" -> Triple("Corps de bague", "shanks", catalog.shanks.map { Entry(it.id, it.label, "", "Style") })
         "motif" -> Triple("Ajouter un élément", "motifs", catalog.motifs.map { Entry(it.id, it.label, "", it.family) })
+        "pierre" -> Triple("Ajouter une pierre", "motifs", catalog.motifs.filter { it.family == "Pierres" }.map { Entry(it.id, it.label, "", "Pierres d’ornement") })
         else -> Triple("Serti de la pierre centrale", "settings", catalog.settings.map { Entry(it.id, it.label, "", "Serti") })
     }
     val list = kind == "gem" || kind == "accentGem"
@@ -350,21 +351,28 @@ fun RenderScreen(project: Project, catalog: Catalog, image: ByteArray?, ambiance
 
 @Composable
 fun ExportScreen(project: Project, busy: Boolean, last: String?, shrink: Boolean, sprue: Boolean, onShrink: (Boolean) -> Unit, onSprue: (Boolean) -> Unit,
-                 onBack: () -> Unit, onStl: () -> Unit, onPdf: () -> Unit, onViews: () -> Unit) {
+                 onBack: () -> Unit, onMesh: (String) -> Unit, onPdf: () -> Unit, onViews: () -> Unit) {
     Column(Modifier.fillMaxSize().background(C.bg)) {
-        TopBar("Exporter pour la fabrication", project.name, onBack)
+        TopBar("Exporter", project.name, onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
-            Label("Fichier pour l’impression cire ou résine")
-            Text("STL du métal seul, fusionné en un seul solide étanche. Les sièges des pierres restent dans le métal ; unités en millimètres.", color = C.text2, fontSize = 13.sp)
+            Label("Plans de la bague")
+            Text("PDF A4 paysage, 2 pages : vues de face, de profil et de dessus cotées en millimètres, puis la nomenclature (métal, corps, tour de doigt, chaque pierre et chaque motif).", color = C.text2, fontSize = 13.sp)
+            Gap(8)
+            GoldButton(if (busy) "Préparation…" else "Exporter les plans (PDF)", enabled = !busy, onClick = onPdf)
+            Gap(6)
+            Text("Voir les vues cotées à l’écran", color = C.gold2, fontSize = 13.sp, modifier = Modifier.clickable(onClick = onViews).padding(vertical = 6.dp))
+            Label("Impression 3D (cire ou résine)")
+            Text("Métal seul, fusionné en un seul solide étanche, en millimètres. Les sièges des pierres restent dans le métal.", color = C.text2, fontSize = 13.sp)
             Toggle("Compensation du retrait de fonte", shrink, "+1,5 % sur toutes les cotes (à confirmer avec le fondeur selon l’alliage)", onShrink)
             Toggle("Ajouter une tige de coulée", sprue, "Sous le corps, Ø 2,5 mm × 8 mm", onSprue)
             Gap(8)
-            GoldButton(if (busy) "Fusion du métal…" else "Exporter le fichier STL", enabled = !busy, onClick = onStl)
-            if (last != null) Text(last, color = C.ok, fontSize = 12.5.sp, modifier = Modifier.padding(top = 8.dp))
-            Label("Fiches")
-            GoldButton("Vues cotées (écran)", onClick = onViews)
+            GoldButton(if (busy) "Fusion du métal…" else "STL — tous les logiciels d’impression", enabled = !busy) { onMesh("stl") }
             Gap(8)
-            GoldButton("Fiche atelier PDF (vues cotées)", onClick = onPdf)
+            GoldButton("3MF — imprimantes résine récentes", enabled = !busy) { onMesh("3mf") }
+            Gap(8)
+            GoldButton("OBJ — logiciels de modélisation", enabled = !busy) { onMesh("obj") }
+            if (last != null) Text(last, color = if (last.contains("impossible")) C.err else C.ok, fontSize = 12.5.sp, modifier = Modifier.padding(top = 10.dp))
+            Gap(24)
         }
     }
 }

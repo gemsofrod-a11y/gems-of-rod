@@ -40,6 +40,7 @@ import fr.gemsofrod.cad.Catalog
 import fr.gemsofrod.cad.EngineState
 import fr.gemsofrod.cad.Ring
 import fr.gemsofrod.cad.Thumbs
+import fr.gemsofrod.cad.carats
 import org.json.JSONObject
 import kotlin.math.PI
 import kotlin.math.abs
@@ -56,7 +57,7 @@ internal fun StagePanel(m: EditorModel, cat: Catalog, state: EngineState, onPick
         "chevaliere" to 3 -> { FacePanel(m, cat, onPicker); ElementsPanel(m, cat, withChatons = false, onPicker) }
         "libre" to 1 -> { Text("Commencez par l’anneau : style, profil, tour de doigt. Les éléments se posent dessus à l’étape suivante.", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp)); CorpsPanel(m, cat, onPicker, withSides = false) }
         "libre" to 2 -> ElementsPanel(m, cat, withChatons = true, onPicker)
-        "libre" to 3 -> DecorPanel(m, cat, onPicker)
+        "libre" to 3 -> { OrnamentStones(m, cat, onPicker); Label("Pavé automatique (facultatif)"); DecorPanel(m, cat, onPicker) }
         "bague" to 1 -> ChatonPanel(m, cat, state, onPicker)
         "bague" to 2 -> CorpsPanel(m, cat, onPicker)
         else -> { DecorPanel(m, cat, onPicker); ElementsPanel(m, cat, withChatons = false, onPicker) }
@@ -77,21 +78,14 @@ internal fun SelectionPanel(m: EditorModel, cat: Catalog, state: EngineState, on
     when (m.selKind) {
         "prong" -> {
             val p = m.prong ?: return
-            ValueSlider("Longueur", r.numAt("head.prong.$p.len", r.numAt("head.len", 1.0)) * 100, 70.0..160.0, "%", 0, step = 5.0) { m.edit(r.with("head.prong.$p.len", it / 100)) }
-            ValueSlider("Diamètre", 2 * r.numAt("head.prong.$p.r", r.numAt("head.prongR", 0.36)), 0.6..1.4, "mm Ø", hint = "minimum conseillé 0,70 mm") { m.edit(r.with("head.prong.$p.r", it / 2)) }
-            ValueSlider("Courbure (pétale)", r.numAt("head.prong.$p.bend", r.numAt("head.bend", 0.0)), 0.0..0.8, "mm") { m.edit(r.with("head.prong.$p.bend", it)) }
-            Text("Pour la déplacer seule : outil Déplacer (la pointe bouge, le pied reste soudé).", color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(top = 4.dp))
-            if (r.at("head.prong.$p") != null) Row(Modifier.padding(top = 8.dp)) { Chip("Remettre cette griffe d’origine", false) { m.edit(r.with("head.prong.$p", null)) } }
+            ProngControls(m, p)
+            Text(if (m.chatonKey == "main") "Pour la déplacer seule : outil Déplacer (la pointe bouge, le pied reste soudé)." else "Outil Déplacer : le chaton se déplace en entier.", color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(top = 4.dp))
+            if (m.hAt("prong.$p") != null) Row(Modifier.padding(top = 8.dp)) { Chip("Remettre cette griffe d’origine", false) { m.hSet("prong.$p", null) } }
         }
-        "stone", "chaton" -> ChatonPanel(m, cat, state, onPicker)
-        "top" -> {
-            ValueSlider("Hauteur de la partie haute", r.numAt("head.top", 1.0) * 100, 70.0..140.0, "%", 0, "rail sous le rondiste", step = 5.0) { m.edit(r.with("head.top", it / 100)) }
-            ValueSlider("Diamètre du rail haut", 2 * r.numAt("head.railR", 0.3), 0.4..1.4, "mm Ø") { m.edit(r.with("head.railR", it / 2)) }
-        }
-        "low" -> {
-            ValueSlider("Largeur de la partie basse", r.numAt("head.bottom", 1.0) * 100, 50.0..150.0, "%", 0, "pied du panier", step = 5.0) { m.edit(r.with("head.bottom", it / 100)) }
-            ValueSlider("Diamètre du rail bas", 2 * r.numAt("head.lowRailR", 0.32), 0.4..1.6, "mm Ø") { m.edit(r.with("head.lowRailR", it / 2)) }
-        }
+        "stone" -> if (m.chatonKey == "main") ChatonPanel(m, cat, state, onPicker) else SideStonePanel(m, cat, onPicker)
+        "chaton" -> ChatonPanel(m, cat, state, onPicker)
+        "top" -> ChatonParts(m, top = true, low = false)
+        "low" -> ChatonParts(m, top = false, low = true)
         "halo" -> {
             Label("Halo"); Chips(listOf("0" to "Aucun", "1" to "1 halo", "2" to "2 halos"), r.int("halo", 1).toString()) { m.edit(r.with("halo", it.toInt())); m.pick("", "") }
             ValueSlider("Ø pierres de halo", r.num("haloStone", 1.3), 0.8..2.2, "mm") { m.edit(r.with("haloStone", it)) }
@@ -104,7 +98,7 @@ internal fun SelectionPanel(m: EditorModel, cat: Catalog, state: EngineState, on
         }
         "pave" -> DecorPanel(m, cat, onPicker)
         "elem" -> ElementEditor(m, cat, onPicker)
-        "side" -> SideEditor(m)
+        "side" -> SideEditor(m, cat, onPicker)
         "plateau" -> PlateauPanel(m, cat)
         "face" -> FacePanel(m, cat, onPicker)
         else -> Text("Pas de réglage propre à cet élément : utilisez les outils à gauche.", color = C.text2, fontSize = 12.sp)
@@ -161,11 +155,45 @@ internal fun addMotif(m: EditorModel, cat: Catalog, type: String) {
 
 private fun JSONObject.num(k: String, def: Double) = if (has(k)) optDouble(k, def) else def
 
+/** Pierres d'ornement posées une à une sur le corps : chacune est un élément indépendant. */
+@Composable
+internal fun OrnamentStones(m: EditorModel, cat: Catalog, onPicker: (String) -> Unit) {
+    val ctx = LocalContext.current; val r = m.ring
+    Label("Pierres d’ornement")
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.gold).clickable { onPicker("pierre") }.padding(vertical = 11.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Filled.Add, null, tint = Color(0xFF1A1408), modifier = Modifier.size(18.dp))
+        Text("  Ajouter une pierre", color = Color(0xFF1A1408), fontSize = 14.sp)
+    }
+    val stones = r.elements.withIndex().filter { isStoneMotif(it.value.optString("type")) }
+    if (stones.isEmpty()) Text("Chaque pierre se pose à la main, puis se place aux flèches : serti à grains, clos, à griffes, étoilé, ou un rang de pierres.", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+    stones.forEach { (k, e) ->
+        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(10.dp)).background(C.panel2).clickable { m.pick("elem:${k + 1}", e.optString("label")) }.padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Thumbs.get(ctx, "gems", e.optString("gem", "diamant"))?.let { Image(it.asImageBitmap(), null, Modifier.size(34.dp).clip(RoundedCornerShape(6.dp))) }
+            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                Text(e.optString("label"), color = C.text, fontSize = 13.5.sp)
+                Text("${cat.gem(e.optString("gem", "diamant")).name} · ${fmt(e.num("size", defaultSize(e.optString("type"))))} mm", color = C.text2, fontSize = 11.sp)
+            }
+            Box(Modifier.size(36.dp).clip(CircleShape).clickable { m.pick("", ""); m.edit(r.withElements(r.elements.filterIndexed { i, _ -> i != k })) }, contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Delete, "Retirer", tint = C.text2, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
+}
+internal fun isStoneMotif(type: String) = type.startsWith("pierre-") || type == "rang-pierres"
+
 /** Tous les réglages d'un motif sélectionné. */
 @Composable
 internal fun ElementEditor(m: EditorModel, cat: Catalog, onPicker: (String) -> Unit) {
     val k = m.elemIndex; val e = m.ring.elements.getOrNull(k) ?: return
     val mo = cat.motif(e.optString("type"))
+    if (isStoneMotif(mo.id)) {                           // pierre d'ornement : la pierre d'abord
+        val ctx = LocalContext.current; val g = cat.gem(e.optString("gem", "diamant"))
+        PickRow("Pierre", g.name, Thumbs.get(ctx, "gems", g.id)) { onPicker("elemGem:$k") }
+        Label("Taille de la pierre")
+        Chips(listOf("rond", "princesse", "ovale", "poire", "marquise", "coeur", "baguette", "emeraude").map { it to cat.cut(it).label }, e.optString("cut", "rond")) { m.edit(m.ring.withElement(k, "cut", it)) }
+        if (mo.id == "rang-pierres") ValueSlider("Nombre de pierres", e.num("count", 5.0), 1.0..15.0, "", 0, step = 1.0) { m.edit(m.ring.withElement(k, "count", it.toInt())) }
+    }
     ElementPlacement(m, k)
     ElementSize(m, k)
     if (mo.id != "boule") ElementThick(m, k)
@@ -211,7 +239,8 @@ internal fun ElementPlacement(m: EditorModel, k: Int) {
 internal fun ElementSize(m: EditorModel, k: Int) {
     val e = m.ring.elements.getOrNull(k) ?: return
     val size = e.num("size", defaultSize(e.optString("type")))
-    ValueSlider("Taille", size, 1.0..14.0, "mm") { m.edit(m.ring.withElement(k, "size", it)) }
+    if (isStoneMotif(e.optString("type"))) ValueSlider("Largeur de la pierre", size, 0.8..6.0, "mm", hint = "${fmt(carats(size), 3)} ct environ (diamant rond)") { m.edit(m.ring.withElement(k, "size", it)) }
+    else ValueSlider("Taille", size, 1.0..14.0, "mm") { m.edit(m.ring.withElement(k, "size", it)) }
 }
 @Composable
 internal fun ElementThick(m: EditorModel, k: Int) {
@@ -233,18 +262,34 @@ private fun defaultThick(type: String) = motifDefaults[type]?.second ?: 0.7
 // ---------------- Chatons ajoutés ----------------
 
 @Composable
-internal fun SideEditor(m: EditorModel) {
+internal fun SideEditor(m: EditorModel, cat: Catalog, onPicker: (String) -> Unit) {
     val k = m.sideIndex; val s = m.ring.sides.getOrNull(k) ?: return
-    fun set(key: String, v: Any) = m.edit(m.ring.withSides(m.ring.sides.mapIndexed { i, x -> if (i == k) JSONObject(x.toString()).put(key, v) else x }))
-    ValueSlider("Position sur l’anneau", Math.toDegrees(s.optDouble("th", 0.0)), -150.0..150.0, "° du sommet", 0, step = 1.0) { set("th", Math.toRadians(it)) }
-    SideSize(m, k)
-    Label("Griffes"); Chips(listOf("3", "4", "6").map { it to "$it griffes" }, s.optInt("prongs", 4).toString()) { set("prongs", it.toInt()) }
+    ValueSlider("Position sur l’anneau", Math.toDegrees(s.optDouble("th", 0.0)), -150.0..150.0, "° du sommet", 0, step = 1.0) { m.hSet("th", Math.toRadians(it)) }
+    SideStonePanel(m, cat, onPicker)
+    ChatonParts(m, top = true, low = true)
     Row(Modifier.padding(top = 8.dp)) { Chip("Retirer ce chaton", false) { val r = m.ring; m.pick("", ""); m.edit(r.withSides(r.sides.filterIndexed { i, _ -> i != k })) } }
 }
+
+/** Pierre d'un chaton ajouté : n'importe quelle pierre du catalogue, sa taille, son serti, ses griffes. */
 @Composable
-internal fun SideSize(m: EditorModel, k: Int) {
-    val s = m.ring.sides.getOrNull(k) ?: return
-    ValueSlider("Ø de la pierre", s.optDouble("d", 3.5), 1.5..8.0, "mm") { v -> m.edit(m.ring.withSides(m.ring.sides.mapIndexed { i, x -> if (i == k) JSONObject(x.toString()).put("d", v) else x })) }
+internal fun SideStonePanel(m: EditorModel, cat: Catalog, onPicker: (String) -> Unit) {
+    val ctx = LocalContext.current; val k = m.sideIndex; val s = m.ring.sides.getOrNull(k) ?: return
+    val gem = cat.gem(s.optString("gem").ifBlank { m.ring.str("gem", "diamant") }); val cut = cat.cut(s.optString("cut", "rond"))
+    PickRow("Pierre", gem.name, Thumbs.get(ctx, "gems", gem.id)) { onPicker("sideGem:$k") }
+    PickRow("Taille", cut.label, Thumbs.get(ctx, "cuts", cut.id)) { onPicker("sideCut:$k") }
+    StoneSize(m)
+    val set = s.optString("setting", "griffes")
+    Label("Serti"); Chips(cat.settings.filter { it.id !in listOf("tension", "invisible", "illusion") }.map { it.id to it.label }, set) { m.hSet("setting", it) }
+    if (set.startsWith("griff") || set == "couronne") {
+        Label("Griffes"); Chips((if (set == "couronne") listOf(6, 8, 10) else listOf(3, 4, 5, 6, 8)).map { it.toString() to "$it" }, s.optInt("prongs", 4).toString()) { m.hSet("prongs", it.toInt()) }
+    }
+}
+
+/** Largeur de la pierre sélectionnée : pierre centrale (center) ou pierre d'un chaton ajouté (d). */
+@Composable
+internal fun StoneSize(m: EditorModel) {
+    if (m.chatonKey == "main") ValueSlider("Largeur de la pierre", m.ring.num("center", 6.5), 2.0..14.0, "mm") { m.edit(m.ring.with("center", it)) }
+    else ValueSlider("Largeur de la pierre", m.hNum("d", 3.5), 1.5..10.0, "mm", hint = "${fmt(carats(m.hNum("d", 3.5)))} ct environ (diamant rond)") { m.hSet("d", it) }
 }
 
 // ---------------- Chevalière ----------------

@@ -117,11 +117,13 @@ class EditorModel(start: Project) {
             tag.startsWith("elem:") -> ring.elements.getOrNull(elemIndex)?.optString("label")?.ifBlank { null } ?: name.substringBefore(" ·")
             tag.startsWith("prong:main:") -> "Griffe ${tag.substringAfterLast(':')} du chaton central"
             tag == "stone:main" -> "Pierre centrale"
+            side != null && tag.startsWith("stone:") -> "Pierre · " + (ring.sides.getOrNull(side.toInt() - 1)?.optString("label")?.ifBlank { null } ?: "Chaton ${side.toInt() + 1}")
             tag.startsWith("pavestone") -> "Pierre de pavé"
             else -> name.replaceFirstChar { it.uppercase() }
         }
         moveTarget = when {
             tag.startsWith("prong:main:") -> { prong = tag.substringAfterLast(':').toIntOrNull(); "prong$prong" }
+            tag.startsWith("prong:side") -> { prong = tag.substringAfterLast(':').toIntOrNull(); "side$side" }   // griffe d'un chaton ajouté : réglée seule, déplacée avec son chaton
             tag == "stone:main" -> "stone"
             tag.startsWith("elem:") -> "elem${elemIndex + 1}"
             side != null -> "side$side"
@@ -147,17 +149,17 @@ class EditorModel(start: Project) {
         selTag.isEmpty() -> ""
         selTag.startsWith("chaton:main") -> "chaton"
         selTag.startsWith("chaton:") -> "side"
-        selTag.startsWith("prong:main:") -> "prong"
-        selTag == "stone:main" -> "stone"
-        selTag == "top:main" -> "top"
-        selTag == "low:main" -> "low"
+        selTag == "gravure" || selTag.endsWith(":signet") -> "face"
+        selTag.startsWith("prong:") -> "prong"                // griffe du chaton central ou d'un chaton ajouté
+        selTag.startsWith("stone:") -> "stone"
+        selTag.startsWith("top:") -> "top"
+        selTag.startsWith("low:") -> "low"
         selTag.startsWith("halo") -> "halo"
         selTag.startsWith("shank") -> "shank"
         selTag.startsWith("pavestone") || selTag == "grain" -> "pave"
         selTag.startsWith("elem:") -> "elem"
         Regex("side\\d+").containsMatchIn(selTag) -> "side"
         selTag == "plateau" -> "plateau"
-        selTag == "gravure" || selTag.endsWith(":signet") -> "face"
         else -> "other"
     }
     val elemIndex: Int get() = if (selTag.startsWith("elem:")) (selTag.removePrefix("elem:").substringBefore(':').toIntOrNull() ?: 0) - 1 else -1
@@ -186,6 +188,16 @@ class EditorModel(start: Project) {
             target.startsWith("elem") -> { val k = target.removePrefix("elem").toInt() - 1; off?.let { r = r.withElements(put(r.elements, k, "off", it)) }; rot?.let { r = r.withElements(put(r.elements, k, "rot3", it)) } }
         }
         edit(r)
+    }
+    /** Chaton visé par la sélection : « main » (réglages head.*) ou « sideK » (réglages du chaton ajouté K). */
+    val chatonKey: String get() = chatonOfSelection ?: if (selTag.startsWith("chaton:")) selTag.removePrefix("chaton:") else "main"
+    private val sideK: Int get() = chatonKey.removePrefix("side").toIntOrNull()?.minus(1) ?: -1
+    /** Réglage du chaton visé (« top », « prong.2.len »…), même chemin pour le central et un chaton ajouté. */
+    fun hNum(key: String, def: Double): Double = if (chatonKey == "main") ring.numAt("head.$key", def) else ring.sides.getOrNull(sideK)?.let { Ring(it).numAt(key, def) } ?: def
+    fun hAt(key: String): Any? = if (chatonKey == "main") ring.at("head.$key") else ring.sides.getOrNull(sideK)?.let { Ring(it).at(key) }
+    fun hSet(key: String, v: Any?) {
+        if (chatonKey == "main") edit(ring.with("head.$key", v))
+        else edit(ring.withSides(ring.sides.mapIndexed { i, s -> if (i == sideK) Ring(s).with(key, v).json() else s }))
     }
     fun goStage(n: Int) { stage = n.coerceIn(1, 3); tool = "choisir"; pick("", "") }
 }
@@ -225,7 +237,7 @@ fun EditorScreen(m: EditorModel, catalog: Catalog, state: EngineState, onViewpor
                     else -> if (m.selKind.isNotEmpty()) SelectionPanel(m, catalog, state, onPicker) else StagePanel(m, catalog, state, onPicker)
                 }
             }
-            NextBar(m, onDone = { onOpen("rapport") })
+            NextBar(m, onDone = { onOpen("rapport") }, onExport = { onOpen("export") })
         }
     }
 }
@@ -316,14 +328,21 @@ private fun InfoLine(m: EditorModel, s: EngineState, modifier: Modifier) {
 }
 
 @Composable
-private fun NextBar(m: EditorModel, onDone: () -> Unit) {
+private fun NextBar(m: EditorModel, onDone: () -> Unit, onExport: () -> Unit) {
     Row(Modifier.fillMaxWidth().background(C.panel).padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         val names = m.ring.stageNames
         Text(if (m.stage > 1) "← ${names[m.stage - 2]}" else "", color = C.text2, fontSize = 13.sp, modifier = Modifier.clickable(enabled = m.stage > 1) { m.goStage(m.stage - 1) })
         Box(Modifier.weight(1f))
+        if (m.stage == 3) {                                  // dernière étape : plans PDF et fichiers d'impression 3D à portée de main
+            Row(Modifier.padding(end = 8.dp).clip(RoundedCornerShape(14.dp)).border(1.dp, C.gold, RoundedCornerShape(14.dp)).clickable(onClick = onExport).padding(horizontal = 14.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.FileDownload, null, tint = C.gold2, modifier = Modifier.size(18.dp))
+                Text(" Exporter", color = C.gold2, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            }
+        }
         Row(Modifier.clip(RoundedCornerShape(14.dp)).background(C.gold).clickable { if (m.stage < 3) m.goStage(m.stage + 1) else onDone() }.padding(horizontal = 18.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Text(if (m.stage < 3) "Suivant : ${names[m.stage]}" else "Terminer", color = Color(0xFF1A1408), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Text(if (m.stage < 3) "Suivant : ${names[m.stage]}" else "Rapport", color = Color(0xFF1A1408), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = Color(0xFF1A1408), modifier = Modifier.padding(start = 8.dp).size(18.dp))
         }
     }
@@ -465,34 +484,51 @@ private fun ScalePanel(m: EditorModel) {
     val r = m.ring; val p = m.prong
     when (m.selKind) {
         "elem" -> { SelBar(m, "Taille du motif"); ElementSize(m, m.elemIndex); return }
-        "stone" -> { SelBar(m, "Taille de la pierre centrale"); ValueSlider("Largeur de la pierre", r.num("center", 6.5), 2.0..14.0, "mm") { m.edit(r.with("center", it)) }; return }
+        "stone" -> { SelBar(m, "Taille de la pierre"); StoneSize(m); return }
         "pave" -> { SelBar(m, "Pierres d’accompagnement"); ValueSlider("Ø pierres de pavé", r.num("paveStone", 1.2), 0.8..2.2, "mm") { m.edit(r.with("paveStone", it)) }; return }
         "halo" -> { SelBar(m, "Halo"); ValueSlider("Ø pierres de halo", r.num("haloStone", 1.3), 0.8..2.2, "mm") { m.edit(r.with("haloStone", it)) }; return }
         "plateau" -> { SelBar(m, "Dimensions du plateau"); PlateauSize(m); return }
-        "side" -> { SelBar(m, "Taille du chaton ajouté"); SideSize(m, m.sideIndex); return }
+        "side" -> { SelBar(m, "Taille du chaton ajouté"); StoneSize(m); ChatonParts(m, top = true, low = true); return }
     }
-    SelBar(m, if (p == null) "Touchez une griffe, le rail haut ou le rail bas pour le régler seul" else "Réglages de la griffe $p")
-    if (p != null) {
-        ValueSlider("Longueur de la griffe $p", r.numAt("head.prong.$p.len", r.numAt("head.len", 1.0)) * 100, 70.0..160.0, "%", 0, step = 5.0) { m.edit(r.with("head.prong.$p.len", it / 100)) }
-        ValueSlider("Épaisseur de la griffe $p", 2 * r.numAt("head.prong.$p.r", 0.36), 0.6..1.4, "mm Ø") { m.edit(r.with("head.prong.$p.r", it / 2)) }
-        return
+    SelBar(m, if (p == null && m.selKind !in listOf("top", "low")) "Touchez une griffe, le rail haut ou le rail bas pour le régler seul" else "Réglé seul")
+    if (p != null) { ProngControls(m, p, bend = false); return }
+    if (m.selKind !in listOf("top", "low")) {
+        ValueSlider("Longueur de toutes les griffes", m.hNum("len", 1.0) * 100, 70.0..160.0, "%", 0, step = 5.0) { m.hSet("len", it / 100) }
+        ValueSlider("Épaisseur de toutes les griffes", 2 * m.hNum("prongR", 0.36), 0.6..1.4, "mm Ø", hint = "minimum conseillé 0,70 mm") { m.hSet("prongR", it / 2) }
     }
-    if (m.selKind != "top" && m.selKind != "low") {
-        ValueSlider("Longueur de toutes les griffes", r.numAt("head.len", 1.0) * 100, 70.0..160.0, "%", 0, step = 5.0) { m.edit(r.with("head.len", it / 100)) }
-        ValueSlider("Épaisseur de toutes les griffes", 2 * r.numAt("head.prongR", 0.36), 0.6..1.4, "mm Ø", hint = "minimum conseillé 0,70 mm") { m.edit(r.with("head.prongR", it / 2)) }
+    ChatonParts(m, top = m.selKind != "low", low = m.selKind != "top", thickness = false)
+}
+
+/** Rail haut et rail bas du chaton visé (central ou ajouté) : taille et, si demandé, épaisseur. */
+@Composable
+internal fun ChatonParts(m: EditorModel, top: Boolean, low: Boolean, thickness: Boolean = true) {
+    if (top) {
+        ValueSlider("Partie haute du chaton", m.hNum("top", 1.0) * 100, 70.0..140.0, "%", 0, "rail sous le rondiste", step = 5.0) { m.hSet("top", it / 100) }
+        if (thickness) ValueSlider("Diamètre du rail haut", 2 * m.hNum("railR", 0.3), 0.4..1.4, "mm Ø") { m.hSet("railR", it / 2) }
     }
-    if (m.selKind != "low") ValueSlider("Partie haute du chaton", r.numAt("head.top", 1.0) * 100, 70.0..140.0, "%", 0, "rail sous le rondiste", step = 5.0) { m.edit(r.with("head.top", it / 100)) }
-    if (m.selKind != "top") ValueSlider("Partie basse du chaton", r.numAt("head.bottom", 1.0) * 100, 50.0..150.0, "%", 0, "pied du panier", step = 5.0) { m.edit(r.with("head.bottom", it / 100)) }
+    if (low) {
+        ValueSlider("Partie basse du chaton", m.hNum("bottom", 1.0) * 100, 50.0..150.0, "%", 0, "largeur du pied du panier", step = 5.0) { m.hSet("bottom", it / 100) }
+        if (thickness) ValueSlider("Diamètre du rail bas", 2 * m.hNum("lowRailR", 0.32), 0.4..1.6, "mm Ø") { m.hSet("lowRailR", it / 2) }
+    }
+}
+
+/** Une griffe du chaton visé : longueur, diamètre et courbure, réglés pour elle seule. */
+@Composable
+internal fun ProngControls(m: EditorModel, p: Int, len: Boolean = true, thick: Boolean = true, bend: Boolean = true) {
+    if (len) ValueSlider("Longueur de la griffe $p", m.hNum("prong.$p.len", m.hNum("len", 1.0)) * 100, 70.0..160.0, "%", 0, step = 5.0) { m.hSet("prong.$p.len", it / 100) }
+    if (thick) ValueSlider("Diamètre de la griffe $p", 2 * m.hNum("prong.$p.r", m.hNum("prongR", 0.36)), 0.6..1.4, "mm Ø", hint = "minimum conseillé 0,70 mm") { m.hSet("prong.$p.r", it / 2) }
+    if (bend) ValueSlider("Courbure de la griffe $p (pétale)", m.hNum("prong.$p.bend", m.hNum("bend", 0.0)), 0.0..0.8, "mm") { m.hSet("prong.$p.bend", it) }
 }
 
 @Composable
 private fun ThickPanel(m: EditorModel) {
     val r = m.ring; val p = m.prong
     when {
-        p != null -> { SelBar(m, "Épaisseur de cette griffe seule"); ValueSlider("Diamètre de la griffe $p", 2 * r.numAt("head.prong.$p.r", r.numAt("head.prongR", 0.36)), 0.6..1.4, "mm Ø", hint = "minimum conseillé 0,70 mm") { m.edit(r.with("head.prong.$p.r", it / 2)) }; return }
-        m.selKind == "top" -> { SelBar(m, "Épaisseur du rail haut"); ValueSlider("Diamètre du rail haut", 2 * r.numAt("head.railR", 0.3), 0.4..1.4, "mm Ø") { m.edit(r.with("head.railR", it / 2)) }; return }
-        m.selKind == "low" -> { SelBar(m, "Épaisseur du rail bas"); ValueSlider("Diamètre du rail bas", 2 * r.numAt("head.lowRailR", 0.32), 0.4..1.6, "mm Ø") { m.edit(r.with("head.lowRailR", it / 2)) }; return }
+        p != null -> { SelBar(m, "Épaisseur de cette griffe seule"); ProngControls(m, p, len = false, bend = false); return }
+        m.selKind == "top" -> { SelBar(m, "Épaisseur du rail haut"); ValueSlider("Diamètre du rail haut", 2 * m.hNum("railR", 0.3), 0.4..1.4, "mm Ø") { m.hSet("railR", it / 2) }; return }
+        m.selKind == "low" -> { SelBar(m, "Épaisseur du rail bas"); ValueSlider("Diamètre du rail bas", 2 * m.hNum("lowRailR", 0.32), 0.4..1.6, "mm Ø") { m.hSet("lowRailR", it / 2) }; return }
         m.selKind == "elem" -> { SelBar(m, "Épaisseur du métal du motif"); ElementThick(m, m.elemIndex); return }
+        m.selKind == "side" -> { SelBar(m, "Épaisseur du chaton ajouté"); ValueSlider("Diamètre des griffes", 2 * m.hNum("prongR", 0.36), 0.6..1.4, "mm Ø") { m.hSet("prongR", it / 2) }; ChatonParts(m, top = true, low = true); return }
         m.selKind == "shank" -> {
             SelBar(m, "Épaisseur du corps")
             ValueSlider("Épaisseur dessous", r.num("bottomT", 1.8), 1.0..3.0, "mm", hint = if (r.num("bottomT", 1.8) < 1.2) "sous le minimum conseillé de 1,20 mm" else null) { m.edit(r.with("bottomT", it)) }
@@ -511,8 +547,9 @@ private fun ThickPanel(m: EditorModel) {
 private fun BendPanel(m: EditorModel) {
     val r = m.ring; val p = m.prong
     when {
-        p != null -> { SelBar(m, "Courbure de cette griffe seule"); ValueSlider("Courbure de la griffe $p (pétale)", r.numAt("head.prong.$p.bend", r.numAt("head.bend", 0.0)), 0.0..0.8, "mm") { m.edit(r.with("head.prong.$p.bend", it)) }; return }
+        p != null -> { SelBar(m, "Courbure de cette griffe seule"); ProngControls(m, p, len = false, thick = false); return }
         m.selKind == "elem" -> { SelBar(m, "Inclinaison du motif"); ElementTilt(m, m.elemIndex); return }
+        m.selKind == "side" -> { SelBar(m, "Courbure des griffes du chaton ajouté"); ValueSlider("Courbure des griffes (pétale)", m.hNum("bend", 0.0), 0.0..0.8, "mm") { m.hSet("bend", it) }; return }
     }
     SelBar(m, if (m.selKind == "shank") "Courbure du corps" else "Touchez une griffe ou un motif pour le courber seul")
     ValueSlider("Courbure du corps (en S)", r.num("shankBend", 0.0), -3.0..3.0, "mm", hint = "Courbe douce sur tout le tour, le sommet reste sous la tête") { m.edit(r.with("shankBend", it)) }

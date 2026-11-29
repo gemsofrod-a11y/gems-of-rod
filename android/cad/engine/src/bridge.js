@@ -224,6 +224,13 @@ function solidToStl(u) {
   }
   return buf;
 }
+// OBJ : sommets partagés (v) et triangles (f, numérotés à partir de 1), en millimètres.
+function solidToObj(u) {
+  const mesh = u.getMesh(), vp = mesh.vertProperties, tv = mesh.triVerts, np = mesh.numProp, n = vp.length / np, out = ['# Gems of Rod - Studio CAO - unites : mm', 'o bague'];
+  for (let i = 0; i < n; i++) out.push(`v ${vp[i * np].toFixed(4)} ${vp[i * np + 1].toFixed(4)} ${vp[i * np + 2].toFixed(4)}`);
+  for (let t = 0; t < tv.length; t += 3) out.push(`f ${tv[t] + 1} ${tv[t + 1] + 1} ${tv[t + 2] + 1}`);
+  return new TextEncoder().encode(out.join('\n') + '\n').buffer;
+}
 const b64 = buf => { const u8 = new Uint8Array(buf); let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
 
 // ---------- Images (rendu, vignettes, vues cotées) ----------
@@ -283,7 +290,12 @@ window.cad = {
   },
   exportStl(json) { manifoldReady.then(() => this._exportStl(json), e => send('onError', 'export : ' + e)); },
   _exportStl(json) {
-    try { const o = JSON.parse(json || '{}'); const u = metalSolid({ shrink: o.shrink ? 0.015 : 0, sprue: !!o.sprue }); send('onFile', { kind: 'stl', data: b64(solidToStl(u)), triangles: u.numTri(), volume: u.volume() }); }
+    try {
+      const o = JSON.parse(json || '{}'), u = metalSolid({ shrink: o.shrink ? 0.015 : 0, sprue: !!o.sprue }), format = o.format || 'stl';
+      // STL binaire, ou OBJ (texte) : l'app en fait aussi le 3MF (archive zip) attendu par les imprimantes résine récentes
+      if (format === 'stl') send('onFile', { kind: 'stl', format, data: b64(solidToStl(u)), triangles: u.numTri(), volume: u.volume() });
+      else send('onFile', { kind: 'mesh', format, data: b64(solidToObj(u)), triangles: u.numTri(), volume: u.volume() });
+    }
     catch (e) { send('onError', 'export : ' + e); }
   },
   render(json) { const o = JSON.parse(json || '{}'); send('onFile', { kind: 'png', purpose: o.purpose || 'rendu', data: snapshot(o.w || 1080, o.h || 1350, null, o.ambiance || view.ambiance) }); },

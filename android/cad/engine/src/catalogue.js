@@ -71,6 +71,12 @@ const LIB = [
   ['couronne', 'Couronne', 'Ornements', { size: 6.5, thick: 0.7 }],
   ['grecque', 'Grecque', 'Ornements', { size: 9, thick: 0.6 }],
   ['eclair', 'Éclair', 'Ornements', { size: 6, thick: 0.8 }],
+  // ---- Pierres d'ornement : chacune posée à la main, comme un motif (size = largeur de la pierre) ----
+  ['pierre-grains', 'Pierre sertie à grains', 'Pierres', { size: 1.6, thick: 0.5, cut: 'rond' }],
+  ['pierre-clos', 'Pierre en serti clos', 'Pierres', { size: 2, thick: 0.5, cut: 'rond' }],
+  ['pierre-griffes', 'Pierre à griffes', 'Pierres', { size: 2.5, thick: 0.5, cut: 'rond' }],
+  ['pierre-etoile', 'Pierre en serti étoilé', 'Pierres', { size: 1.6, thick: 0.5, cut: 'rond' }],
+  ['rang-pierres', 'Rang de pierres', 'Pierres', { size: 1.4, thick: 0.5, cut: 'rond', count: 5 }],
   // ---- Géométrie ----
   ['anneau', 'Anneau', 'Géométrie', { size: 4, thick: 0.7 }],
   ['losange', 'Losange', 'Géométrie', { size: 4.5, thick: 0.8 }],
@@ -175,6 +181,11 @@ export function motifParts(E, mats) {
     out.push({ obj: st, kind: 'gem', name: label + ' · pierre', stone: d });
     const ring = byAngle(cut.outline(), 48).map(([x, z]) => V(pos.x + x * d / 2 * (pearl ? 0.62 : 1), 0, pos.z + z * d / 2 * cut.ratio * (pearl ? 0.62 : 1)));
     metal(wall(ring, 0.35, pos.y - 0.1, pearl ? pos.y + 0.35 : yG + crown * 0.3, m, 0, 1, pearl ? 0 : 0.25), label + ' · serti');
+  };
+  // pierre seule à la position (x, z), rondiste à la hauteur yG
+  const gemAt = (d, x, yG, z, cutId = D.cut || 'rond', gemId = D.gem || 'diamant') => {
+    const cut = cutById(cutId), geo = gemGeometry(cut, d), st = mats.stone(geo, gemById(gemId), d); st.position.set(x, yG, z);
+    out.push({ obj: st, kind: 'gem', name: label + ' · pierre', stone: d }); return { cut, ...geo.userData };
   };
   const center = (kind, R, y) => {
     if (kind === 'pierre' && D.stoneD > 0) { metal(disc(Math.max(R, D.stoneD / 2 + 0.35), y + 0.3, m), label + ' · cœur'); setStone(D.stoneD, V(0, y + 0.3, 0)); }
@@ -473,6 +484,42 @@ export function motifParts(E, mats) {
     case 'eclair': {
       const a = s / 2, pts = [[-a, 0.18 * a], [0.05 * a, 0.3 * a], [-0.05 * a, 0.05 * a], [a, -0.18 * a], [-0.05 * a, -0.3 * a], [0.05 * a, -0.05 * a]];
       metal(mesh(flat(pts, t, 0.15), m)); break;
+    }
+    // ---------------- Pierres d'ornement ----------------
+    case 'pierre-grains': {
+      // embase sous la pierre, quatre grains rabattus sur le rondiste
+      const d = s, info = gemGeometry(cutById(D.cut || 'rond'), d).userData, g = Math.max(0.5, info.pav * 0.55), L = d * (cutById(D.cut || 'rond').ratio || 1);
+      metal(mesh(new THREE.CylinderGeometry(d / 2 + 0.2, d / 2 + 0.2, g - 0.1, 32).scale(1, 1, L / d).translate(0, (g - 0.1) / 2, 0), m), label + ' · embase');
+      gemAt(d, 0, g, 0);
+      const rg = Math.max(0.18, 0.12 * d);
+      for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2; metal(ball(V(Math.cos(a) * (d / 2 + 0.05), g, Math.sin(a) * (L / 2 + 0.05)), rg, m), label + ' · grain'); }
+      break;
+    }
+    case 'pierre-clos': { const d = s, L = d * (cutById(D.cut || 'rond').ratio || 1); metal(mesh(new THREE.CylinderGeometry(d / 2 + 0.3, d / 2 + 0.3, 0.4, 32).scale(1, 1, L / d).translate(0, 0.2, 0), m), label + ' · embase'); setStone(d, V(0, 0.3, 0)); break; }
+    case 'pierre-griffes': {
+      const d = s, info = gemGeometry(cutById(D.cut || 'rond'), d).userData, g = info.pav + 0.45, L = d * (cutById(D.cut || 'rond').ratio || 1), r = Math.max(0.2, 0.09 * d);
+      metal(disc(d * 0.32, Math.max(0.3, g - info.pav), m), label + ' · pied');
+      gemAt(d, 0, g, 0);
+      for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2, c = Math.cos(a), sn = Math.sin(a); metal(rod(V(c * d * 0.28, 0.15, sn * d * 0.28), V(c * (d / 2 + 0.05), g + 0.22, sn * (L / 2 + 0.05)), r, m), label + ' · griffe'); }
+      break;
+    }
+    case 'pierre-etoile': {
+      // pierre affleurante dans une plaque, six rayons gravés autour
+      const d = s, info = gemGeometry(cutById(D.cut || 'rond'), d).userData, top = Math.max(0.6, info.pav * 0.75), R = d / 2 + 0.55;
+      metal(disc(R, top, m), label + ' · plaque');
+      gemAt(d, 0, top - info.crown - 0.02, 0);
+      metal(mesh(new THREE.TorusGeometry(d / 2 + 0.03, 0.08, 8, 32).rotateX(Math.PI / 2).translate(0, top - 0.02, 0), m), label + ' · rabattu');
+      for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3, b = new THREE.BoxGeometry(0.42, 0.1, 0.08); b.rotateY(-a); b.translate(Math.cos(a) * (d / 2 + 0.3), top - 0.03, Math.sin(a) * (d / 2 + 0.3)); metal(mesh(b, mats.facetMetal || m), label + ' · rayon'); }
+      break;
+    }
+    case 'rang-pierres': {
+      // n pierres côte à côte sur un rail, grains partagés entre elles
+      const d = s, n = Math.max(1, Math.min(15, Math.round(D.count || 5))), p = d + 0.15, len = (n - 1) * p, info = gemGeometry(cutById(D.cut || 'rond'), d).userData, g = Math.max(0.5, info.pav * 0.55);
+      metal(mesh(new THREE.BoxGeometry(len + d + 0.3, g - 0.1, d + 0.3, Math.max(8, n * 6), 1, 2).translate(0, (g - 0.1) / 2, 0), m), label + ' · rail');   // subdivisé : il épouse l'arrondi du corps
+      const rg = Math.max(0.16, 0.13 * d);
+      for (let i = 0; i < n; i++) gemAt(d, -len / 2 + i * p, g, 0);
+      for (let i = 0; i <= n; i++) for (const zz of [-1, 1]) metal(ball(V(-len / 2 - p / 2 + i * p, g, zz * d * 0.38), rg, m), label + ' · grain');
+      break;
     }
     // ---------------- Géométrie ----------------
     case 'anneau': metal(mesh(new THREE.TorusGeometry(s / 2 - t / 2, t / 2, 16, 64).rotateX(Math.PI / 2).translate(0, t / 2 - 0.1, 0), m)); break;
