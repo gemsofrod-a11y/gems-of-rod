@@ -278,7 +278,7 @@ private fun LinkChip(s: EngineState, modifier: Modifier) {
         verticalAlignment = Alignment.CenterVertically) {
         Icon(if (bad) Icons.Filled.Warning else Icons.Filled.Link, null, tint = if (bad) C.err else C.ok, modifier = Modifier.size(15.dp))
         Text(
-            when { s.checking -> "  Contrôle des liaisons…"; bad -> "  ${s.floating.size} pièce(s) flottante(s) : ${s.floating.joinToString(", ")}"; else -> "  ${s.parts} pièces · toutes reliées" },
+            when { s.checking -> "  Contrôle des liaisons…"; bad -> "  ${s.floating.size} ${if (s.floating.size > 1) "pièces flottantes" else "pièce flottante"} : ${s.floating.joinToString(", ")}"; s.parts > 1 -> "  ${s.parts} pièces · toutes reliées"; else -> "  ${s.parts} pièce" },
             color = if (bad) C.err else C.ok, fontSize = 11.5.sp, maxLines = 2,
         )
     }
@@ -307,7 +307,7 @@ private fun InfoLine(m: EditorModel, s: EngineState, modifier: Modifier) {
         "chevaliere" to 1 -> "Plateau ${fmt(r.numAt("signet.w", 11.0), 1)} × ${fmt(if ((r.at("signet.shape") as? String) in listOf("rond", "carre")) r.numAt("signet.w", 11.0) else r.numAt("signet.l", 13.0), 1)} mm · hauteur ${fmt(r.numAt("signet.h", 2.4), 1)} mm"
         "chevaliere" to 3 -> (r.at("signet.face") as? String).let { if (it == "pierre") "Pierre du plateau · $stones" else "Monogramme « ${r.at("signet.text") as? String ?: ""} »" }
         "libre" to 1, "chevaliere" to 2, "bague" to 2 -> ring
-        "libre" to 2 -> "${r.elements.size + r.sides.size} élément(s) posé(s)"
+        "libre" to 2 -> (r.elements.size + r.sides.size).let { n -> if (n == 0) "aucun élément posé" else if (n == 1) "1 élément posé" else "$n éléments posés" }
         "bague" to 1 -> "${r.stageNames[0]} · pierre ${fmt(r.num("center", 6.5))} mm"
         else -> stones
     }
@@ -419,15 +419,13 @@ internal fun SelBar(m: EditorModel, hint: String) {
     }
 }
 
+/** Valeur encadrée de − et + (d = −1 ou +1). */
 @Composable
-private fun AxisRow(axis: String, color: Color, value: Double, step: Double, unit: String = "mm", onChange: (Double) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(10.dp)).background(C.panel2).border(1.dp, C.line, RoundedCornerShape(10.dp)).padding(start = 12.dp, end = 6.dp, top = 3.dp, bottom = 3.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Text(axis, color = color, fontWeight = FontWeight.Bold, modifier = Modifier.width(18.dp))
-        Text((if (value > 0) "+" else "") + fmt(value), color = C.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-        Text("$unit  ", color = C.text2, fontSize = 12.sp)
-        listOf(Icons.Filled.Remove to -step, Icons.Filled.Add to step).forEach { (ic, d) ->
-            Box(Modifier.padding(start = 6.dp).size(width = 36.dp, height = 30.dp).clip(RoundedCornerShape(8.dp)).border(1.dp, C.line, RoundedCornerShape(8.dp)).clickable { onChange(Math.round((value + d) * 1000) / 1000.0) },
+private fun Stepper2(text: String, modifier: Modifier, onStep: (Int) -> Unit) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Text(text, color = C.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1)
+        listOf(Icons.Filled.Remove to -1, Icons.Filled.Add to 1).forEach { (ic, d) ->
+            Box(Modifier.padding(start = 4.dp).size(width = 32.dp, height = 30.dp).clip(RoundedCornerShape(8.dp)).border(1.dp, C.line, RoundedCornerShape(8.dp)).clickable { onStep(d) },
                 contentAlignment = Alignment.Center) { Icon(ic, null, tint = Color(0xFFCFCAC0), modifier = Modifier.size(16.dp)) }
         }
     }
@@ -441,15 +439,15 @@ private fun MovePanel(m: EditorModel, onPicker: (String) -> Unit) {
     if (target == "head" && m.selKind !in listOf("chaton", "")) Text(if (m.ring.mode == "chevaliere") "Le plateau se déplace en entier : le corps le suit." else "Cet élément se déplace avec tout son chaton.", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
     if (target.startsWith("elem")) Row(Modifier.padding(bottom = 4.dp)) { Chip("+ Ajouter un élément", false) { onPicker("motif") } }   // en haut : visible sans faire défiler
     val (off, rot) = m.transformOf(target)
-    Label("Position (mm)")
+    // une ligne par axe : position (mm) et, pour ce qui tourne, rotation (°) côte à côte — tout reste visible sans défiler
+    val stepDeg = if (m.step >= 0.5) 15.0 else if (m.step >= 0.1) 5.0 else 1.0
+    Label(if (rot != null) "Position (mm) · rotation (°)" else "Position (mm)")
     listOf(Triple("X", C.axisX, 0), Triple("Y", C.axisY, 1), Triple("Z", C.axisZ, 2)).forEach { (n, c, i) ->
-        AxisRow(n, c, off[i], m.step) { x -> m.setTransform(target, off.toMutableList().also { it[i] = x }, null) }
-    }
-    if (rot != null) {
-        Label("Rotation (degrés)")
-        val stepDeg = if (m.step >= 0.5) 15.0 else if (m.step >= 0.1) 5.0 else 1.0
-        listOf(Triple("X", C.axisX, 0), Triple("Y", C.axisY, 1), Triple("Z", C.axisZ, 2)).forEach { (n, c, i) ->
-            AxisRow(n, c, rot[i], stepDeg, "°") { x -> m.setTransform(target, null, rot.toMutableList().also { it[i] = ((x + 540) % 360) - 180 }) }
+        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(10.dp)).background(C.panel2).border(1.dp, C.line, RoundedCornerShape(10.dp)).padding(start = 10.dp, end = 4.dp, top = 3.dp, bottom = 3.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(n, color = c, fontWeight = FontWeight.Bold, modifier = Modifier.width(16.dp))
+            Stepper2((if (off[i] > 0) "+" else "") + fmt(off[i]), Modifier.weight(1f)) { d -> m.setTransform(target, off.toMutableList().also { it[i] = Math.round((off[i] + d * m.step) * 1000) / 1000.0 }, null) }
+            if (rot != null) Stepper2(fmt(rot[i], 0) + "°", Modifier.weight(1f)) { d -> m.setTransform(target, null, rot.toMutableList().also { it[i] = ((rot[i] + d * stepDeg + 540) % 360) - 180 }) }
         }
     }
     Label("Pas"); Chips(listOf("0.01", "0.05", "0.1", "0.5").map { it to it.replace('.', ',') + " mm" + when (it) { "0.5" -> " · 15°"; "0.1" -> " · 5°"; "0.05", "0.01" -> " · 1°"; else -> "" } }, m.step.toString()) { m.step = it.toDouble() }
