@@ -1,0 +1,47 @@
+package fr.gemsofrod.cad
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import org.json.JSONObject
+
+/** Catalogue du moteur (assets/engine/catalog.json, généré par engine/scripts/catalog.mjs). */
+data class Cut(val id: String, val label: String, val family: String, val ratio: Double, val style: String)
+data class Gem(val id: String, val name: String, val group: String, val ri: Double, val sg: Double, val disp: Double, val mohs: Double, val look: String, val cut: String)
+data class Item(val id: String, val label: String)
+data class Metal(val id: String, val label: String, val density: Double)
+
+class Catalog(
+    val cuts: List<Cut>, val gems: List<Gem>, val groups: List<String>, val shanks: List<Item>, val profiles: List<Item>,
+    val settings: List<Item>, val accents: List<Item>, val accentCuts: List<Item>, val metals: List<Metal>,
+) {
+    fun gem(id: String) = gems.firstOrNull { it.id == id } ?: gems.first()
+    fun cut(id: String) = cuts.firstOrNull { it.id == id } ?: cuts.first()
+    fun label(list: List<Item>, id: String) = list.firstOrNull { it.id == id }?.label ?: id
+    fun metal(id: String) = metals.firstOrNull { it.id == id } ?: metals.first()
+
+    companion object {
+        fun parse(text: String): Catalog {
+            val o = JSONObject(text)
+            fun items(k: String) = o.getJSONArray(k).let { a -> (0 until a.length()).map { a.getJSONObject(it).let { j -> Item(j.getString("id"), j.getString("label")) } } }
+            val cuts = o.getJSONArray("cuts").let { a -> (0 until a.length()).map { a.getJSONObject(it).let { j -> Cut(j.getString("id"), j.getString("label"), j.getString("family"), j.getDouble("ratio"), j.getString("style")) } } }
+            val gems = o.getJSONArray("gems").let { a -> (0 until a.length()).map { a.getJSONObject(it).let { j ->
+                Gem(j.getString("id"), j.getString("name"), j.getString("group"), j.getDouble("ri"), j.getDouble("sg"), j.getDouble("disp"), j.getDouble("mohs"), j.getString("look"), j.getString("cut")) } } }
+            val groups = o.getJSONArray("groups").let { a -> (0 until a.length()).map { a.getString(it) } }
+            val metals = o.getJSONArray("metals").let { a -> (0 until a.length()).map { a.getJSONObject(it).let { j -> Metal(j.getString("id"), j.getString("label"), j.getDouble("density")) } } }
+            return Catalog(cuts, gems, groups, items("shanks"), items("profiles"), items("settings"), items("accents"), items("accentCuts"), metals)
+        }
+        fun load(ctx: Context) = parse(ctx.assets.open("engine/catalog.json").bufferedReader().readText())
+    }
+}
+
+/** Vignettes pré-rendues par le moteur (assets/thumbs/<dossier>/<id>.jpg), gardées en mémoire. */
+object Thumbs {
+    private val cache = HashMap<String, Bitmap?>()
+    fun get(ctx: Context, folder: String, id: String): Bitmap? = cache.getOrPut("$folder/$id") {
+        runCatching { ctx.assets.open("thumbs/$folder/$id.jpg").use { BitmapFactory.decodeStream(it) } }.getOrNull()
+    }
+}
+
+/** Carats d'un brillant rond (approximation de bijoutier : 0,0037 × Ø³ pour un diamant), corrigés de la densité. */
+fun carats(diameterMm: Double, density: Double = 3.52): Double = 0.0037 * diameterMm * diameterMm * diameterMm * density / 3.52

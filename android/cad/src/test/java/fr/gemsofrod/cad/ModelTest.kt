@@ -1,0 +1,65 @@
+package fr.gemsofrod.cad
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.nio.file.Files
+
+class ModelTest {
+    @Test fun ringEditsAreImmutableAndNested() {
+        val a = Ring.default()
+        val b = a.with("head.off", listOf(1.0, 1.2, 0.0)).with("head.prong.2.len", 1.35)
+        assertEquals(listOf(0.0, 0.0, 0.0), a.vec("head.off"))
+        assertEquals(listOf(1.0, 1.2, 0.0), b.vec("head.off"))
+        assertEquals(1.35, b.numAt("head.prong.2.len", 1.0), 1e-9)
+        assertNotEquals(a, b)
+        assertNull(b.with("head.off", null).at("head.off"))
+    }
+
+    @Test fun sidesRoundTrip() {
+        val r = Ring.default().withSides(listOf(Ring.side(-0.5, 4.0, "Gauche"), Ring.side(0.5, 4.0, "Droit")))
+        assertEquals(2, r.sides.size)
+        assertEquals("Droit", Ring(r.json()).sides[1].getString("label"))
+    }
+
+    @Test fun ringSizesFrenchToUsAndUk() {
+        assertEquals(17.19, RingSizes.diameterMm(54.0), 0.01)
+        assertEquals(7.0, RingSizes.us(54.0), 0.01)          // T54 ≈ US 7
+        assertEquals(5.0, RingSizes.us(49.0), 0.51)
+        assertEquals("N", RingSizes.uk(54.0).take(1))
+    }
+
+    @Test fun projectStoreSavesAndLists() {
+        val dir: File = Files.createTempDirectory("projets").toFile()
+        val s = ProjectStore(dir)
+        val p = Project(name = "Halo Céleste", client = "Mme L.", ring = Ring.default().with("gem", "saphir"))
+        s.save(p)
+        val back = s.list().single()
+        assertEquals("saphir", back.ring.str("gem", ""))
+        assertEquals("Mme L.", back.client)
+        s.delete(back); assertTrue(s.list().isEmpty())
+    }
+
+    @Test fun pricingFollowsTheGrid() {
+        assertEquals(55, Pricing.centerSetting("griffes", 6.5))
+        assertEquals(33, Pricing.centerSetting("griffes", 4.0))
+        assertEquals(80, Pricing.centerSetting("clos", 9.0))
+        assertNull(Pricing.centerSetting("invisible", 6.0))
+        assertEquals(90.50, Pricing.metalPerGram.getValue("jaune"), 1e-9)
+    }
+
+    @Test fun caratsOfARoundDiamond() {
+        assertEquals(1.02, carats(6.5), 0.01)                // 6,5 mm ≈ 1 ct
+    }
+
+    @Test fun catalogParsesTheEngineCatalog() {
+        val text = File("src/main/assets/engine/catalog.json").readText()
+        val c = Catalog.parse(text)
+        assertTrue(c.gems.size >= 78); assertTrue(c.cuts.size >= 32); assertTrue(c.shanks.size >= 14); assertTrue(c.settings.size >= 11)
+        assertEquals("Saphir bleu", c.gem("saphir").name)
+        Ring.TEMPLATES.forEach { (_, _, r) -> assertTrue(c.cuts.any { it.id == r.str("cut", "rond") }) }
+    }
+}

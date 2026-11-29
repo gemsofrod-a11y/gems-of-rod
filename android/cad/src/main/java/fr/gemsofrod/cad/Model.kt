@@ -1,0 +1,140 @@
+package fr.gemsofrod.cad
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.UUID
+import kotlin.math.PI
+import kotlin.math.floor
+import kotlin.math.roundToInt
+
+/**
+ * Configuration d'une bague, au format lu par le moteur 3D (engine/src/ring.js, objet `cfg`).
+ * Immuable : chaque modification renvoie une copie (historique annuler / rétablir).
+ */
+class Ring(private val o: JSONObject = JSONObject()) {
+    fun json(): JSONObject = JSONObject(o.toString())
+    override fun toString(): String = o.toString()
+    override fun equals(other: Any?) = other is Ring && other.toString() == toString()
+    override fun hashCode() = toString().hashCode()
+
+    fun str(key: String, def: String): String = o.optString(key, def).ifEmpty { def }
+    fun num(key: String, def: Double): Double = if (o.has(key)) o.optDouble(key, def) else def
+    fun int(key: String, def: Int): Int = if (o.has(key)) o.optInt(key, def) else def
+    fun bool(key: String, def: Boolean): Boolean = if (o.has(key)) o.optBoolean(key, def) else def
+
+    /** Valeur sous un chemin « a.b.c » (objets imbriqués), ou null. */
+    fun at(path: String): Any? {
+        var cur: Any? = o
+        for (k in path.split('.')) cur = (cur as? JSONObject)?.opt(k) ?: return null
+        return cur
+    }
+    fun vec(path: String): List<Double> = (at(path) as? JSONArray)?.let { a -> (0 until a.length()).map { a.optDouble(it, 0.0) } } ?: listOf(0.0, 0.0, 0.0)
+    fun numAt(path: String, def: Double): Double = (at(path) as? Number)?.toDouble() ?: def
+
+    /** Copie avec la valeur remplacée sous le chemin (créé au besoin) ; null retire la clé. */
+    fun with(path: String, value: Any?): Ring {
+        val root = json(); val keys = path.split('.')
+        var cur = root
+        for (k in keys.dropLast(1)) cur = cur.optJSONObject(k) ?: JSONObject().also { cur.put(k, it) }
+        if (value == null) cur.remove(keys.last()) else cur.put(keys.last(), if (value is List<*>) JSONArray(value) else value)
+        return Ring(root)
+    }
+
+    val sides: List<JSONObject> get() = o.optJSONArray("sides")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } } ?: emptyList()
+    fun withSides(list: List<JSONObject>): Ring = Ring(json().put("sides", JSONArray(list)))
+
+    companion object {
+        /** Bague de départ : solitaire halo, corps fendu, or jaune, taille 54. */
+        fun default() = Ring(JSONObject("""{"size":54,"metal":"jaune","shankStyle":"fendu","profile":"confort","gem":"diamant","cut":"rond","center":6.5,
+            "setting":"griffes","prongs":4,"halo":1,"haloStone":1.3,"accentGem":"diamant","accentCut":"rond","pave":true,"paveStone":1.2,"accent":"grains",
+            "bottomW":2.2,"topW":1.7,"bottomT":1.8,"topT":1.5}"""))
+
+        /** Modèles de l'écran Projets (mêmes réglages que les vignettes assets/thumbs/templates). */
+        val TEMPLATES: List<Triple<String, String, Ring>> by lazy {
+            val d = default()
+            listOf(
+                Triple("solitaire", "Solitaire", d.with("halo", 0).with("pave", false).with("shankStyle", "effile")),
+                Triple("halo", "Halo", d.with("shankStyle", "effile").with("pave", false)),
+                Triple("halo-pave", "Halo pavé", d.with("shankStyle", "effile")),
+                Triple("corps-fendu", "Corps fendu", d),
+                Triple("double-halo", "Double halo", d.with("halo", 2).with("metal", "gris")),
+                Triple("trilogie", "Trilogie", d.with("shankStyle", "effile").with("halo", 0).with("pave", false)
+                    .withSides(listOf(side(-0.5, 4.0, "Chaton gauche"), side(0.5, 4.0, "Chaton droit")))),
+                Triple("toi-et-moi", "Toi et moi", d.with("shankStyle", "toi-et-moi").with("gem2", "saphir").with("cut", "poire")),
+                Triple("saphir-cathedrale", "Saphir cathédrale", d.with("metal", "platine").with("gem", "saphir").with("cut", "coussin").with("center", 7.0).with("shankStyle", "cathedrale")),
+                Triple("emeraude", "Émeraude", d.with("gem", "emeraude").with("cut", "emeraude").with("halo", 0).with("setting", "griffes-doubles").with("shankStyle", "effile").with("accent", "rail")),
+            )
+        }
+
+        fun side(th: Double, d: Double, label: String): JSONObject = JSONObject().put("th", th).put("d", d).put("label", label).put("cut", "rond")
+    }
+}
+
+/** Tour de doigt : taille française = tour en mm ; équivalents US et UK (tables de bijouterie usuelles). */
+object RingSizes {
+    fun diameterMm(fr: Double) = fr / PI
+    /** US : diamètre (mm) = 11,63 + 0,8128 × taille US, arrondi au demi. */
+    fun us(fr: Double): Double = (((diameterMm(fr) - 11.63) / 0.8128) * 2).roundToInt() / 2.0
+    /** UK : A = 37,8 mm de tour, puis une lettre tous les 1,25 mm (demi-tailles). */
+    fun uk(fr: Double): String {
+        val steps = ((fr - 37.8) / 1.25 * 2).roundToInt() / 2.0
+        if (steps < 0) return "—"
+        val idx = floor(steps).toInt().coerceAtMost(25)
+        return ('A' + idx).toString() + if (steps - idx >= 0.5) "½" else ""
+    }
+    fun usLabel(fr: Double): String { val u = us(fr); return if (u % 1.0 == 0.0) u.toInt().toString() else u.toString().replace('.', ',') }
+}
+
+/** Projet enregistré sur le téléphone (filesDir/projets/<id>.json + vignette <id>.png). */
+data class Project(
+    val id: String = UUID.randomUUID().toString(),
+    val name: String,
+    val client: String = "",
+    val ring: Ring = Ring.default(),
+    val stage: Int = 1,
+    val ready: Boolean = false,
+    val updatedAt: Long = System.currentTimeMillis(),
+) {
+    fun toJson(): JSONObject = JSONObject().put("id", id).put("name", name).put("client", client).put("ring", ring.json())
+        .put("stage", stage).put("ready", ready).put("updatedAt", updatedAt)
+
+    companion object {
+        fun fromJson(o: JSONObject) = Project(
+            id = o.getString("id"), name = o.optString("name", "Sans nom"), client = o.optString("client"),
+            ring = Ring(o.optJSONObject("ring") ?: Ring.default().json()), stage = o.optInt("stage", 1),
+            ready = o.optBoolean("ready"), updatedAt = o.optLong("updatedAt"),
+        )
+    }
+}
+
+class ProjectStore(private val dir: File) {
+    init { dir.mkdirs() }
+    fun list(): List<Project> = dir.listFiles { f -> f.extension == "json" }.orEmpty()
+        .mapNotNull { f -> runCatching { Project.fromJson(JSONObject(f.readText())) }.getOrNull() }
+        .sortedByDescending { it.updatedAt }
+    fun save(p: Project) { File(dir, "${p.id}.json").writeText(p.toJson().toString()) }
+    fun delete(p: Project) { File(dir, "${p.id}.json").delete(); thumb(p).delete() }
+    fun thumb(p: Project) = File(dir, "${p.id}.png")
+}
+
+/**
+ * Chiffrage indicatif d'après la grille tarifaire Gems of Rod (backend/app/pricing.py, relevé du 13/09/2026).
+ * Le cours des métaux se met à jour dans l'app (Rapport → cours du jour).
+ */
+object Pricing {
+    const val GRID_DATE = "13/09/2026"
+    /** €/g par métal (titre de la bague). */
+    val metalPerGram = mapOf("jaune" to 90.50, "gris" to 90.50, "rose" to 90.50, "platine" to 49.75, "palladium" to 36.13, "argent" to 1.64)
+    const val QUOTE_VALIDITY_DAYS = 15
+    const val DEPOSIT_PERCENT = 30
+
+    /** Serti de la pierre centrale (main d'œuvre, milieu de fourchette), null si la grille ne le couvre pas. */
+    fun centerSetting(setting: String, diameterMm: Double): Int? = when (setting) {
+        "griffes", "griffes-doubles", "griffes-v", "griffe-aigle", "couronne" -> when {
+            diameterMm < 5 -> 33; diameterMm <= 10 -> 55; else -> 95
+        }
+        "clos", "demi-clos", "clos-ras" -> if (diameterMm < 8) 48 else 80
+        else -> null
+    }
+}
