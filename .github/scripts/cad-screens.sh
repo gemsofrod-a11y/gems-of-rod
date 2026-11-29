@@ -68,6 +68,6 @@ adb shell am force-stop fr.gemsofrod.cad
 adb shell am start -W -n fr.gemsofrod.cad/.MainActivity --es demo libre > /dev/null
 sleep 40
 # « Ajouter un élément » ouvre le catalogue ; on choisit un papillon, il est posé et ses flèches apparaissent
-tap_text "Ajouter un élément (63 motifs)"; sleep 8; adb exec-out screencap -p > "$OUT/toucher-catalogue.png"
+tap_text "Ajouter un élément (68 motifs)"; sleep 8; adb exec-out screencap -p > "$OUT/toucher-catalogue.png"
 tap_text "Papillon"; sleep 15; adb exec-out screencap -p > "$OUT/toucher-ajout-papillon.png"
 tap_text "+ Ajouter un élément"; sleep 8; tap_text "Fleur de cerisier"; sleep 15; adb exec-out screencap -p > "$OUT/toucher-ajout-fleur.png"
