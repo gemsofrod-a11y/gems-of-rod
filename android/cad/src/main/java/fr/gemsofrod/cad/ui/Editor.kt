@@ -229,7 +229,7 @@ fun EditorScreen(m: EditorModel, catalog: Catalog, state: EngineState, onViewpor
         Column(Modifier.fillMaxWidth().height(318.dp).clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).background(C.panel)) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 10.dp)) {
                 when (m.tool) {
-                    "deplacer" -> MovePanel(m, onPicker)
+                    "deplacer" -> MovePanel(m, catalog, onPicker)
                     "echelle" -> ScalePanel(m)
                     "epaisseur" -> ThickPanel(m)
                     "courber" -> BendPanel(m)
@@ -452,12 +452,14 @@ private fun Stepper2(text: String, modifier: Modifier, onStep: (Int) -> Unit) {
 }
 
 @Composable
-private fun MovePanel(m: EditorModel, onPicker: (String) -> Unit) {
+private fun MovePanel(m: EditorModel, cat: Catalog, onPicker: (String) -> Unit) {
     val target = m.moveTarget
     SelBar(m, if (target == null) "Touchez un élément : motif, chaton, pierre, griffe…" else "Glissez une flèche pour déplacer, un anneau pour tourner")
     if (target == null) return
     if (target == "head" && m.selKind !in listOf("chaton", "")) Text(if (m.ring.mode == "chevaliere") "Le plateau se déplace en entier : le corps le suit." else "Cet élément se déplace avec tout son chaton.", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
     if (target.startsWith("elem")) Row(Modifier.padding(bottom = 4.dp)) { Chip("+ Ajouter un élément", false) { onPicker("motif") } }   // en haut : visible sans faire défiler
+    if (target.startsWith("elem")) ElementLook(m, cat, m.elemIndex)          // miroir et métal aussi avec l'outil Déplacer
+    if (target.startsWith("side")) SideMetal(m, cat)
     val (off, rot) = m.transformOf(target)
     // une ligne par axe : position (mm) et, pour ce qui tourne, rotation (°) côte à côte — tout reste visible sans défiler
     val stepDeg = if (m.step >= 0.5) 15.0 else if (m.step >= 0.1) 5.0 else 1.0
