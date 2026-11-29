@@ -49,8 +49,9 @@ object Exports {
         ink.textSize = 20f; ink.typeface = Typeface.SERIF; c.drawText(p.name + if (p.client.isNotBlank()) " — ${p.client}" else "", 36f, 64f, ink)
         val r = p.ring; ink.textSize = 10.5f; ink.typeface = Typeface.DEFAULT
         val info = listOf(
-            "Pierre" to "${catalog.gem(r.str("gem", "diamant")).name}, ${catalog.cut(r.str("cut", "rond")).label.lowercase()} ${fmtFr(r.num("center", 6.5))} mm",
-            "Serti" to catalog.label(catalog.settings, r.str("setting", "griffes")), "Corps" to "${catalog.label(catalog.shanks, r.str("shankStyle", "fendu"))} · ${catalog.label(catalog.profiles, r.str("profile", "confort")).lowercase()}",
+            (if (r.mode == "bague") "Pierre" to "${catalog.gem(r.str("gem", "diamant")).name}, ${catalog.cut(r.str("cut", "rond")).label.lowercase()} ${fmtFr(r.num("center", 6.5))} mm"
+            else "Pièce" to catalog.summary(r)),
+            (if (r.mode == "bague") "Serti" to catalog.label(catalog.settings, r.str("setting", "griffes")) else "Éléments" to "${r.elements.size} motif(s) · ${r.sides.size} chaton(s) ajouté(s)"), "Corps" to "${catalog.label(catalog.shanks, r.str("shankStyle", "fendu"))} · ${catalog.label(catalog.profiles, r.str("profile", "confort")).lowercase()}",
             "Métal" to catalog.metal(r.str("metal", "jaune")).label, "Tour de doigt" to "${fmtFr(r.num("size", 54.0), 1)} (Ø ${fmtFr(RingSizes.diameterMm(r.num("size", 54.0)))} mm · US ${RingSizes.usLabel(r.num("size", 54.0))})",
             "Date" to SimpleDateFormat("d MMMM yyyy", Locale.FRANCE).format(Date()),
         )

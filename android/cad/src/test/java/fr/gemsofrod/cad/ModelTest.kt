@@ -61,5 +61,24 @@ class ModelTest {
         assertTrue(c.gems.size >= 78); assertTrue(c.cuts.size >= 32); assertTrue(c.shanks.size >= 14); assertTrue(c.settings.size >= 11)
         assertEquals("Saphir bleu", c.gem("saphir").name)
         Ring.TEMPLATES.forEach { (_, _, r) -> assertTrue(c.cuts.any { it.id == r.str("cut", "rond") }) }
+        assertEquals(11, c.motifs.size); assertEquals(7, c.plateaux.size); assertEquals(3, c.fonts.size)
+        assertEquals(6.5, c.motif("fleur").size, 1e-9)
+        assertTrue(c.summary(Ring.signet()).startsWith("Chevalière, plateau ovale 11 × 13 mm · gravure « GR » en creux"))
+        assertTrue(c.summary(Ring.free()), c.summary(Ring.free()).contains("2 × feuille"))
+        assertTrue(c.summary(Ring.default()).startsWith("Diamant, rond brillant 6,5 mm"))
+    }
+
+    @Test fun modesAndElements() {
+        assertEquals(listOf("Chaton", "Corps", "Pierres de décoration"), Ring.default().stageNames)
+        assertEquals(listOf("Plateau", "Corps", "Gravure et décor"), Ring.signet().stageNames)
+        assertEquals(listOf("Corps", "Éléments", "Pierres de décoration"), Ring.free().stageNames)
+        val r = Ring.free()
+        assertEquals(3, r.elements.size)
+        val moved = r.withElement(1, "th", 0.7).withElement(1, "size", 4.5)
+        assertEquals(0.7, moved.elements[1].getDouble("th"), 1e-9)
+        assertEquals(0.45, r.elements[1].getDouble("th"), 1e-9)                // copie : l'original ne bouge pas
+        assertEquals(false, moved.withElement(1, "size", null).elements[1].has("size"))
+        val s = Ring.signet().with("signet.text", "AB").with("signet.face", "pierre")
+        assertEquals("AB", s.at("signet.text")); assertEquals("pierre", s.at("signet.face")); assertEquals(11.0, s.numAt("signet.w", 0.0), 1e-9)
     }
 }

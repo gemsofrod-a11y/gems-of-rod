@@ -92,7 +92,7 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
             val mm = editor ?: return@collectLatest
             if (!final) return@collectLatest
             if (path.startsWith("side")) { val k = path.removePrefix("side").toInt() - 1; mm.edit(mm.ring.withSides(mm.ring.sides.mapIndexed { j, s -> if (j == k) org.json.JSONObject(s.toString()).put("off", org.json.JSONArray(v)) else s })) }
-            else mm.edit(mm.ring.with(if (path == "stone") "head.stoneOff" else "head.off", v))
+            else mm.edit(mm.ring.with(when { path == "stone" -> "head.stoneOff"; path.startsWith("prong") -> "head.prong.${path.removePrefix("prong")}.off"; else -> "head.off" }, v))
         }
     }
     var reportError by remember { mutableStateOf<String?>(null) }
@@ -148,12 +148,31 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
             Modifier.zIndex(1.5f).offset { IntOffset(viewport.left - origin.x, viewport.top - origin.y) }.size(with(density) { viewport.width.toDp() }, with(density) { viewport.height.toDp() }))
         Box(Modifier.fillMaxSize().zIndex(if (inEditor) 0.5f else 2f)) {
             when {
-                picker != null && m != null -> PickerScreen(picker!!, catalog, current = when (picker) { "gem" -> m.ring.str("gem", "diamant"); "accentGem" -> m.ring.str("accentGem", "diamant"); "cut" -> m.ring.str("cut", "rond"); "shank" -> m.ring.str("shankStyle", "fendu"); else -> m.ring.str("setting", "griffes") },
-                    onBack = { picker = null }) { id ->
-                    val key = when (picker) { "gem" -> "gem"; "accentGem" -> "accentGem"; "cut" -> "cut"; "shank" -> "shankStyle"; else -> "setting" }
-                    var r = m.ring.with(key, id)
-                    if (key == "gem") { val g = catalog.gem(id); if (g.look != "facet" && catalog.cut(r.str("cut", "rond")).style !in listOf("cabochon", "pearl")) r = r.with("cut", g.cut) }   // un cabochon reste un cabochon
-                    m.edit(r); picker = null
+                picker != null && m != null -> {
+                    val pk = picker!!; val elem = pk.removePrefix("elemGem:").toIntOrNull()
+                    // liste à montrer, valeur actuelle et réglage modifié pour chaque bouton de choix
+                    val list = when { elem != null || pk in listOf("gem", "accentGem", "signetGem") -> "gem"; pk in listOf("cut", "signetCut") -> "cut"; pk == "shank" -> "shank"; else -> "setting" }
+                    val current = when {
+                        elem != null -> m.ring.elements.getOrNull(elem)?.optString("gem", "diamant") ?: "diamant"
+                        pk == "signetGem" -> m.ring.at("signet.gem") as? String ?: "onyx"; pk == "signetCut" -> m.ring.at("signet.cut") as? String ?: "cabochon-ovale"
+                        pk == "gem" -> m.ring.str("gem", "diamant"); pk == "accentGem" -> m.ring.str("accentGem", "diamant"); pk == "cut" -> m.ring.str("cut", "rond")
+                        pk == "shank" -> m.ring.str("shankStyle", "fendu"); else -> m.ring.str("setting", "griffes")
+                    }
+                    PickerScreen(list, catalog, current, onBack = { picker = null }) { id ->
+                        val r0 = m.ring
+                        val r = when {
+                            elem != null -> r0.withElement(elem, "gem", id)
+                            pk == "signetGem" -> { val g = catalog.gem(id); r0.with("signet.gem", id).let { if (g.look != "facet") it.with("signet.cut", g.cut) else it } }
+                            pk == "signetCut" -> r0.with("signet.cut", id)
+                            else -> {
+                                val key = when (pk) { "gem" -> "gem"; "accentGem" -> "accentGem"; "cut" -> "cut"; "shank" -> "shankStyle"; else -> "setting" }
+                                var x = r0.with(key, id)
+                                if (key == "gem") { val g = catalog.gem(id); if (g.look != "facet" && catalog.cut(x.str("cut", "rond")).style !in listOf("cabochon", "pearl")) x = x.with("cut", g.cut) }   // un cabochon reste un cabochon
+                                x
+                            }
+                        }
+                        m.edit(r); picker = null
+                    }
                 }
                 screen == "projets" -> ProjectsScreen(store, refresh,
                     onOpen = { p -> editor = EditorModel(p); screen = "atelier" },
@@ -183,18 +202,32 @@ private fun demoScreen(d: String) = when (d) { "projets" -> "projets"; "rapport"
 private fun demoProject(d: String): Project {
     val t = Ring.TEMPLATES.associate { it.first to it.third }
     val ring = when (d) {
-        "rendu", "rapport" -> t.getValue("saphir-cathedrale"); "trilogie" -> t.getValue("trilogie"); "corps" -> t.getValue("corps-fendu")
+        "rendu", "rapport" -> t.getValue("saphir-cathedrale"); "trilogie", "selection" -> t.getValue("trilogie"); "corps" -> t.getValue("corps-fendu")
         // cas signalé par Sébastien : spinelle ovale en serti couronne avec « 4 griffes » demandées
         "couronne", "interactions" -> Ring.default().with("gem", "spinelle-cobalt").with("cut", "ovale").with("center", 8.25).with("setting", "couronne")
             .with("prongs", 4).with("halo", 0).with("pave", false).with("shankStyle", "effile")
+        // cas signalé par Sébastien : trilogie au corps effilé courbé en S (cassure sur le flanc)
+        "courbure" -> t.getValue("trilogie").with("shankBend", -2.0)
+        "chevaliere", "chevaliere-plateau" -> Ring.signet()
+        "chevaliere-pierre" -> Ring.signet().with("metal", "rose").with("signet.shape", "coussin").with("signet.face", "pierre").with("signet.gem", "lapis").with("signet.cut", "cabochon-ovale")
+        "libre", "libre-motif" -> Ring.free()
+        "libre-composition" -> Ring.free().with("metal", "rose").with("shankStyle", "droit").withElements(listOf(
+            Ring.element("rose", 0.0, "Rose"), Ring.element("laurier", 0.62, "Laurier droit"), Ring.element("laurier", -0.62, "Laurier gauche").put("rot", 180),
+            Ring.element("marguerite", 1.25, "Marguerite").put("size", 5.0), Ring.element("marguerite", -1.25, "Marguerite 2").put("size", 5.0)))
         else -> Ring.default()
     }
-    return Project(name = "Halo Céleste", client = "Mme L.", ring = ring, stage = when (d) { "chaton", "couronne", "interactions" -> 1; "corps" -> 2; else -> 3 })
+    val name = when { d.startsWith("chevaliere") -> "Chevalière Monogramme"; d.startsWith("libre") -> "Jardin d’or"; else -> "Halo Céleste" }
+    return Project(name = name, client = if (d.startsWith("chevaliere")) "M. R." else "Mme L.", ring = ring, stage = when (d) {
+        "chaton", "couronne", "interactions", "selection", "chevaliere-plateau" -> 1; "corps", "courbure", "libre", "libre-motif" -> 2; else -> 3 })
 }
 private fun demoSetup(m: EditorModel, d: String) {
     when (d) {
-        "deplacer" -> { m.tool = "deplacer"; m.edit(m.ring.with("head.off", listOf(1.0, 1.2, 0.0))); m.pick("prong:main:1", "Chaton central") }
-        "echelle" -> { m.tool = "echelle"; m.edit(m.ring.with("halo", 0).with("pave", false).with("shankStyle", "effile").with("head.top", 1.15).with("head.bottom", 0.7).with("head.prong.2.len", 1.35).with("head.prong.2.r", 0.5)); m.pick("prong:main:2", "griffe 2") }
+        "deplacer" -> { m.tool = "deplacer"; m.edit(m.ring.with("head.off", listOf(1.0, 1.2, 0.0))); m.pick("prong:main:1", "Chaton central · griffe 1"); m.widen() }
+        "echelle" -> { m.tool = "echelle"; m.edit(m.ring.with("halo", 0).with("pave", false).with("shankStyle", "effile").with("head.top", 1.15).with("head.bottom", 0.7).with("head.prong.2.len", 1.35).with("head.prong.2.r", 0.5)); m.pick("prong:main:2", "Chaton central · griffe 2") }
         "mesurer" -> m.tool = "mesurer"
+        // une seule griffe sélectionnée (et plus tout le chaton), avec ses réglages à elle
+        "selection" -> m.pick("prong:main:2", "Chaton central · griffe 2")
+        "courbure" -> { m.tool = "courber"; m.pick("shank:1", "Corps") }
+        "libre-motif" -> m.pick("elem:1", "Fleur")
     }
 }

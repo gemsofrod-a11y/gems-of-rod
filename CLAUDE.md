@@ -441,7 +441,12 @@ solide étanche par manifold-3d pour le STL de fonte). Chiffrage d'après la gri
 `backend/app/pricing.py`. Sébastien veut des captures et une relecture du code à chaque
 étape : captures de l'app réelle dans un émulateur par `cad-apk.yml` (branche
 `cad-screenshots`). Guide de prise en main : artifact « Guide Studio CAO ». Voir
-`android/cad/README.md`.
+`android/cad/README.md`. Ajouts du 29/11/2026 (demandes de Sébastien) : courbure en S
+lisse (plus de cassure sur les flancs) ; sélection d'un seul élément (une griffe, un rail,
+la pierre, un motif — plus tout le chaton) sur lequel agissent les outils ; section
+« Créer de A à Z » : **Création libre** (corps, puis motifs posés un à un : feuilles,
+fleurs, laurier, volutes…, puis décor) et **Chevalière** (plateau 7 formes, monogramme
+gravé en creux/relief/miroir cachet, ou pierre sertie).
 
 ---
 

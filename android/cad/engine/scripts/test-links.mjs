@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import Module from 'manifold-3d';
 import { buildRing, checkLinks, prongPlan, DEFAULT, SHANKS, PROFILES, SETTINGS, ACCENTS } from '../src/ring.js';
 import { CUTS } from '../src/cuts.js';
-const wasm = await Module(); wasm.setup();
+import { setCSG, MOTIFS, PLATEAUX } from '../src/motifs.js';
+const wasm = await Module(); wasm.setup(); setCSG(wasm);   // gravure en creux de la chevalière
 const M = new THREE.MeshBasicMaterial(), mats = { metal: M, facetMetal: M, sel: M, selGem: M, gem: M, float: M, stone: g => new THREE.Mesh(g, M) };
 const bad = []; let n = 0;
 function solid(ring) {
@@ -14,15 +15,18 @@ function solid(ring) {
     p.mesh.updateWorldMatrix(true, false);
     const g = p.mesh.geometry.clone().applyMatrix4(p.mesh.matrixWorld), q = g.attributes.position;
     const m = new wasm.Mesh({ numProp: 3, vertProperties: new Float32Array(q.array), triVerts: g.index ? new Uint32Array(g.index.array) : Uint32Array.from({ length: q.count }, (_, i) => i) });
-    m.merge(); list.push(new wasm.Manifold(m));
+    m.merge(); const part = new wasm.Manifold(m);
+    if (part.volume() <= 0) throw new Error(`« ${p.name} » retourné (volume ${part.volume().toFixed(2)} mm³)`);   // un solide retourné serait soustrait
+    list.push(part);
   }
   return wasm.Manifold.union(list);
 }
-function run(label, cfg, expectOK = true, stl = false) {
+function run(label, cfg, expectOK = true, stl = false, check) {
   n++;
   const ring = buildRing({ ...DEFAULT, ...cfg }, mats), L = checkLinks(ring.parts), ok = !L.floating.length;
   if (ok !== expectOK) bad.push(`${label} : ${ok ? 'relié (attendu flottant)' : [...new Set(L.floating.map(p => p.name))].join(', ')}`);
   if (stl) { try { const u = solid(ring); if (u.isEmpty() || u.genus() < 0) throw new Error('solide vide'); } catch (e) { bad.push(`${label} : métal non étanche (${e.message || e})`); } }
+  if (check) { const why = check(ring); if (why) bad.push(`${label} : ${why}`); }
 }
 const cuts = ['rond', 'ovale', 'coussin', 'princesse', 'radiant', 'emeraude', 'asscher', 'poire', 'marquise', 'coeur', 'trillion', 'baguette', 'ancienne', 'rose', 'cabochon-ovale'];
 for (const [set] of SETTINGS) for (const cut of cuts) for (const halo of set === 'tension' ? [0] : [0, 1])
@@ -49,6 +53,43 @@ for (const cut of CUTS.filter(c => !['cabochon', 'pearl', 'briolette'].includes(
   if (!plan.choices.includes(plan.count)) bad.push(`griffes ${cut.id} · ${set} : ${plan.count} hors des choix ${plan.choices}`);
 }
 n += nProngs;
-console.log(`${n} cas testés (dont ${nProngs} sur le nombre de griffes), ${bad.length} anomalie(s)`);
+// Corps sans cassure : d'un pas de balayage au suivant, l'axe du corps tourne de moins de 8°
+// (1,4° pour un anneau rond) ; l'épaulé à degrés a des marches voulues et n'est pas contrôlé.
+let nSmooth = 0;
+const kink = ring => {
+  let worst = 0;
+  for (const p of ring.parts.filter(p => p.tag.startsWith('shank'))) {
+    const a = p.mesh.geometry.attributes.position, M = 32, rows = Math.floor((a.count - 2) / M), c = [];
+    for (let i = 0; i < rows; i++) { const v = new THREE.Vector3(); for (let j = 0; j < M; j++) v.add(new THREE.Vector3().fromBufferAttribute(a, i * M + j)); c.push(v.multiplyScalar(1 / M)); }
+    for (let i = 1; i < rows - 1; i++) worst = Math.max(worst, c[i].clone().sub(c[i - 1]).angleTo(c[i + 1].clone().sub(c[i])) * 180 / Math.PI);
+  }
+  return worst;
+};
+for (const [st] of SHANKS.filter(([id]) => id !== 'epaule')) for (const bend of [-3, -1.5, 0, 2, 3]) {
+  nSmooth++;
+  const w = kink(buildRing({ ...DEFAULT, shankStyle: st, shankBend: bend, halo: 0, pave: false, stage: 2 }, mats));
+  if (w > 8) bad.push(`courbure ${st} ${bend} mm : cassure de ${w.toFixed(1)}° dans le corps`);
+}
+n += nSmooth;
+// Sélection d'un seul élément : toucher la griffe 1 ne surligne qu'elle (pas la griffe 10).
+run('sélection griffe 1 sur 10', { setting: 'couronne', prongs: 10, halo: 0, pave: false, select: ['prong:main:1'] }, true, false,
+  r => { const tags = new Set(r.parts.filter(p => p.picked).map(p => p.tag)); return tags.size === 1 && tags.has('prong:main:1') ? null : `surligné : ${[...tags].join(', ')}`; });
+run('griffe déplacée seule', { setting: 'griffes', halo: 0, pave: false, head: { prong: { 2: { off: [0.4, 0.3, -0.2] } } } }, true, true);
+run('rails et griffes épaissis un par un', { head: { railR: 0.45, lowRailR: 0.5, prong: { 1: { r: 0.5, bend: 0.3 } } } }, true, true);
+// Chevalière : chaque forme de plateau, gravure en creux (vraiment creusée), en relief, en miroir, ou pierre sertie.
+const CHEV = { mode: 'chevaliere', shankStyle: 'chevaliere', halo: 0, pave: false };
+for (const [shape] of PLATEAUX) {
+  run(`chevalière ${shape} · creux`, { ...CHEV, signet: { shape, text: 'GR' } }, true, true, r => r.parts.some(p => p.kind === 'mark') ? 'gravure non creusée' : null);
+  run(`chevalière ${shape} · relief miroir`, { ...CHEV, signet: { shape, text: 'ÉA', textMode: 'relief', mirror: true, font: 'baton' } }, true, true, r => r.parts.some(p => p.tag === 'gravure') ? null : 'monogramme absent');
+  run(`chevalière ${shape} · pierre`, { ...CHEV, signet: { shape, face: 'pierre', gem: 'onyx', cut: 'cabochon-ovale', stoneD: 8 } }, true, true, r => r.stones.length === 1 ? null : 'pierre absente');
+}
+run('chevalière pavée, corps droit', { ...CHEV, shankStyle: 'droit', pave: true, signet: { text: 'M' } }, true, true);
+// Création libre : chaque motif sur quatre corps, seul puis à plusieurs, tout relié et fusionnable.
+for (const [type] of MOTIFS) for (const st of ['droit', 'effile', 'fendu', 'chevaliere'])
+  run(`motif ${type} · ${st}`, { mode: 'libre', shankStyle: st, halo: 0, pave: false, elements: [{ type, th: 0.1, rot: 30 }] }, true, st === 'effile');
+run('composition libre', { mode: 'libre', shankStyle: 'effile', pave: true, elements: [{ type: 'fleur', th: 0 }, { type: 'feuille', th: 0.45, rot: -20 }, { type: 'feuille', th: -0.45, rot: 200 }, { type: 'volute', th: 0.9 }],
+  sides: [{ th: -1, d: 3 }] }, true, true, r => r.stones.length >= 2 ? null : 'pierres manquantes');   // fleur sertie + chaton ajouté (les motifs laissent peu de place au pavé)
+run('motif décollé', { mode: 'libre', shankStyle: 'droit', halo: 0, pave: false, elements: [{ type: 'coeur', th: 0, h: 1.5 }] }, false);
+console.log(`${n} cas testés (dont ${nProngs} sur le nombre de griffes, ${nSmooth} sur la courbure), ${bad.length} anomalie(s)`);
 bad.forEach(b => console.log('  ✗ ' + b));
 process.exit(bad.length ? 1 : 0);

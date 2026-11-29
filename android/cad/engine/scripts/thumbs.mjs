@@ -9,9 +9,9 @@ execSync(`npx esbuild src/thumbs.js --bundle --format=iife --log-level=warning -
 writeFileSync(dir + 'index.html', '<!doctype html><meta charset="utf-8"><body><script src="thumbs.js"></script>');
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const p = await b.newPage(); p.on('pageerror', e => console.error(e.message));
-await p.goto('file://' + dir + 'index.html', { waitUntil: 'commit', timeout: 0 });
+await p.goto('file://' + dir + 'index.html' + (process.argv[3] ? '?' + process.argv[3] : '') + (process.argv[2] ? '#' + process.argv[2] : ''), { waitUntil: 'commit', timeout: 0 });   // npm run thumbs -- motifs,plateaux
 await p.waitForSelector('body[data-ready]', { state: 'attached', timeout: 1800000 });   // page sans contenu visible
 const list = await p.evaluate(() => window.__thumbs); await b.close();
-const root = new URL('../../src/main/assets/thumbs/', import.meta.url).pathname;
+const root = process.env.THUMBS_OUT || new URL('../../src/main/assets/thumbs/', import.meta.url).pathname;
 for (const [name, url] of list) { const f = root + name + '.jpg'; mkdirSync(f.slice(0, f.lastIndexOf('/')), { recursive: true }); writeFileSync(f, Buffer.from(url.split(',')[1], 'base64')); }
 console.log(`${list.length} vignettes écrites dans assets/thumbs/`);
