@@ -106,6 +106,15 @@ fun ProjectsScreen(store: ProjectStore, refresh: Int, onOpen: (Project) -> Unit,
                     Text("Nouveau projet", color = C.text, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 18.dp))
                 }
             }
+            item(span = { GridItemSpan(3) }) { Text("Créer de A à Z", color = C.text2, fontSize = 12.sp) }
+            items(Ring.CREATIONS, span = { GridItemSpan(1) }) { (id, label, ring) ->
+                Column(Modifier.clip(RoundedCornerShape(14.dp)).background(cellBg).border(1.dp, C.gold.copy(alpha = 0.55f), RoundedCornerShape(14.dp)).clickable { asking = label to ring }.padding(bottom = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Thumbs.get(ctx, "templates", id)?.let { Image(it.asImageBitmap(), label, Modifier.fillMaxWidth().aspectRatio(120f / 104f)) }
+                    Text(label, color = C.gold2, fontSize = 12.sp)
+                }
+            }
+            item(span = { GridItemSpan(3) }) { Text("Modèles", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) }
             items(Ring.TEMPLATES) { (id, label, ring) ->
                 Column(Modifier.clip(RoundedCornerShape(14.dp)).background(cellBg).border(1.dp, C.line, RoundedCornerShape(14.dp)).clickable { asking = label to ring }.padding(bottom = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
@@ -123,7 +132,7 @@ fun ProjectsScreen(store: ProjectStore, refresh: Int, onOpen: (Project) -> Unit,
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
                         Text(p.name + if (p.client.isNotBlank()) " — ${p.client}" else "", color = C.text, fontWeight = FontWeight.SemiBold)
                         Text(SimpleDateFormat("d MMM yyyy, HH:mm", Locale.FRANCE).format(Date(p.updatedAt)), color = C.text2, fontSize = 12.sp)
-                        Text(if (p.ready) "Prêt à imprimer" else "Étape ${p.stage} · ${STAGES[p.stage - 1]}", color = if (p.ready) C.ok else C.text2, fontSize = 11.sp,
+                        Text(if (p.ready) "Prêt à imprimer" else "Étape ${p.stage} · ${p.ring.stageNames[p.stage - 1]}", color = if (p.ready) C.ok else C.text2, fontSize = 11.sp,
                             modifier = Modifier.padding(top = 3.dp).border(1.dp, if (p.ready) Color(0xFF2E5B45) else C.line, RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp))
                     }
                     Box(Modifier.size(40.dp).clip(CircleShape).clickable { deleting = p }, contentAlignment = Alignment.Center) { Icon(Icons.Filled.Delete, "Supprimer", tint = C.text2) }
@@ -204,7 +213,7 @@ fun ReportScreen(project: Project, catalog: Catalog, report: Report?, error: Str
             return
         }
         val metal = r.str("metal", "jaune"); val price = if (metal in listOf("jaune", "gris", "rose")) goldPrice else Pricing.metalPerGram[metal] ?: 0.0
-        val center = r.num("center", 6.5); val serti = Pricing.centerSetting(r.str("setting", "griffes"), center)
+        val center = r.num("center", 6.5); val serti = if (r.mode == "bague") Pricing.centerSetting(r.str("setting", "griffes"), center) else null
         val totalCt = report.stones.sumOf { carats(it) }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -231,7 +240,7 @@ fun ReportScreen(project: Project, catalog: Catalog, report: Report?, error: Str
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
                 }
                 Line("${report.metal} (${fmt(price)} €/g)", "${fmt(report.grams * price, 0)} €")
-                Line("Serti de la pierre centrale", serti?.let { "$it €" } ?: "à chiffrer")
+                Line(if (r.mode == "chevaliere") "Gravure ou serti du plateau" else if (r.mode == "libre") "Ciselure des motifs et serti" else "Serti de la pierre centrale", serti?.let { "$it €" } ?: "à chiffrer")
                 Line("Pierres d’accompagnement (${(report.stones.size - 1).coerceAtLeast(0)})", "à chiffrer")
                 Line("Impression, fonte, polissage", "à saisir")
                 val sub = report.grams * price + (serti ?: 0)
@@ -241,7 +250,7 @@ fun ReportScreen(project: Project, catalog: Catalog, report: Report?, error: Str
                 GoldButton("Copier le récapitulatif") {
                     onCopy(buildString {
                         appendLine("${project.name}${if (project.client.isNotBlank()) " — " + project.client else ""}")
-                        appendLine("${catalog.gem(r.str("gem", "diamant")).name}, ${catalog.cut(r.str("cut", "rond")).label.lowercase()} ${fmt(center)} mm · ${catalog.label(catalog.settings, r.str("setting", "griffes")).lowercase()}")
+                        appendLine(catalog.summary(r))
                         appendLine("${report.metal} · ${fmt(report.grams)} g · tour de doigt ${fmt(r.num("size", 54.0), 1)}")
                         appendLine("${report.stones.size} pierres · ${fmt(totalCt)} ct au total (équivalent diamant)")
                         append("Sous-total connu : ${fmt(sub, 0)} € (indicatif, devis valable ${Pricing.QUOTE_VALIDITY_DAYS} jours)")
@@ -323,7 +332,7 @@ fun DimensionedView(v: OrthoView) {
 fun RenderScreen(project: Project, catalog: Catalog, image: ByteArray?, ambiance: String, onAmbiance: (String) -> Unit, onBack: () -> Unit, onShare: () -> Unit) {
     val r = project.ring
     Column(Modifier.fillMaxSize().background(C.bg)) {
-        TopBar("Rendu", "${catalog.gem(r.str("gem", "diamant")).name} · ${catalog.cut(r.str("cut", "rond")).label} · ${catalog.metal(r.str("metal", "jaune")).label}", onBack)
+        TopBar("Rendu", "${catalog.summary(r).substringBefore(" · ")} · ${catalog.metal(r.str("metal", "jaune")).label}", onBack)
         Box(Modifier.fillMaxWidth().weight(1f).background(Brush.radialGradient(listOf(Color(0xFF2B2F37), Color(0xFF0D0F12)))), contentAlignment = Alignment.Center) {
             val bmp = remember(image) { image?.let { BitmapFactory.decodeByteArray(it, 0, it.size) } }
             if (bmp == null) CircularProgressIndicator(color = C.gold) else Image(bmp.asImageBitmap(), "Rendu de la bague", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)

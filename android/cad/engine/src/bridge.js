@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import Module from 'manifold-3d';
 import { buildRing, makeView, checkLinks, DEFAULT, METALS, geometryOf, prongPlan } from './ring.js';
+import { setCSG } from './motifs.js';
 import { gemById } from './gems.js';
 import { cutById } from './cuts.js';
 
@@ -16,7 +17,8 @@ let cfg = { ...DEFAULT }, view = { tool: 'choisir', select: [], ambiance: 'studi
 let framed = false, v = null, ring = null, metalKey = null, camera, controls, gizmo = null, dirty = true, linkTimer = 0;
 let manifold = null;
 // La fusion (WASM) se charge en parallèle : le rapport et l'export l'attendent au lieu d'échouer.
-const manifoldReady = Module({ locateFile: f => f }).then(m => { m.setup(); manifold = m; return m; });
+// Dès qu'elle est prête, elle sert aussi à graver la chevalière en creux (on reconstruit la vue).
+const manifoldReady = Module({ locateFile: f => f }).then(m => { m.setup(); manifold = m; setCSG(m); if (ring && cfg.mode === 'chevaliere') rebuild({ check: false }); return m; });
 manifoldReady.catch(e => send('onError', 'fusion du métal indisponible : ' + e));
 
 const canvasHost = () => document.getElementById('view');
@@ -133,6 +135,11 @@ function placeGizmo() {
     const k = +t.slice(4) - 1; get = () => (cfg.sides?.[k]?.off || [0, 0, 0]);
     set = val => { cfg.sides = cfg.sides.map((s, i) => i === k ? { ...s, off: val } : s); };
     origin = () => { const m = ring.parts.find(p => p.tag === `stone:side${k + 1}`); return m ? m.mesh.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(); };
+  } else if (t.startsWith('prong')) {                // une griffe seule : sa pointe se déplace, son pied reste sur le rail
+    const i = +t.slice(5), prong = () => ({ ...((cfg.head || {}).prong || {}) });
+    get = () => (prong()[i]?.off || [0, 0, 0]);
+    set = val => { const pr = prong(); pr[i] = { ...(pr[i] || {}), off: val }; cfg.head = { ...(cfg.head || {}), prong: pr }; };
+    origin = () => { const ms = ring.parts.filter(p => p.tag === `prong:main:${i}`); const b = new THREE.Box3(); ms.forEach(p => b.expandByObject(p.mesh)); return ms.length ? new THREE.Vector3(b.getCenter(new THREE.Vector3()).x, b.max.y, b.getCenter(new THREE.Vector3()).z) : new THREE.Vector3(); };
   } else return;
   for (const [dir, col] of [[[1, 0, 0], 0xff5a52], [[0, 1, 0], 0x5fd17a], [[0, 0, 1], 0x4f9dff]]) {
     const d = new THREE.Vector3(...dir), arrow = new THREE.ArrowHelper(d, new THREE.Vector3(), 4.6, col, 1.2, 0.7);

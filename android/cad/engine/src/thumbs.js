@@ -2,6 +2,7 @@
 // Lancé par scripts/thumbs.mjs (Playwright) ; les images sont versionnées dans assets/thumbs/.
 import * as THREE from 'three';
 import { buildRing, makeView, DEFAULT, SHANKS, SETTINGS, ACCENTS } from './ring.js';
+import { MOTIFS, PLATEAUX } from './motifs.js';
 import { CUTS, cutById, gemGeometry } from './cuts.js';
 import { GEMS, gemById } from './gems.js';
 
@@ -26,15 +27,24 @@ function ring(cfg, cam, w = 120, h = 104) {
   const k = new THREE.PerspectiveCamera(cam.fov || 32, w / h, 1, 500); k.position.set(...cam.pos); k.lookAt(...cam.look); v.draw(k); return frame(c, w, h);
 }
 const ISO = { pos: [36, 24, 32], look: [0, 1.6, 0], fov: 34 }, HEAD = r => ({ pos: [11, 13, 15], look: [0, r.G.headY - 1.2, 0], fov: 36 }), SIDE = { pos: [26, 20, 12], look: [3.2, 7, 0], fov: 26 };
-for (const cut of CUTS) out.push(['cuts/' + cut.id, stone(gemById(cut.style === 'pearl' ? 'perle-akoya' : cut.style === 'cabochon' ? 'saphir-etoile' : 'diamant'), cut.id)]);
-for (const gem of GEMS) out.push(['gems/' + gem.id, stone(gem, gem.cut, 96, 84)]);
-for (const [id] of SHANKS) out.push(['shanks/' + id, ring({ shankStyle: id, gem2: 'saphir', halo: 0, pave: id === 'eternite', accent: id === 'eternite' ? 'rail' : 'grains', setting: id === 'chevaliere' ? 'clos-ras' : 'griffes', center: id === 'chevaliere' ? 5 : 5.5, gem: id === 'chevaliere' ? 'onyx' : 'diamant', cut: id === 'chevaliere' ? 'cabochon-ovale' : 'rond' }, ISO)]);
+const only = location.hash.slice(1);                 // #motifs,plateaux : ne refaire que ces catalogues
+const want = k => !only || only.split(',').includes(k);
+if (want('cuts')) for (const cut of CUTS) out.push(['cuts/' + cut.id, stone(gemById(cut.style === 'pearl' ? 'perle-akoya' : cut.style === 'cabochon' ? 'saphir-etoile' : 'diamant'), cut.id)]);
+if (want('gems')) for (const gem of GEMS) out.push(['gems/' + gem.id, stone(gem, gem.cut, 96, 84)]);
+if (want('shanks')) for (const [id] of SHANKS) out.push(['shanks/' + id, ring({ shankStyle: id, gem2: 'saphir', halo: 0, pave: id === 'eternite', accent: id === 'eternite' ? 'rail' : 'grains', setting: id === 'chevaliere' ? 'clos-ras' : 'griffes', center: id === 'chevaliere' ? 5 : 5.5, gem: id === 'chevaliere' ? 'onyx' : 'diamant', cut: id === 'chevaliere' ? 'cabochon-ovale' : 'rond' }, ISO)]);
 const demo = { griffes: {}, 'griffes-doubles': { cut: 'coussin' }, 'griffes-v': { cut: 'princesse' }, 'griffe-aigle': { cut: 'ovale', gem: 'saphir' }, couronne: { prongs: 6, gem: 'rubis' }, clos: { cut: 'ovale', gem: 'emeraude' },
   'demi-clos': { cut: 'emeraude', gem: 'aigue-marine' }, 'clos-ras': { cut: 'cabochon', gem: 'saphir-etoile', shankStyle: 'chevaliere', center: 5 }, tension: { center: 5, shankStyle: 'tension' }, invisible: { cut: 'princesse', center: 6, gem: 'saphir' }, illusion: { center: 3 } };
-for (const [id] of SETTINGS) out.push(['settings/' + id, ring({ shankStyle: 'effile', halo: 0, pave: false, setting: id, ...demo[id] }, HEAD)]);
-for (const [id] of ACCENTS) out.push(['accents/' + id, ring({ shankStyle: 'effile', halo: 0, pave: true, accent: id }, SIDE, 180, 110)]);
+if (want('settings')) for (const [id] of SETTINGS) out.push(['settings/' + id, ring({ shankStyle: 'effile', halo: 0, pave: false, setting: id, ...demo[id] }, HEAD)]);
+if (want('accents')) for (const [id] of ACCENTS) out.push(['accents/' + id, ring({ shankStyle: 'effile', halo: 0, pave: true, accent: id }, SIDE, 180, 110)]);
 const T = [['solitaire', { halo: 0, pave: false, shankStyle: 'effile' }], ['halo', { shankStyle: 'effile', pave: false }], ['halo-pave', { shankStyle: 'effile' }], ['corps-fendu', {}],
   ['double-halo', { halo: 2, metal: 'gris' }], ['trilogie', { shankStyle: 'effile', halo: 0, pave: false, sides: [{ th: -0.5, d: 4 }, { th: 0.5, d: 4 }] }], ['toi-et-moi', { shankStyle: 'toi-et-moi', gem2: 'saphir', cut: 'poire' }],
+  ['libre', { mode: 'libre', shankStyle: 'effile', halo: 0, pave: false, elements: [{ type: 'fleur', th: 0 }, { type: 'feuille', th: 0.45, rot: -20 }, { type: 'feuille', th: -0.45, rot: 200 }] }],
+  ['chevaliere', { mode: 'chevaliere', shankStyle: 'chevaliere', halo: 0, pave: false, signet: { text: 'GR' } }],
   ['saphir-cathedrale', { metal: 'platine', gem: 'saphir', cut: 'coussin', center: 7, shankStyle: 'cathedrale' }], ['emeraude', { gem: 'emeraude', cut: 'emeraude', halo: 0, setting: 'griffes-doubles', shankStyle: 'effile', accent: 'rail' }]];
-for (const [id, cfg] of T) out.push(['templates/' + id, ring(cfg, { pos: [36, 26, 30], look: [0, 3, 0], fov: 30 }, 120, 104)]);
+if (want('templates')) for (const [id, cfg] of T) out.push(['templates/' + id, ring(cfg, { pos: [36, 26, 30], look: [0, 3, 0], fov: 30 }, 120, 104)]);
+// motifs posés sur un anneau fin, vus de près ; plateaux de chevalière vus de dessus en biais
+const [BW, BH] = location.search.includes('big') ? [480, 416] : [120, 104];   // ?big : gros plans de contrôle
+const CLOSE = { pos: [5.5, 21, 9.5], look: [0, 10.4, 0], fov: 30 };
+if (want('motifs')) for (const [id] of MOTIFS) out.push(['motifs/' + id, ring({ mode: 'libre', shankStyle: 'droit', halo: 0, pave: false, elements: [{ type: id, th: 0 }] }, CLOSE, BW, BH)]);
+if (want('plateaux')) for (const [id] of PLATEAUX) out.push(['plateaux/' + id, ring({ mode: 'chevaliere', shankStyle: 'chevaliere', halo: 0, pave: false, signet: { shape: id, text: '', ...(id === 'rectangle' ? { w: 10, l: 14 } : {}) } }, { pos: [17, 40, 28], look: [0, 10, 0], fov: 32 }, BW, BH)]);
 window.__thumbs = out; document.body.dataset.ready = '1';

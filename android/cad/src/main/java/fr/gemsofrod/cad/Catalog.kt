@@ -10,11 +10,33 @@ data class Cut(val id: String, val label: String, val family: String, val ratio:
 data class Gem(val id: String, val name: String, val group: String, val ri: Double, val sg: Double, val disp: Double, val mohs: Double, val look: String, val cut: String)
 data class Item(val id: String, val label: String)
 data class Metal(val id: String, val label: String, val density: Double)
+/** Motif décoratif (moteur : engine/src/motifs.js) avec sa taille et son épaisseur par défaut (mm). */
+data class Motif(val id: String, val label: String, val size: Double, val thick: Double, val petals: Int, val stoneD: Double)
 
 class Catalog(
     val cuts: List<Cut>, val gems: List<Gem>, val groups: List<String>, val shanks: List<Item>, val profiles: List<Item>,
     val settings: List<Item>, val accents: List<Item>, val accentCuts: List<Item>, val metals: List<Metal>,
+    val motifs: List<Motif> = emptyList(), val plateaux: List<Item> = emptyList(), val fonts: List<Item> = emptyList(),
 ) {
+    fun motif(id: String) = motifs.firstOrNull { it.id == id } ?: motifs.firstOrNull() ?: Motif(id, id, 4.0, 0.7, 0, 0.0)
+
+    /** Résumé de la pièce en une ligne (rendu, rapport, fiche PDF), selon le mode du projet. */
+    fun summary(r: Ring): String = when (r.mode) {
+        "chevaliere" -> {
+            val s = r.at("signet") as? JSONObject ?: JSONObject()
+            val shape = label(plateaux, s.optString("shape", "ovale")).lowercase()
+            val face = when (s.optString("face", "gravure")) {
+                "pierre" -> "pierre ${gem(s.optString("gem", "onyx")).name.lowercase()}"
+                "gravure" -> if (s.optString("text").isNotBlank()) "gravure « ${s.optString("text")} » ${if (s.optString("textMode") == "relief") "en relief" else "en creux"}" else "plateau lisse"
+                else -> "plateau lisse"
+            }
+            "Chevalière, plateau $shape ${fmtMm(s.optDouble("w", 11.0))} × ${fmtMm(if (s.optString("shape") in listOf("rond", "carre")) s.optDouble("w", 11.0) else s.optDouble("l", 13.0))} mm · $face"
+        }
+        "libre" -> "Création libre · " + r.elements.groupBy { it.optString("type") }.entries.joinToString(", ") { (t, l) -> "${l.size} × ${motif(t).label.lowercase()}" }.ifEmpty { "anneau seul" }
+        else -> "${gem(r.str("gem", "diamant")).name}, ${cut(r.str("cut", "rond")).label.lowercase()} ${fmtMm(r.num("center", 6.5))} mm · ${label(settings, r.str("setting", "griffes")).lowercase()}"
+    }
+    private fun fmtMm(v: Double) = String.format(java.util.Locale.FRANCE, "%.1f", v).removeSuffix(",0")
+
     fun gem(id: String) = gems.firstOrNull { it.id == id } ?: gems.first()
     fun cut(id: String) = cuts.firstOrNull { it.id == id } ?: cuts.first()
     fun label(list: List<Item>, id: String) = list.firstOrNull { it.id == id }?.label ?: id
@@ -29,7 +51,10 @@ class Catalog(
                 Gem(j.getString("id"), j.getString("name"), j.getString("group"), j.getDouble("ri"), j.getDouble("sg"), j.getDouble("disp"), j.getDouble("mohs"), j.getString("look"), j.getString("cut")) } } }
             val groups = o.getJSONArray("groups").let { a -> (0 until a.length()).map { a.getString(it) } }
             val metals = o.getJSONArray("metals").let { a -> (0 until a.length()).map { a.getJSONObject(it).let { j -> Metal(j.getString("id"), j.getString("label"), j.getDouble("density")) } } }
-            return Catalog(cuts, gems, groups, items("shanks"), items("profiles"), items("settings"), items("accents"), items("accentCuts"), metals)
+            val motifs = o.optJSONArray("motifs")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).let { j ->
+                Motif(j.getString("id"), j.getString("label"), j.optDouble("size", 4.0), j.optDouble("thick", 0.7), j.optInt("petals", 0), j.optDouble("stoneD", 0.0)) } } } ?: emptyList()
+            fun opt(k: String) = if (o.has(k)) items(k) else emptyList()
+            return Catalog(cuts, gems, groups, items("shanks"), items("profiles"), items("settings"), items("accents"), items("accentCuts"), metals, motifs, opt("plateaux"), opt("fonts"))
         }
         fun load(ctx: Context) = parse(ctx.assets.open("engine/catalog.json").bufferedReader().readText())
     }

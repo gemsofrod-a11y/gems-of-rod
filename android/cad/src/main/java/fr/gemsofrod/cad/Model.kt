@@ -44,6 +44,16 @@ class Ring(private val o: JSONObject = JSONObject()) {
     val sides: List<JSONObject> get() = o.optJSONArray("sides")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } } ?: emptyList()
     fun withSides(list: List<JSONObject>): Ring = Ring(json().put("sides", JSONArray(list)))
 
+    /** « bague » (chaton, corps, décor), « chevaliere » (plateau, corps, gravure) ou « libre » (corps, éléments, décor). */
+    val mode: String get() = str("mode", "bague")
+    val stageNames: List<String> get() = stageNames(mode)
+
+    /** Motifs posés sur le corps (feuilles, fleurs, volutes…), lus par le moteur : cfg.elements. */
+    val elements: List<JSONObject> get() = o.optJSONArray("elements")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } } ?: emptyList()
+    fun withElements(list: List<JSONObject>): Ring = Ring(json().put("elements", JSONArray(list)))
+    fun withElement(k: Int, key: String, value: Any?): Ring =
+        withElements(elements.mapIndexed { i, e -> if (i == k) JSONObject(e.toString()).also { if (value == null) it.remove(key) else it.put(key, value) } else e })
+
     companion object {
         /** Bague de départ : solitaire halo, corps fendu, or jaune, taille 54. */
         fun default() = Ring(JSONObject("""{"size":54,"metal":"jaune","shankStyle":"fendu","profile":"confort","gem":"diamant","cut":"rond","center":6.5,
@@ -66,6 +76,23 @@ class Ring(private val o: JSONObject = JSONObject()) {
                 Triple("emeraude", "Émeraude", d.with("gem", "emeraude").with("cut", "emeraude").with("halo", 0).with("setting", "griffes-doubles").with("shankStyle", "effile").with("accent", "rail")),
             )
         }
+
+        /** Chevalière : plateau ovale gravé, corps chevalière, or jaune. */
+        fun signet() = default().with("mode", "chevaliere").with("shankStyle", "chevaliere").with("halo", 0).with("pave", false)
+            .with("signet", JSONObject().put("shape", "ovale").put("w", 11.0).put("l", 13.0).put("h", 2.4).put("bevel", 0.7).put("face", "gravure").put("text", "GR")
+                .put("font", "serif").put("textMode", "creux").put("mirror", false).put("textSize", 0.85).put("depth", 0.45).put("gem", "onyx").put("cut", "cabochon-ovale").put("stoneD", 7.0))
+        /** Création libre : un anneau effilé, une fleur sertie entre deux feuilles, à compléter. */
+        fun free() = default().with("mode", "libre").with("shankStyle", "effile").with("halo", 0).with("pave", false)
+            .withElements(listOf(element("fleur", 0.0, "Fleur"), element("feuille", 0.45, "Feuille droite").put("rot", -20), element("feuille", -0.45, "Feuille gauche").put("rot", 200)))
+        fun element(type: String, th: Double, label: String): JSONObject = JSONObject().put("type", type).put("th", th).put("label", label)
+        fun stageNames(mode: String) = when (mode) {
+            "chevaliere" -> listOf("Plateau", "Corps", "Gravure et décor")
+            "libre" -> listOf("Corps", "Éléments", "Pierres de décoration")
+            else -> listOf("Chaton", "Corps", "Pierres de décoration")
+        }
+
+        /** « Créer de A à Z » : section à part sur l'écran Projets (vignettes assets/thumbs/templates). */
+        val CREATIONS: List<Triple<String, String, Ring>> by lazy { listOf(Triple("libre", "Création libre", free()), Triple("chevaliere", "Chevalière", signet())) }
 
         fun side(th: Double, d: Double, label: String): JSONObject = JSONObject().put("th", th).put("d", d).put("label", label).put("cut", "rond")
     }

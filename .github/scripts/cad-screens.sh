@@ -7,7 +7,7 @@ adb install -r "$APK"
 adb shell settings put system screen_off_timeout 1800000
 # l'appli Google de l'émulateur plante parfois (SIGILL) et ramène le lanceur au premier plan
 adb shell pm disable-user --user 0 com.google.android.googlequicksearchbox > /dev/null 2>&1 || true
-for d in projets chaton couronne corps decoration deplacer echelle trilogie mesurer rapport vues rendu export; do
+for d in projets selection courbure chevaliere-plateau chevaliere chevaliere-pierre libre libre-motif libre-composition chaton couronne corps decoration deplacer echelle trilogie mesurer rapport vues rendu export; do
   adb shell am force-stop fr.gemsofrod.cad
   adb shell am start -W -n fr.gemsofrod.cad/.MainActivity --es demo "$d" > /dev/null
   # le moteur 3D (WebGL logiciel dans l'émulateur) a besoin de temps pour la première image
@@ -47,3 +47,8 @@ sleep 40
 tap_text "Échelle"; sleep 8; adb exec-out screencap -p > "$OUT/toucher-echelle.png"
 tap_text "FACE"; sleep 12; adb exec-out screencap -p > "$OUT/toucher-face.png"
 tap_text "Déplacer"; sleep 8; tap_text "DESSUS"; sleep 12; adb exec-out screencap -p > "$OUT/toucher-deplacer-dessus.png"
+# ajout d'un motif en création libre par un vrai toucher sur sa vignette
+adb shell am force-stop fr.gemsofrod.cad
+adb shell am start -W -n fr.gemsofrod.cad/.MainActivity --es demo libre > /dev/null
+sleep 40
+tap_text "Rose"; sleep 15; adb exec-out screencap -p > "$OUT/toucher-ajout-motif.png"

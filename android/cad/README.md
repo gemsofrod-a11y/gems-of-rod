@@ -18,6 +18,19 @@ https://github.com/gemsofrod-a11y/gems-of-rod/releases/download/cad-latest/gems-
 | Vignettes | `src/main/assets/thumbs/` | Rendus pré-calculés des catalogues (`npm run thumbs`, poste avec Playwright) |
 | App | `src/main/java/fr/gemsofrod/cad` | Kotlin / Compose : projets, atelier en 3 étapes, outils, rapport, rendu, export |
 
+Trois sortes de projets (champ `mode` de la configuration, `stagesOf` dans `ring.js`) :
+
+| Mode | Étape 1 | Étape 2 | Étape 3 |
+|---|---|---|---|
+| `bague` (modèles) | Chaton | Corps (+ chatons ajoutés) | Pierres de décoration (+ motifs) |
+| `chevaliere` | Plateau (7 formes) | Corps | Gravure en creux ou en relief, pierre sertie, motifs |
+| `libre` (« Créer de A à Z ») | Corps | Éléments : motifs et chatons posés un à un | Pierres de décoration |
+
+**Sélection** : un toucher sélectionne exactement l'élément touché (une griffe, le rail haut,
+le rail bas, la pierre, une branche du corps, une pierre de pavé, un motif) et les outils
+(Déplacer, Échelle, Épaisseur, Courber) agissent sur lui seul ; « Sélectionner tout le
+chaton » élargit au besoin.
+
 La WebView du moteur est servie par `WebViewAssetLoader` (adresse https locale, pour
 que le moteur charge son WASM). **Aucune permission réseau** : tout est dans l'APK, les
 projets restent dans le téléphone (`filesDir/projets`).
@@ -35,15 +48,27 @@ projets restent dans le téléphone (`filesDir/projets`).
   14 styles de corps × 6 profils, 11 sertis de centrale, 5 sertis d'accompagnement,
   chatons ajoutés (trilogie, toi et moi), outils d'édition (déplacer, échelle,
   épaisseur, courbure), contrôle des liaisons au 0,02 mm sur les maillages réels.
+- `motifs.js` — 11 motifs décoratifs (feuille, branche, laurier, fleur sertie, marguerite,
+  rose, volute, cœur, étoile, goutte, boule) dessinés à plat puis « enroulés » sur le
+  dessus du corps (les pierres restent rigides) ; plateau de chevalière (lissé sur le
+  corps, bord arrondi) et monogramme (polices `fonts.json`, sous-ensemble des polices
+  libres de three.js produit par `scripts/fonts.mjs`) gravé en creux par soustraction
+  `manifold`, en relief, ou en miroir pour un cachet.
+- `geom.js` — briques communes (balayage du corps, tubes bouchés, murets, lofts) ; tout
+  maillage fermé est remis à l'endroit (`orient`) avant la fusion.
 - `bridge.js` — API appelée par l'app (`window.cad.load / report / exportStl / render / views`)
   et réponses via l'interface Java `Android`. Fusion du métal en un seul solide
   étanche par `manifold-3d` : poids exact et STL imprimable.
 
 ### Contrôle continu
 
-`npm test` (lancé par la CI à chaque compilation) construit 446 configurations du
-catalogue et vérifie qu'aucune pièce ne flotte et que le métal se fusionne en un solide
-étanche ; deux cas volontairement faux doivent être détectés.
+`npm test` (lancé par la CI à chaque compilation) construit 1 122 configurations et vérifie :
+aucune pièce ne flotte (sommets au 0,02 mm puis, pour les pièces encore isolées, vraie
+intersection de triangles), chaque pièce de métal a un volume positif et l'ensemble se
+fusionne en un solide étanche, le nombre de griffes posé est celui annoncé, le corps n'a
+aucune cassure (moins de 8° d'un pas de balayage au suivant, courbure en S comprise),
+toucher une griffe ne sélectionne qu'elle ; chevalière (7 plateaux × creux, relief miroir,
+pierre) et chaque motif sur 4 corps. Trois cas volontairement faux doivent être détectés.
 
 ## Commandes
 
@@ -53,6 +78,8 @@ npm ci            # dépendances du moteur
 npm test          # contrôle de fabrication sur tout le catalogue
 npm run build     # moteur → src/main/assets/engine (à commiter)
 NODE_PATH=$(npm root -g) npm run thumbs   # vignettes (Playwright + Chromium)
+node scripts/thumbs.mjs motifs,plateaux     # seulement certains catalogues
+node scripts/fonts.mjs                      # polices de gravure (src/fonts.json)
 
 cd android
 ./gradlew :cad:testDebugUnitTest :cad:assembleRelease
@@ -62,12 +89,15 @@ cd android
 
 Le workflow `cad-apk.yml` installe l'APK dans un émulateur (Pixel 6, API 34) et capture
 chaque écran de démonstration : `adb shell am start -n fr.gemsofrod.cad/.MainActivity --es demo <nom>`
-avec `<nom>` parmi `projets chaton corps decoration deplacer echelle trilogie mesurer rapport vues rendu export`
+avec `<nom>` parmi `projets selection courbure chevaliere-plateau chevaliere chevaliere-pierre libre libre-motif libre-composition chaton couronne corps decoration deplacer echelle trilogie mesurer rapport vues rendu export`
 (voir `.github/scripts/cad-screens.sh`). Les images sont poussées sur la branche `cad-screenshots`.
 
 ## Limites connues
 
 - Le chiffrage reprend la grille tarifaire (cours du 13/09/2026, cours de l'or modifiable
   dans le Rapport) ; le pavé, l'impression et la fonte restent « à chiffrer ».
-- Un chaton ajouté sur un corps à deux branches se pose à cheval sur les deux.
+- Un chaton ajouté sur un corps à deux branches se pose à cheval sur les deux ; un motif y
+  reçoit un petit pont sous lui qui relie les deux branches.
+- La gravure en creux s'affiche dès que le moteur booléen (WASM) est chargé ; avant, elle
+  apparaît comme un émail sombre affleurant. Le STL, lui, est toujours gravé.
 - La briolette se monte en pendentif : dans une bague, elle est remplacée par la poire.
