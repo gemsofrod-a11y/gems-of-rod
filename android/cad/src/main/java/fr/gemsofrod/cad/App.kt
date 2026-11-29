@@ -9,6 +9,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,6 +56,9 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
     var editor by remember { mutableStateOf<EditorModel?>(demo?.let { EditorModel(demoProject(it)).also { m -> demoSetup(m, it) } }) }
     var refresh by remember { mutableIntStateOf(0) }
     var viewport by remember { mutableStateOf(IntRect(0, 0, 0, 0)) }
+    // Origine de la boîte racine dans la fenêtre : le viewport est mesuré dans le repère de la fenêtre
+    // (barre d'état comprise), alors que la WebView est placée à l'intérieur de cette boîte déjà décalée.
+    var origin by remember { mutableStateOf(IntOffset(0, 0)) }
     val state by engine.state.collectAsState()
     val ready by engine.ready.collectAsState()
     var report by remember { mutableStateOf<Report?>(null) }
@@ -131,16 +136,16 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
         when { picker != null -> picker = null; screen == "atelier" -> leaveEditor(); else -> screen = "atelier" }
     }
 
-    Box(Modifier.fillMaxSize().background(C.bg)) {
+    Box(Modifier.fillMaxSize().background(C.bg).onGloballyPositioned { c -> val p = c.positionInRoot(); origin = IntOffset(p.x.toInt(), p.y.toInt()) }) {
         // ---- moteur 3D, toujours présent ----
         val density = LocalDensity.current
         val inEditor = screen == "atelier" && picker == null && viewport.width > 0
         val web by engine.view.collectAsState()
         key(web) { AndroidView(factory = { (web.parent as? android.view.ViewGroup)?.removeView(web); web },
-            modifier = if (inEditor) Modifier.zIndex(1f).offset { IntOffset(viewport.left, viewport.top) }.size(with(density) { viewport.width.toDp() }, with(density) { viewport.height.toDp() })
+            modifier = if (inEditor) Modifier.zIndex(1f).offset { IntOffset(viewport.left - origin.x, viewport.top - origin.y) }.size(with(density) { viewport.width.toDp() }, with(density) { viewport.height.toDp() })
             else Modifier.zIndex(0f).fillMaxSize()) }
         if (inEditor && m != null) EditorOverlay(m, state, onCamera = { engine.camera(it) },
-            Modifier.zIndex(1.5f).offset { IntOffset(viewport.left, viewport.top) }.size(with(density) { viewport.width.toDp() }, with(density) { viewport.height.toDp() }))
+            Modifier.zIndex(1.5f).offset { IntOffset(viewport.left - origin.x, viewport.top - origin.y) }.size(with(density) { viewport.width.toDp() }, with(density) { viewport.height.toDp() }))
         Box(Modifier.fillMaxSize().zIndex(if (inEditor) 0.5f else 2f)) {
             when {
                 picker != null && m != null -> PickerScreen(picker!!, catalog, current = when (picker) { "gem" -> m.ring.str("gem", "diamant"); "accentGem" -> m.ring.str("accentGem", "diamant"); "cut" -> m.ring.str("cut", "rond"); "shank" -> m.ring.str("shankStyle", "fendu"); else -> m.ring.str("setting", "griffes") },

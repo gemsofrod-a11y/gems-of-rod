@@ -13,7 +13,7 @@ const A = window.Android || { onReady() {}, onState() {}, onPick() {}, onMove() 
 const send = (fn, obj) => { try { A[fn](typeof obj === 'string' ? obj : JSON.stringify(obj)); } catch (e) { console.error(e); } };
 
 let cfg = { ...DEFAULT }, view = { tool: 'choisir', select: [], ambiance: 'studio' };
-let v = null, ring = null, metalKey = null, camera, controls, gizmo = null, dirty = true, linkTimer = 0;
+let framed = false, v = null, ring = null, metalKey = null, camera, controls, gizmo = null, dirty = true, linkTimer = 0;
 let manifold = null;
 // La fusion (WASM) se charge en parallèle : le rapport et l'export l'attendent au lieu d'échouer.
 const manifoldReady = Module({ locateFile: f => f }).then(m => { m.setup(); manifold = m; return m; });
@@ -209,11 +209,17 @@ function orthoViews() {
 
 // ---------- API appelée par l'app ----------
 window.cad = {
-  load(json) { const o = JSON.parse(json); cfg = { ...DEFAULT, ...o.cfg }; view = { ...view, ...(o.view || {}) }; rebuild(); },
+  load(json) { const o = JSON.parse(json); cfg = { ...DEFAULT, ...o.cfg }; view = { ...view, ...(o.view || {}) }; rebuild(); if (!framed) { framed = true; this.camera('iso'); } },
   setView(json) { view = { ...view, ...JSON.parse(json) }; if (ring) { rebuild({ check: false }); } },
   camera(preset) {
-    const P = { iso: [42, 26, 32], face: [0, 4, 62], profil: [62, 4, 0], dessus: [0, 64, 0.01], tete: [16, 20, 18] }[preset] || [42, 26, 32];
-    camera.position.set(...P); controls.target.set(0, preset === 'tete' ? ring.G.headY - 1.5 : 3, 0); controls.update(); dirty = true;
+    // Direction de la vue, puis cadrage sur ce qui est réellement construit (à l'étape Chaton, la tête seule).
+    const D = { iso: [42, 26, 32], face: [0, 4, 62], profil: [62, 4, 0], dessus: [0, 64, 0.01], tete: [16, 20, 18] }[preset] || [42, 26, 32];
+    const box = new THREE.Box3().setFromObject(ring.group), c = box.getCenter(new THREE.Vector3());
+    const r = Math.max(2, box.getSize(new THREE.Vector3()).length() / 2);
+    const half = Math.min(camera.fov, 2 * Math.atan(Math.tan(camera.fov * Math.PI / 360) * (camera.aspect > 0 ? camera.aspect : 0.6)) * 180 / Math.PI) * Math.PI / 360;
+    const d = Math.min(controls.maxDistance, Math.max(controls.minDistance, 1.15 * r / Math.sin(half)));
+    camera.position.copy(c).add(new THREE.Vector3(...D).normalize().multiplyScalar(d));
+    controls.target.copy(c); controls.update(); dirty = true;
   },
   report() { manifoldReady.then(() => this._report(), e => send('onError', 'rapport : ' + e)); },
   _report() {
