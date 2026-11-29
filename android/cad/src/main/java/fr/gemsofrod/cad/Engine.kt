@@ -39,7 +39,10 @@ data class Move(val path: String, val off: List<Double>, val rot: List<Double>?,
 data class Report(
     val volume: Double, val grams: Double, val metal: String, val triangles: Int, val parts: Int,
     val floating: List<String>, val stones: List<Double>, val topT: Double, val prongD: Double,
+    /** Poids par métal quand la bague en mélange plusieurs (une seule ligne sinon). */
+    val metals: List<MetalWeight> = emptyList(),
 )
+data class MetalWeight(val key: String, val label: String, val grams: Double)
 
 data class Dim(val ax: Float, val ay: Float, val bx: Float, val by: Float, val text: String, val vertical: Boolean)
 data class OrthoView(val name: String, val png: ByteArray, val w: Int, val h: Int, val dims: List<Dim>)
@@ -91,6 +94,7 @@ class EngineBridge(private val engine: Engine) {
             volume = o.getDouble("volume"), grams = o.getDouble("grams"), metal = o.getString("metal"), triangles = o.optInt("triangles"),
             parts = o.optInt("parts"), floating = o.optJSONArray("floating")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
             stones = o.getJSONArray("stones").let { a -> (0 until a.length()).map { a.getDouble(it) } }, topT = o.optDouble("topT"), prongD = o.optDouble("prongD"),
+            metals = o.optJSONArray("metals")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).let { j -> MetalWeight(j.getString("key"), j.getString("label"), j.getDouble("grams")) } } } ?: emptyList(),
         )
     }
 }

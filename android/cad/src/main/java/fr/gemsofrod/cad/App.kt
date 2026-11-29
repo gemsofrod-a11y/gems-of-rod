@@ -262,11 +262,16 @@ private fun demoProject(d: String): Project {
         "libre-composition" -> Ring.free().with("metal", "rose").with("shankStyle", "droit").with("topW", 2.0).withElements(listOf(
             Ring.element("lotus", 0.0, "Lotus"), Ring.element("ginkgo", 0.55, "Ginkgo").put("rot", -10), Ring.element("ginkgo", -0.55, "Ginkgo 2").put("rot", 190),
             Ring.element("libellule", 1.05, "Libellule").put("rot", 20), Ring.element("quatre-feuilles", -1.05, "Trèfle")))
+        // cas signalé par Sébastien : marquise rubis en chaton ajouté, une griffe manquait d'un côté
+        "marquise" -> Ring.free().with("shankStyle", "droit").withSides(listOf(Ring.side(0.0, 5.0, "Chaton 2").put("gem", "rubis").put("cut", "marquise").put("prongs", 4)))
+        // métal choisi partie par partie, feuille retournée en miroir
+        "metaux" -> Ring.free().with("shankStyle", "droit").with("topW", 2.2).withSides(listOf(Ring.side(0.0, 4.5, "Chaton 2").put("gem", "saphir").put("cut", "marquise").put("prongs", 6).put("metal", "gris")))
+            .withElements(listOf(Ring.element("saule", 0.42, "Feuille").put("rot", 20).put("metal", "rose"), Ring.element("saule", -0.42, "Feuille (symétrie)").put("rot", 160).put("mirror", true).put("metal", "rose")))
         else -> Ring.default()
     }
-    val name = when { d.startsWith("chevaliere") -> "Chevalière Monogramme"; d.startsWith("libre") -> "Jardin d’or"; else -> "Halo Céleste" }
+    val name = when { d.startsWith("chevaliere") -> "Chevalière Monogramme"; d.startsWith("libre") -> "Jardin d’or"; d == "marquise" || d == "metaux" -> "Création libre"; else -> "Halo Céleste" }
     return Project(name = name, client = if (d.startsWith("chevaliere")) "M. R." else "Mme L.", ring = ring, stage = when (d) {
-        "chaton", "couronne", "interactions", "selection", "chevaliere-plateau" -> 1; "corps", "courbure", "libre", "libre-catalogue", "libre-motif", "chaton-ajoute", "chaton-railbas" -> 2; else -> 3 })
+        "chaton", "couronne", "interactions", "selection", "chevaliere-plateau" -> 1; "corps", "courbure", "libre", "libre-catalogue", "libre-motif", "chaton-ajoute", "chaton-railbas", "marquise", "metaux" -> 2; else -> 3 })
 }
 private fun demoSetup(m: EditorModel, d: String) {
     when (d) {
@@ -279,5 +284,7 @@ private fun demoSetup(m: EditorModel, d: String) {
         "libre-motif" -> { m.pick("elem:2", "Papillon"); m.tool = "deplacer" }
         "chaton-ajoute" -> m.pick("stone:side1", "Chaton 2 · pierre")
         "chaton-railbas" -> { m.tool = "echelle"; m.pick("low:side1", "Chaton 2 · rail bas") }
+        "marquise" -> m.pick("stone:side1", "Chaton 2 · pierre")
+        "metaux" -> m.pick("elem:2", "Feuille (symétrie)")
     }
 }

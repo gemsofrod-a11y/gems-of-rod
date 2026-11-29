@@ -22,23 +22,33 @@ export const SIGNET_DEFAULT = { shape: 'ovale', w: 11, l: 13, h: 2.4, bevel: 0.7
  * Pose un motif sur le corps. at : { R, phi, dx, dy, z0 } (rayon du dessus du corps, angle, décalages).
  * Le métal s'enroule sur le cylindre ; les pierres sont posées rigidement au point enroulé.
  */
+function flipWinding(g) {
+  if (g.index) { const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } g.index.needsUpdate = true; return; }
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i += 3) for (const k of [0, 1, 2]) { const t = p.getComponent(i + 1, k); p.setComponent(i + 1, k, p.getComponent(i + 2, k)); p.setComponent(i + 2, k, t); }
+  p.needsUpdate = true;
+}
 export function placeMotif(parts, E, at) {
   const local = new THREE.Matrix4().compose(new THREE.Vector3(0, (E.h || 0) - 0.3, E.z || 0),   // 0,3 mm noyé dans le corps : soudure franche à la fonte
     new THREE.Quaternion().setFromEuler(new THREE.Euler(0, (E.rot || 0) * Math.PI / 180, (E.tilt || 0) * Math.PI / 180, 'YZX')), new THREE.Vector3(1, 1, 1));
+  // miroir : le motif retourné de part et d'autre de son axe (une feuille qui penchait à gauche penche à droite)
+  const mir = E.mirror ? new THREE.Matrix4().makeScale(1, 1, -1) : null;
   const wrap = v => { const phi = at.phi + v.x / at.R, rr = at.R + v.y; return v.set(Math.sin(phi) * rr + at.dx, Math.cos(phi) * rr + at.dy, v.z + at.z0); };
   for (const p of parts) {
     const o = p.obj; o.updateMatrixWorld(true);
     if (p.kind === 'gem') {                          // pierre rigide : repère du corps au point enroulé
-      const c = new THREE.Vector3().setFromMatrixPosition(o.matrix).applyMatrix4(local), phi = at.phi + c.x / at.R;
+      const c = new THREE.Vector3().setFromMatrixPosition(o.matrix); if (mir) c.applyMatrix4(mir); c.applyMatrix4(local); const phi = at.phi + c.x / at.R;
       const n = new THREE.Vector3(Math.sin(phi), Math.cos(phi), 0), tg = new THREE.Vector3(Math.cos(phi), -Math.sin(phi), 0);
       const M = new THREE.Matrix4().makeTranslation(...wrap(c.clone()).toArray()).multiply(new THREE.Matrix4().makeBasis(tg, n, new THREE.Vector3(0, 0, 1)))
-        .multiply(new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z)).multiply(local).multiply(o.matrix);
+        .multiply(new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z)).multiply(local).multiply(mir ? mir.clone().multiply(o.matrix).multiply(mir) : o.matrix);
       M.decompose(o.position, o.quaternion, o.scale); o.updateMatrix();
       continue;
     }
     const meshes = []; o.traverse(mesh => { if (mesh.isMesh) meshes.push([mesh, mesh.matrixWorld.clone()]); });
     for (const [mesh, mw] of meshes) {
-      const g = mesh.geometry.clone().applyMatrix4(mw).applyMatrix4(local);
+      const g = mesh.geometry.clone().applyMatrix4(mw);
+      if (mir) { g.applyMatrix4(mir); flipWinding(g); }      // une symétrie retourne les faces : on remet l'extérieur dehors
+      g.applyMatrix4(local);
       deform(g, wrap); mesh.geometry = g;
     }
     o.traverse(x => { x.position.set(0, 0, 0); x.quaternion.identity(); x.scale.set(1, 1, 1); x.updateMatrix(); });

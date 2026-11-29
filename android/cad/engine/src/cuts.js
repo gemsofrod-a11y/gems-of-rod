@@ -70,7 +70,7 @@ export const CUTS = [
 ];
 export const cutById = id => CUTS.find(c => c.id === id) || CUTS[0];
 
-function centered(poly) {
+export function centered(poly) {
   let x = 0, y = 0; poly.forEach(p => { x += p[0]; y += p[1]; });
   x /= poly.length; y /= poly.length; return poly.map(p => [p[0] - x, p[1] - y]);
 }

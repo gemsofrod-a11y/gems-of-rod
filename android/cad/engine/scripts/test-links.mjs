@@ -52,6 +52,13 @@ for (const cut of CUTS.filter(c => !['cabochon', 'pearl', 'briolette'].includes(
   nProngs++;
   if (made !== plan.count) bad.push(`griffes ${cut.id} · ${set} · demandé ${asked} : ${made} posées, ${plan.count} annoncées`);
   if (!plan.choices.includes(plan.count)) bad.push(`griffes ${cut.id} · ${set} : ${plan.count} hors des choix ${plan.choices}`);
+  // symétrie gauche/droite : chaque griffe a sa jumelle de l'autre côté de la pierre (marquise : il en manquait une)
+  const tips = {}; for (const p of ring.parts.filter(p => p.tag.startsWith('prong:main:'))) {
+    const b = new THREE.Box3().setFromObject(p.mesh), c = b.getCenter(new THREE.Vector3()); (tips[p.tag] = tips[p.tag] || []).push(c);
+  }
+  const cs = Object.values(tips).map(l => l.reduce((a, v) => a.add(v), new THREE.Vector3()).multiplyScalar(1 / l.length));
+  const lone = cs.filter(c => !cs.some(o => Math.abs(o.x + c.x) < 0.05 && Math.abs(o.z - c.z) < 0.05));
+  if (lone.length) bad.push(`griffes ${cut.id} · ${set} · ${plan.count} : ${lone.length} griffe(s) sans jumelle de l'autre côté`);
 }
 n += nProngs;
 // Corps sans cassure : d'un pas de balayage au suivant, l'axe du corps tourne de moins de 8°
@@ -90,6 +97,8 @@ let nMotifs = 0;
 for (const [type] of MOTIFS) for (const st of ['droit', 'effile', 'fendu', 'chevaliere']) {
   nMotifs++; run(`motif ${type} · ${st}`, { mode: 'libre', shankStyle: st, halo: 0, pave: false, elements: [{ type, th: 0.1, rot: 30 }] }, true, st === 'effile');
 }
+// Miroir : chaque motif retourné reste soudé et fusionnable (faces remises dans le bon sens)
+for (const [type] of MOTIFS) { nMotifs++; run(`motif ${type} en miroir`, { mode: 'libre', shankStyle: 'effile', halo: 0, pave: false, elements: [{ type, th: 0.1, rot: 30, mirror: true }] }, true, true); }
 // Déplacement et rotation libres (flèches et anneaux du gizmo) : un petit déplacement garde tout soudé,
 // un motif tourné reste fusionnable ; soulevé de 3 mm, il doit être signalé flottant.
 run('motif déplacé et tourné', { mode: 'libre', shankStyle: 'effile', halo: 0, pave: false, elements: [{ type: 'papillon', th: 0.3, off: [0.4, 0, 0.6], rot3: [0, 35, 8] }] }, true, true);
@@ -99,6 +108,12 @@ run('chaton tourné', { halo: 0, pave: false, head: { rot: [0, 45, 0], stoneRot:
 run('chaton ajouté tourné', { shankStyle: 'effile', halo: 0, pave: false, sides: [{ th: 0.6, d: 3.5, rot: [0, 30, 6] }] }, true, true);
 run('composition libre', { mode: 'libre', shankStyle: 'effile', pave: true, elements: [{ type: 'fleur', th: 0 }, { type: 'feuille', th: 0.45, rot: -20 }, { type: 'feuille', th: -0.45, rot: 200 }, { type: 'volute', th: 0.9 }],
   sides: [{ th: -1, d: 3 }] }, true, true, r => r.stones.length >= 2 ? null : 'pierres manquantes');   // fleur sertie + chaton ajouté (les motifs laissent peu de place au pavé)
+// Métal propre à une partie : chaton central, chaton ajouté et élément gardent leur métal, le reste suit la bague.
+run('métaux par partie', { mode: 'bague', metal: 'jaune', halo: 0, pave: false, head: { metal: 'gris' }, sides: [{ th: 0.6, d: 3, metal: 'rose' }], elements: [{ type: 'feuille', th: -0.6, metal: 'argent' }], stage: 3 }, true, true, r => {
+  const of = t => new Set(r.parts.filter(p => p.kind === 'metal' && p.tag.startsWith(t)).map(p => p.metal));
+  const want = [['prong:main', 'gris'], ['top:side1', 'rose'], ['elem:1', 'argent'], ['shank', 'jaune']].filter(([t, m]) => { const s = of(t); return s.size !== 1 || !s.has(m); });
+  return want.length ? 'métal inattendu : ' + want.map(([t, m]) => `${t} ≠ ${m} (${[...of(t)]})`).join(', ') : null;
+});
 run('motif décollé', { mode: 'libre', shankStyle: 'droit', halo: 0, pave: false, elements: [{ type: 'coeur', th: 0, h: 1.5 }] }, false);
 console.log(`${n} cas testés (dont ${nProngs} sur le nombre de griffes, ${nSmooth} sur la courbure, ${nMotifs} sur les ${MOTIFS.length} motifs), ${bad.length} anomalie(s)`);
 bad.forEach(b => console.log('  ✗ ' + b));

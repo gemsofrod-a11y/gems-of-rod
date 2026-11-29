@@ -197,13 +197,13 @@ function placeGizmo() {
 }
 
 // ---------- Fusion du métal en un seul solide (export, poids exact) ----------
-function metalSolid({ shrink = 0, sprue = false } = {}) {
+function metalSolid({ shrink = 0, sprue = false, only = null } = {}) {
   const { Manifold, Mesh } = manifold, list = [];
   const add = geo => {
     const p = geo.attributes.position, tri = geo.index ? new Uint32Array(geo.index.array) : Uint32Array.from({ length: p.count }, (_, i) => i);
     const m = new Mesh({ numProp: 3, vertProperties: new Float32Array(p.array), triVerts: tri }); m.merge(); list.push(new Manifold(m));
   };
-  for (const p of ring.parts) if (p.kind === 'metal') { p.mesh.updateWorldMatrix(true, false); add(p.mesh.geometry.clone().applyMatrix4(p.mesh.matrixWorld)); }
+  for (const p of only || ring.parts) if (p.kind === 'metal') { p.mesh.updateWorldMatrix(true, false); add(p.mesh.geometry.clone().applyMatrix4(p.mesh.matrixWorld)); }
   if (sprue) {                                       // tige de coulée Ø 2,5 mm sous le corps
     const y = -ring.G.rin - 0.4, c = new THREE.CylinderGeometry(1.25, 1.25, 8, 24); c.translate(0, y - 4, 0); add(c);
   }
@@ -302,9 +302,15 @@ window.cad = {
   report() { manifoldReady.then(() => this._report(), e => send('onError', 'rapport : ' + e)); },
   _report() {
     try {
-      const L = checkLinks(ring.parts), u = metalSolid(), vol = u.volume(), m = METALS[cfg.metal];
+      const L = checkLinks(ring.parts), u = metalSolid(), vol = u.volume(), m = METALS[cfg.metal] || METALS.jaune;
+      // plusieurs métaux : le volume fusionné est réparti selon le volume de chaque métal (les soudures se recouvrent un peu)
+      const byMetal = {};
+      for (const p of only || ring.parts) if (p.kind === 'metal') { const k = p.metal || cfg.metal; byMetal[k] = byMetal[k] || []; byMetal[k].push(p); }
+      const keys = Object.keys(byMetal), share = keys.length > 1 ? keys.map(k => metalSolid({ only: byMetal[k] }).volume()) : [vol], tot = share.reduce((a, b) => a + b, 0) || 1;
+      const metals = keys.map((k, i) => { const M = METALS[k] || m, v2 = vol * share[i] / tot; return { key: k, label: M.label, volume: v2, grams: v2 / 1000 * M.density }; });
+      const grams = metals.reduce((a, b) => a + b.grams, 0);
       const stones = {}; ring.parts.filter(p => p.kind === 'gem').forEach(p => { const k = p.name; stones[k] = (stones[k] || 0) + 1; });
-      send('onReport', { volume: vol, grams: vol / 1000 * m.density, density: m.density, metal: m.label, watertight: true, triangles: u.numTri(),
+      send('onReport', { volume: vol, grams, density: m.density, metal: metals.length > 1 ? metals.map(x => x.label).join(' + ') : (METALS[keys[0]] || m).label, metals, watertight: true, triangles: u.numTri(),
         parts: L.total, floating: [...new Set(L.floating.map(p => p.name))], stones: ring.stones, topT: cfg.topT + (cfg.thick || 0), prongD: 2 * ((cfg.head?.prongR || 0.36) + (cfg.thick || 0) / 2) });
     } catch (e) { send('onError', 'rapport : ' + e); }
   },

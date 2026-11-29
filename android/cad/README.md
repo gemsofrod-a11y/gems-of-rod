@@ -43,6 +43,19 @@ sa taille et sa forme. Le pavé automatique reste disponible en option.
 vues cotées puis nomenclature), et fichiers d'impression 3D en STL, 3MF (archive avec le
 maillage en millimètres, produite par l'app à partir de l'OBJ du moteur) ou OBJ.
 
+**Métal par partie** : la bague a son métal (corps, plateau, pavé) ; le chaton central, chaque
+chaton ajouté et chaque élément peuvent en prendre un autre (argent 925, ors 18, 14 et 9 ct,
+platine, palladium). Le rapport donne le poids et le prix de chaque métal (volume fusionné
+réparti selon le volume de chaque métal) ; la nomenclature PDF indique le métal des parties
+qui diffèrent. Chaque métal se fond à part puis s'assemble par soudure.
+
+**Griffes** : toujours symétriques. Sur une forme à pointes, une griffe en V sur chaque pointe,
+les autres réparties en miroir entre elles ; seuls les nombres qui restent symétriques sont
+proposés (marquise : 4, 6 ou 8). `npm test` vérifie que chaque griffe a sa jumelle.
+
+**Miroir** : chaque élément (feuille, volute…) peut être retourné ; « Dupliquer en symétrie »
+le retourne aussi, pour une vraie paire gauche/droite.
+
 **Gizmo** (outil Déplacer) : flèches X, Y, Z pour déplacer, trois anneaux pour tourner autour
 de chaque axe, sur un motif, un chaton (central ou ajouté), la pierre ; une griffe se déplace
 seule. Réglage fin au pas (0,01 à 0,5 mm ; 1°, 5° ou 15°) dans le panneau.

@@ -88,18 +88,19 @@ object Exports {
         ink.textSize = 10.5f; ink.typeface = Typeface.DEFAULT
         val rows = mutableListOf<Triple<String, String, String>>()   // élément, description, quantité
         val size = r.num("size", 54.0)
-        rows += Triple("Métal", catalog.metal(r.str("metal", "jaune")).label, "")
+        rows += Triple("Métal", catalog.metal(r.str("metal", "jaune")).label + if (catalog.otherMetals(r)) " (corps) · autres métaux indiqués ci-dessous" else "", "")
+        fun own(m: String?) = m?.takeIf { it.isNotBlank() && it != r.str("metal", "jaune") }?.let { " · ${catalog.metal(it).label}" } ?: ""
         rows += Triple("Corps", "${catalog.label(catalog.shanks, r.str("shankStyle", "fendu"))}, profil ${catalog.label(catalog.profiles, r.str("profile", "confort")).lowercase()} · largeur ${fmtFr(r.num("topW", 1.7))} → ${fmtFr(r.num("bottomW", 2.2))} mm · épaisseur ${fmtFr(r.num("topT", 1.5))} → ${fmtFr(r.num("bottomT", 1.8))} mm", "1")
         rows += Triple("Tour de doigt", "${fmtFr(size, 1)} (Ø intérieur ${fmtFr(RingSizes.diameterMm(size))} mm · US ${RingSizes.usLabel(size)} · UK ${RingSizes.uk(size)})", "")
-        if (r.mode == "bague") rows += Triple("Pierre centrale", "${catalog.gem(r.str("gem", "diamant")).name}, ${catalog.cut(r.str("cut", "rond")).label.lowercase()} ${fmtFr(r.num("center", 6.5))} mm · ${catalog.label(catalog.settings, r.str("setting", "griffes")).lowercase()}", "1")
+        if (r.mode == "bague") rows += Triple("Pierre centrale", "${catalog.gem(r.str("gem", "diamant")).name}, ${catalog.cut(r.str("cut", "rond")).label.lowercase()} ${fmtFr(r.num("center", 6.5))} mm · ${catalog.label(catalog.settings, r.str("setting", "griffes")).lowercase()}${own(r.at("head.metal") as? String)}", "1")
         if (r.mode == "chevaliere") rows += Triple("Plateau", catalog.summary(r).removePrefix("Chevalière, "), "1")
         r.sides.forEachIndexed { i, s ->
-            rows += Triple(s.optString("label").ifBlank { "Chaton ${i + 2}" }, "${catalog.gem(s.optString("gem").ifBlank { r.str("gem", "diamant") }).name}, ${catalog.cut(s.optString("cut", "rond")).label.lowercase()} ${fmtFr(s.optDouble("d", 3.5))} mm · ${catalog.label(catalog.settings, s.optString("setting", "griffes")).lowercase()}", "1")
+            rows += Triple(s.optString("label").ifBlank { "Chaton ${i + 2}" }, "${catalog.gem(s.optString("gem").ifBlank { r.str("gem", "diamant") }).name}, ${catalog.cut(s.optString("cut", "rond")).label.lowercase()} ${fmtFr(s.optDouble("d", 3.5))} mm · ${catalog.label(catalog.settings, s.optString("setting", "griffes")).lowercase()}${own(s.optString("metal"))}", "1")
         }
         r.elements.forEach { e ->
             val mo = catalog.motif(e.optString("type")); val sz = if (e.has("size")) e.optDouble("size") else mo.size
             val stone = e.optString("type").startsWith("pierre-") || e.optString("type") == "rang-pierres"
-            rows += Triple(e.optString("label").ifBlank { mo.label }, if (stone) "${catalog.gem(e.optString("gem", "diamant")).name}, ${catalog.cut(e.optString("cut", "rond")).label.lowercase()} ${fmtFr(sz)} mm · ${mo.label.lowercase()}" else "${mo.label} · ${fmtFr(sz)} mm · métal ${fmtFr(if (e.has("thick")) e.optDouble("thick") else mo.thick)} mm",
+            rows += Triple(e.optString("label").ifBlank { mo.label }, if (stone) "${catalog.gem(e.optString("gem", "diamant")).name}, ${catalog.cut(e.optString("cut", "rond")).label.lowercase()} ${fmtFr(sz)} mm · ${mo.label.lowercase()}" else "${mo.label} · ${fmtFr(sz)} mm · métal ${fmtFr(if (e.has("thick")) e.optDouble("thick") else mo.thick)} mm${own(e.optString("metal"))}",
                 if (e.optString("type") == "rang-pierres") "${e.optInt("count", 5)}" else "1")
         }
         if (stones.isNotEmpty()) rows += Triple("Total des pierres", stones.entries.sortedByDescending { it.key }.joinToString(" · ") { "${it.value} × Ø ${fmtFr(it.key)} mm" }, "${stones.values.sum()}")

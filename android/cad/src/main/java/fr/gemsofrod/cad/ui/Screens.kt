@@ -58,6 +58,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.gemsofrod.cad.Catalog
+import fr.gemsofrod.cad.MetalWeight
 import fr.gemsofrod.cad.OrthoView
 import fr.gemsofrod.cad.Pricing
 import fr.gemsofrod.cad.Project
@@ -214,12 +215,14 @@ fun ReportScreen(project: Project, catalog: Catalog, report: Report?, error: Str
             }
             return
         }
-        val metal = r.str("metal", "jaune"); val price = if (metal in listOf("jaune", "gris", "rose")) goldPrice else Pricing.metalPerGram[metal] ?: 0.0
+        val metal = r.str("metal", "jaune")
+        val lines = report.metals.ifEmpty { listOf(MetalWeight(metal, report.metal, report.grams)) }
+        val metalCost = lines.sumOf { it.grams * (Pricing.pricePerGram(it.key, goldPrice) ?: 0.0) }
         val center = r.num("center", 6.5); val serti = if (r.mode == "bague") Pricing.centerSetting(r.str("setting", "griffes"), center) else null
         val totalCt = report.stones.sumOf { carats(it) }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Kpi("Métal", "${fmt(report.grams)} g", report.metal, Modifier.weight(1f))
+                Kpi("Métal", "${fmt(report.grams)} g", if (lines.size > 1) "${lines.size} métaux" else report.metal, Modifier.weight(1f))
                 Kpi("Volume", "${fmt(report.volume / 1000, 3)} cm³", "solide fusionné", Modifier.weight(1f))
                 Kpi("Pierres", "${report.stones.size}", "${fmt(totalCt)} ct (diamant)", Modifier.weight(1f))
             }
@@ -229,6 +232,10 @@ fun ReportScreen(project: Project, catalog: Catalog, report: Report?, error: Str
                     TableRow(if (d == center0 && l.size <= 9 && d >= 2.0) "Centrale" else "Accompagnement", "Ø ${fmt(d)} mm", "× ${l.size}", "${fmt(carats(d) * l.size)} ct")
                 }
             }
+            if (lines.size > 1) Card("Métaux") {
+                lines.forEach { TableRow(it.label, "${fmt(it.grams)} g", "", "") }
+                Text("Chaque métal se fond à part, puis les pièces sont assemblées par soudure.", color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(top = 6.dp))
+            }
             Card("Contrôles de fabrication") {
                 Check(report.floating.isEmpty(), "Liaisons entre pièces", if (report.floating.isEmpty()) "${report.parts} pièces, un seul bloc (contrôle au 0,02 mm)" else "Pièces flottantes : ${report.floating.joinToString()}")
                 Check(true, "Maillage étanche pour l’impression", "Métal fusionné en un seul solide · ${report.triangles} triangles")
@@ -236,16 +243,16 @@ fun ReportScreen(project: Project, catalog: Catalog, report: Report?, error: Str
                 Check(report.prongD >= 0.7, "Diamètre des griffes", "${fmt(report.prongD)} mm (minimum conseillé 0,70)")
             }
             Card("Chiffrage indicatif") {
-                if (metal in listOf("jaune", "gris", "rose")) {
+                if (lines.any { it.key in Pricing.goldFineness }) {
                     var txt by remember(goldPrice) { mutableStateOf(fmt(goldPrice)) }
                     OutlinedTextField(txt, { txt = it; it.replace(',', '.').toDoubleOrNull()?.let(onGoldPrice) }, label = { Text("Cours de l’or 18 ct (€/g)") }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
                 }
-                Line("${report.metal} (${fmt(price)} €/g)", "${fmt(report.grams * price, 0)} €")
+                lines.forEach { l -> val p = Pricing.pricePerGram(l.key, goldPrice); Line("${l.label} · ${fmt(l.grams)} g${p?.let { " (${fmt(it)} €/g)" } ?: ""}", p?.let { "${fmt(l.grams * it, 0)} €" } ?: "à chiffrer") }
                 Line(if (r.mode == "chevaliere") "Gravure ou serti du plateau" else if (r.mode == "libre") "Ciselure des motifs et serti" else "Serti de la pierre centrale", serti?.let { "$it €" } ?: "à chiffrer")
                 Line("Pierres d’accompagnement (${(report.stones.size - 1).coerceAtLeast(0)})", "à chiffrer")
                 Line("Impression, fonte, polissage", "à saisir")
-                val sub = report.grams * price + (serti ?: 0)
+                val sub = metalCost + (serti ?: 0)
                 Line("Sous-total connu", "${fmt(sub, 0)} €", strong = true)
                 Text("Grille tarifaire Gems of Rod (cours du ${Pricing.GRID_DATE}, à actualiser) · acompte de ${Pricing.DEPOSIT_PERCENT} % à la commande · devis valable ${Pricing.QUOTE_VALIDITY_DAYS} jours.", color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(top = 6.dp))
                 Gap(10)
@@ -253,7 +260,7 @@ fun ReportScreen(project: Project, catalog: Catalog, report: Report?, error: Str
                     onCopy(buildString {
                         appendLine("${project.name}${if (project.client.isNotBlank()) " — " + project.client else ""}")
                         appendLine(catalog.summary(r))
-                        appendLine("${report.metal} · ${fmt(report.grams)} g · tour de doigt ${fmt(r.num("size", 54.0), 1)}")
+                        appendLine("${lines.joinToString(" + ") { "${it.label} ${fmt(it.grams)} g" }} · tour de doigt ${fmt(r.num("size", 54.0), 1)}")
                         appendLine("${report.stones.size} pierres · ${fmt(totalCt)} ct au total (équivalent diamant)")
                         append("Sous-total connu : ${fmt(sub, 0)} € (indicatif, devis valable ${Pricing.QUOTE_VALIDITY_DAYS} jours)")
                     })
