@@ -51,6 +51,16 @@ class Ring(private val o: JSONObject = JSONObject()) {
     /** Motifs posés sur le corps (feuilles, fleurs, volutes…), lus par le moteur : cfg.elements. */
     val elements: List<JSONObject> get() = o.optJSONArray("elements")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } } ?: emptyList()
     fun withElements(list: List<JSONObject>): Ring = Ring(json().put("elements", JSONArray(list)))
+    /**
+     * Mise à niveau d'un dessin enregistré par une version précédente (demande de Sébastien : ses designs
+     * profitent des mises à jour sans recommencer). La géométrie est toujours recalculée par le moteur à
+     * l'ouverture ; seul ce qui changeait de sens est repris ici : une copie « Dupliquer en symétrie »
+     * d'avant le 29/11/2026 n'était que tournée, elle devient un vrai miroir.
+     */
+    fun upgraded(): Ring {
+        if (elements.none { it.optString("label").endsWith("(symétrie)") && !it.has("mirror") }) return this
+        return withElements(elements.map { e -> if (e.optString("label").endsWith("(symétrie)") && !e.has("mirror")) JSONObject(e.toString()).put("mirror", true) else e })
+    }
     fun withElement(k: Int, key: String, value: Any?): Ring =
         withElements(elements.mapIndexed { i, e -> if (i == k) JSONObject(e.toString()).also { if (value == null) it.remove(key) else it.put(key, value) } else e })
 
@@ -128,7 +138,7 @@ data class Project(
     companion object {
         fun fromJson(o: JSONObject) = Project(
             id = o.getString("id"), name = o.optString("name", "Sans nom"), client = o.optString("client"),
-            ring = Ring(o.optJSONObject("ring") ?: Ring.default().json()), stage = o.optInt("stage", 1),
+            ring = Ring(o.optJSONObject("ring") ?: Ring.default().json()).upgraded(), stage = o.optInt("stage", 1),
             ready = o.optBoolean("ready"), updatedAt = o.optLong("updatedAt"),
         )
     }

@@ -285,6 +285,6 @@ private fun demoSetup(m: EditorModel, d: String) {
         "chaton-ajoute" -> m.pick("stone:side1", "Chaton 2 · pierre")
         "chaton-railbas" -> { m.tool = "echelle"; m.pick("low:side1", "Chaton 2 · rail bas") }
         "marquise" -> m.pick("stone:side1", "Chaton 2 · pierre")
-        "metaux" -> m.pick("elem:2", "Feuille (symétrie)")
+        "metaux" -> { m.pick("elem:2", "Feuille (symétrie)"); m.tool = "deplacer" }   // cas de Sébastien : miroir et métal visibles avec l’outil Déplacer
     }
 }

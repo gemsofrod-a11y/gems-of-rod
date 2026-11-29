@@ -73,6 +73,12 @@ class ModelTest {
         assertEquals(90.5 * 585 / 750, Pricing.pricePerGram("jaune14", 90.5)!!, 1e-9)
         assertTrue(c.otherMetals(Ring.free().withElements(listOf(Ring.element("feuille", 0.0, "F"))).withElement(0, "metal", "rose")))
         assertTrue(!c.otherMetals(Ring.free()))
+        // dessins d'une version précédente : la copie « en symétrie » devient un vrai miroir, une seule fois
+        val old = Ring.free().withElements(listOf(Ring.element("saule", 0.4, "Feuille"), Ring.element("saule", -0.4, "Feuille (symétrie)").put("rot", 160)))
+        val up = old.upgraded()
+        assertTrue(up.elements[1].getBoolean("mirror")); assertTrue(!up.elements[0].has("mirror"))
+        assertEquals(up, up.upgraded())
+        val off = up.withElement(1, "mirror", false); assertEquals(off, off.upgraded())
         assertTrue(c.summary(Ring.signet()).startsWith("Chevalière, plateau ovale 11 × 13 mm · gravure « GR » en creux"))
         assertEquals("Création libre · anneau seul", c.summary(Ring.free()))
         val free = Ring.free().withElements(listOf(Ring.element("fleur", 0.0, "Fleur"), Ring.element("feuille", 0.45, "F"), Ring.element("feuille", -0.45, "F2")))

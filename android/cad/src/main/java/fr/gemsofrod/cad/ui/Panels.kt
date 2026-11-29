@@ -187,6 +187,7 @@ internal fun isStoneMotif(type: String) = type.startsWith("pierre-") || type == 
 internal fun ElementEditor(m: EditorModel, cat: Catalog, onPicker: (String) -> Unit) {
     val k = m.elemIndex; val e = m.ring.elements.getOrNull(k) ?: return
     val mo = cat.motif(e.optString("type"))
+    ElementLook(m, cat, k)                               // miroir et métal en haut : visibles sans faire défiler
     if (isStoneMotif(mo.id)) {                           // pierre d'ornement : la pierre d'abord
         val ctx = LocalContext.current; val g = cat.gem(e.optString("gem", "diamant"))
         PickRow("Pierre", g.name, Thumbs.get(ctx, "gems", g.id)) { onPicker("elemGem:$k") }
@@ -198,10 +199,6 @@ internal fun ElementEditor(m: EditorModel, cat: Catalog, onPicker: (String) -> U
     ElementSize(m, k)
     if (mo.id != "boule") ElementThick(m, k)
     ElementTilt(m, k)
-    if (!isStoneMotif(mo.id)) {
-        Label("Miroir")
-        Chips(listOf("non" to "Normal", "oui" to "Retourné en miroir"), if (e.optBoolean("mirror")) "oui" else "non") { m.edit(m.ring.withElement(k, "mirror", if (it == "oui") true else null)) }
-    }
     if (mo.id == "fleur" || mo.id == "marguerite") {
         Label("Pétales")
         val opts = if (mo.id == "fleur") listOf(4, 5, 6, 8) else listOf(8, 10, 12, 16)
@@ -216,7 +213,6 @@ internal fun ElementEditor(m: EditorModel, cat: Catalog, onPicker: (String) -> U
             PickRow("Pierre du cœur", g.name, Thumbs.get(LocalContext.current, "gems", g.id)) { onPicker("elemGem:$k") }
         }
     }
-    PartMetal(cat, m.ring, e.optString("metal").ifEmpty { null }) { m.edit(m.ring.withElement(k, "metal", it)) }
     Row(Modifier.padding(top = 10.dp)) { Chip("+ Ajouter un élément", false) { onPicker("motif") } }
     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Chip("Dupliquer en symétrie", false) {
@@ -273,7 +269,6 @@ internal fun SideEditor(m: EditorModel, cat: Catalog, onPicker: (String) -> Unit
     ValueSlider("Position sur l’anneau", Math.toDegrees(s.optDouble("th", 0.0)), -150.0..150.0, "° du sommet", 0, step = 1.0) { m.hSet("th", Math.toRadians(it)) }
     SideStonePanel(m, cat, onPicker)
     ChatonParts(m, top = true, low = true)
-    PartMetal(cat, m.ring, s.optString("metal").ifEmpty { null }) { m.hSet("metal", it) }
     Row(Modifier.padding(top = 8.dp)) { Chip("Retirer ce chaton", false) { val r = m.ring; m.pick("", ""); m.edit(r.withSides(r.sides.filterIndexed { i, _ -> i != k })) } }
 }
 
@@ -282,6 +277,7 @@ internal fun SideEditor(m: EditorModel, cat: Catalog, onPicker: (String) -> Unit
 internal fun SideStonePanel(m: EditorModel, cat: Catalog, onPicker: (String) -> Unit) {
     val ctx = LocalContext.current; val k = m.sideIndex; val s = m.ring.sides.getOrNull(k) ?: return
     val gem = cat.gem(s.optString("gem").ifBlank { m.ring.str("gem", "diamant") }); val cut = cat.cut(s.optString("cut", "rond"))
+    SideMetal(m, cat)
     PickRow("Pierre", gem.name, Thumbs.get(ctx, "gems", gem.id)) { onPicker("sideGem:$k") }
     PickRow("Taille", cut.label, Thumbs.get(ctx, "cuts", cut.id)) { onPicker("sideCut:$k") }
     StoneSize(m)
@@ -293,6 +289,25 @@ internal fun SideStonePanel(m: EditorModel, cat: Catalog, onPicker: (String) -> 
         Label("Griffes"); Chips(ch.map { it.toString() to "$it" }, n.toString()) { m.hSet("prongs", it.toInt()) }
         if (cut.pointed) Text("Une griffe en V sur chaque pointe, les autres réparties en miroir.", color = C.text2, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
     }
+}
+
+/** Miroir (sauf pierres d'ornement) et métal d'un élément : affichés avec l'outil Choisir comme avec l'outil Déplacer. */
+@Composable
+internal fun ElementLook(m: EditorModel, cat: Catalog, k: Int) {
+    val e = m.ring.elements.getOrNull(k) ?: return
+    if (!isStoneMotif(e.optString("type"))) {
+        val on = e.optBoolean("mirror")
+        Row(Modifier.padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Chip(if (on) "⇋ Miroir : retourné" else "⇋ Miroir", on) { m.edit(m.ring.withElement(k, "mirror", !on)) }
+            Text("retourne le motif gauche ↔ droite", color = C.text2, fontSize = 11.sp)
+        }
+    }
+    PartMetal(cat, m.ring, e.optString("metal").ifEmpty { null }) { m.edit(m.ring.withElement(k, "metal", it)) }
+}
+@Composable
+internal fun SideMetal(m: EditorModel, cat: Catalog) {
+    val s = m.ring.sides.getOrNull(m.sideIndex) ?: return
+    PartMetal(cat, m.ring, s.optString("metal").ifEmpty { null }) { m.hSet("metal", it) }
 }
 
 /** Métal d'une partie (élément, chaton) : celui de la bague, ou un autre métal fondu à part puis soudé. */
