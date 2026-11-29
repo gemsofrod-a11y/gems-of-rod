@@ -298,7 +298,7 @@ internal fun ElementLook(m: EditorModel, cat: Catalog, k: Int) {
     if (!isStoneMotif(e.optString("type"))) {
         val on = e.optBoolean("mirror")
         Row(Modifier.padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Chip(if (on) "⇋ Miroir : retourné" else "⇋ Miroir", on) { m.edit(m.ring.withElement(k, "mirror", if (on) null else true)) }
+            Chip(if (on) "⇋ Miroir : retourné" else "⇋ Miroir", on) { m.edit(m.ring.withElement(k, "mirror", !on)) }
             Text("retourne le motif gauche ↔ droite", color = C.text2, fontSize = 11.sp)
         }
     }
