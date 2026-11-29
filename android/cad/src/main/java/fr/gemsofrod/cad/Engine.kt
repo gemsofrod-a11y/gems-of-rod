@@ -33,6 +33,9 @@ data class EngineState(
     val prongChoices: List<Int> = emptyList(),
 )
 
+/** Un déplacement au gizmo : décalage X/Y/Z (mm) et, pour ce qui tourne, rotation X/Y/Z (degrés). */
+data class Move(val path: String, val off: List<Double>, val rot: List<Double>?, val final: Boolean)
+
 data class Report(
     val volume: Double, val grams: Double, val metal: String, val triangles: Int, val parts: Int,
     val floating: List<String>, val stones: List<Double>, val topT: Double, val prongD: Double,
@@ -52,7 +55,8 @@ class EngineBridge(private val engine: Engine) {
     @JavascriptInterface fun onState(json: String) = engine.post { engine.state.value = parseState(JSONObject(json)) }
     @JavascriptInterface fun onPick(json: String) = engine.post { JSONObject(json).let { engine.picks.tryEmit(it.optString("tag") to it.optString("name")) } }
     @JavascriptInterface fun onMove(json: String) = engine.post { JSONObject(json).let { o ->
-        val a = o.getJSONArray("value"); engine.moves.tryEmit(Triple(o.getString("path"), listOf(a.getDouble(0), a.getDouble(1), a.getDouble(2)), o.optBoolean("final"))) } }
+        fun vec(k: String) = o.optJSONArray(k)?.let { a -> listOf(a.getDouble(0), a.getDouble(1), a.getDouble(2)) }
+        engine.moves.tryEmit(Move(o.getString("path"), vec("value") ?: listOf(0.0, 0.0, 0.0), vec("rot"), o.optBoolean("final"))) } }
     @JavascriptInterface fun onReport(json: String) = engine.post { engine.reports.tryEmit(parseReport(JSONObject(json))) }
     @JavascriptInterface fun onFile(json: String) = engine.post {
         val o = JSONObject(json); val bytes = android.util.Base64.decode(o.getString("data"), android.util.Base64.DEFAULT)
@@ -100,7 +104,7 @@ class Engine(context: Context) {
     val ready = MutableStateFlow(false)
     val state = MutableStateFlow(EngineState())
     val picks = MutableSharedFlow<Pair<String, String>>(extraBufferCapacity = 8)
-    val moves = MutableSharedFlow<Triple<String, List<Double>, Boolean>>(extraBufferCapacity = 64)
+    val moves = MutableSharedFlow<Move>(extraBufferCapacity = 64)
     val reports = MutableSharedFlow<Report>(replay = 1, extraBufferCapacity = 2)
     val files = MutableSharedFlow<EngineFile>(extraBufferCapacity = 4)
     val views = MutableSharedFlow<List<OrthoView>>(replay = 1, extraBufferCapacity = 2)

@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import Module from 'manifold-3d';
-import { buildRing, makeView, checkLinks, DEFAULT, METALS, geometryOf, prongPlan } from './ring.js';
+import { buildRing, makeView, checkLinks, DEFAULT, METALS, geometryOf, prongPlan, rotQ } from './ring.js';
 import { setCSG } from './motifs.js';
 import { gemById } from './gems.js';
 import { cutById } from './cuts.js';
@@ -93,28 +93,45 @@ function installPointer(el) {
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   let down = null, drag = null;
   const at = e => { const r = el.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(ndc, camera); };
+  const screenOf = (p, r) => { const q = p.clone().project(camera); return new THREE.Vector2((q.x + 1) / 2 * r.width + r.left, (1 - q.y) / 2 * r.height + r.top); };
   el.addEventListener('pointerdown', e => {
     down = { x: e.clientX, y: e.clientY };
     if (!gizmo) return;
     at(e); const hit = ray.intersectObjects(gizmo.handles, false)[0];
     if (!hit) return;
     controls.enabled = false;
-    const axis = hit.object.userData.axis, o = gizmo.group.position.clone();
-    const p0 = o.clone().project(camera), p1 = o.clone().add(axis).project(camera), r = el.getBoundingClientRect();
-    const sv = new THREE.Vector2((p1.x - p0.x) * r.width / 2, -(p1.y - p0.y) * r.height / 2);      // pixels par mm le long de l'axe
-    drag = { axis, sv, start: [...gizmo.value()], x: e.clientX, y: e.clientY, last: 0 };
+    const r = el.getBoundingClientRect(), o = gizmo.group.position.clone();
+    if (hit.object.userData.rotAxis) {                 // anneau : rotation autour de cet axe
+      const axis = hit.object.userData.rotAxis, c = screenOf(o, r);
+      const facing = axis.dot(camera.position.clone().sub(o)) > 0 ? 1 : -1;
+      drag = { rot: axis, c, a0: Math.atan2(e.clientY - c.y, e.clientX - c.x), facing, start: gizmo.rot(), startOff: gizmo.value(), last: 0 };
+    } else {                                           // flèche : translation le long de cet axe
+      const axis = hit.object.userData.axis;
+      const p0 = o.clone().project(camera), p1 = o.clone().add(axis).project(camera);
+      const sv = new THREE.Vector2((p1.x - p0.x) * r.width / 2, -(p1.y - p0.y) * r.height / 2);      // pixels par mm le long de l'axe
+      drag = { axis, sv, start: [...gizmo.value()], x: e.clientX, y: e.clientY, last: 0 };
+    }
     el.setPointerCapture(e.pointerId);
   });
   el.addEventListener('pointermove', e => {
     if (!drag) return;
-    const d = new THREE.Vector2(e.clientX - drag.x, e.clientY - drag.y), mm = d.dot(drag.sv) / Math.max(1e-6, drag.sv.lengthSq());
-    const step = view.step || 0.05, k = Math.round(mm / step) * step;
-    const val = drag.start.map((s, i) => +(s + drag.axis.getComponent(i) * k).toFixed(3));
-    gizmo.set(val);
-    const now = performance.now(); if (now - drag.last > 90) { drag.last = now; rebuild({ check: false }); send('onMove', { path: gizmo.path, value: val, final: false }); }
+    if (drag.rot) {
+      let da = Math.atan2(e.clientY - drag.c.y, e.clientX - drag.c.x) - drag.a0;
+      da = Math.atan2(Math.sin(da), Math.cos(da));
+      const snap = (view.step || 0.1) >= 0.5 ? 15 : (view.step || 0.1) >= 0.1 ? 5 : 1;
+      const deg = Math.round(-da * drag.facing * 180 / Math.PI / snap) * snap;
+      const q = new THREE.Quaternion().setFromAxisAngle(drag.rot, deg * Math.PI / 180).multiply(rotQ(drag.start));
+      const eu = new THREE.Euler().setFromQuaternion(q, 'XYZ'), val = [eu.x, eu.y, eu.z].map(v => Math.round(v * 1800 / Math.PI) / 10);
+      gizmo.setRot(val);
+    } else {
+      const d = new THREE.Vector2(e.clientX - drag.x, e.clientY - drag.y), mm = d.dot(drag.sv) / Math.max(1e-6, drag.sv.lengthSq());
+      const step = view.step || 0.05, k = Math.round(mm / step) * step;
+      gizmo.set(drag.start.map((s, i) => +(s + drag.axis.getComponent(i) * k).toFixed(3)));
+    }
+    const now = performance.now(); if (now - drag.last > 90) { drag.last = now; rebuild({ check: false }); send('onMove', gizmo.message(false)); }
   });
   el.addEventListener('pointerup', e => {
-    if (drag) { controls.enabled = true; const val = gizmo.value(); drag = null; rebuild(); send('onMove', { path: gizmo.path, value: val, final: true }); return; }
+    if (drag) { controls.enabled = true; drag = null; rebuild(); send('onMove', gizmo.message(true)); return; }
     if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8 || !ring) return;   // un glissé fait tourner la vue
     at(e);
     const hit = ray.intersectObjects(ring.parts.map(p => p.mesh), false)[0];
@@ -123,33 +140,60 @@ function installPointer(el) {
   });
 }
 
-// Flèches X (rouge), Y (vert), Z (bleu) sur l'élément à déplacer.
+// Gizmo de l'élément sélectionné : flèches X (rouge), Y (vert), Z (bleu) pour le déplacer,
+// et trois anneaux de mêmes couleurs pour le tourner autour de chaque axe.
 function placeGizmo() {
   if (gizmo) { v.scene.remove(gizmo.group); gizmo = null; }
   if (view.tool !== 'deplacer' || !view.moveTarget || !ring) return;
   const t = view.moveTarget, group = new THREE.Group(), handles = [];
-  let get, set, origin;
-  if (t === 'head') { get = () => (cfg.head?.off || [0, 0, 0]); set = val => { cfg.head = { ...(cfg.head || {}), off: val }; }; origin = () => new THREE.Vector3(...get()).add(new THREE.Vector3(0, ring.G.headY, 0)); }
-  else if (t === 'stone') { get = () => (cfg.head?.stoneOff || [0, 0, 0]); set = val => { cfg.head = { ...(cfg.head || {}), stoneOff: val }; }; origin = () => new THREE.Vector3(...(cfg.head?.off || [0, 0, 0])).add(new THREE.Vector3(...get())).add(new THREE.Vector3(0, ring.G.headY, 0)); }
-  else if (t.startsWith('side')) {
-    const k = +t.slice(4) - 1; get = () => (cfg.sides?.[k]?.off || [0, 0, 0]);
-    set = val => { cfg.sides = cfg.sides.map((s, i) => i === k ? { ...s, off: val } : s); };
+  const boxOf = tag => { const b = new THREE.Box3(); ring.parts.filter(p => p.tag === tag || p.tag.startsWith(tag + ':')).forEach(p => b.expandByObject(p.mesh)); return b.isEmpty() ? null : b; };
+  let get, set, getR = null, setR = null, origin;
+  const head = () => ({ ...(cfg.head || {}) });
+  if (t === 'head') {
+    get = () => (cfg.head?.off || [0, 0, 0]); set = val => { cfg.head = { ...head(), off: val }; };
+    getR = () => (cfg.head?.rot || [0, 0, 0]); setR = val => { cfg.head = { ...head(), rot: val }; };
+    origin = () => new THREE.Vector3(...get()).add(new THREE.Vector3(0, ring.G.headY, 0));
+  } else if (t === 'stone') {
+    get = () => (cfg.head?.stoneOff || [0, 0, 0]); set = val => { cfg.head = { ...head(), stoneOff: val }; };
+    getR = () => (cfg.head?.stoneRot || [0, 0, 0]); setR = val => { cfg.head = { ...head(), stoneRot: val }; };
+    origin = () => { const b = boxOf('stone:main'); return b ? b.getCenter(new THREE.Vector3()) : new THREE.Vector3(); };
+  } else if (t.startsWith('side')) {
+    const k = +t.slice(4) - 1, upd = (key, val) => { cfg.sides = cfg.sides.map((s, i) => i === k ? { ...s, [key]: val } : s); };
+    get = () => (cfg.sides?.[k]?.off || [0, 0, 0]); set = val => upd('off', val);
+    getR = () => (cfg.sides?.[k]?.rot || [0, 0, 0]); setR = val => upd('rot', val);
     origin = () => { const m = ring.parts.find(p => p.tag === `stone:side${k + 1}`); return m ? m.mesh.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(); };
+  } else if (t.startsWith('elem')) {
+    const k = +t.slice(4) - 1, upd = (key, val) => { cfg.elements = cfg.elements.map((s, i) => i === k ? { ...s, [key]: val } : s); };
+    get = () => (cfg.elements?.[k]?.off || [0, 0, 0]); set = val => upd('off', val);
+    getR = () => (cfg.elements?.[k]?.rot3 || [0, 0, 0]); setR = val => upd('rot3', val);
+    origin = () => { const b = boxOf(`elem:${k + 1}`); return b ? b.getCenter(new THREE.Vector3()) : new THREE.Vector3(); };
   } else if (t.startsWith('prong')) {                // une griffe seule : sa pointe se déplace, son pied reste sur le rail
     const i = +t.slice(5), prong = () => ({ ...((cfg.head || {}).prong || {}) });
     get = () => (prong()[i]?.off || [0, 0, 0]);
-    set = val => { const pr = prong(); pr[i] = { ...(pr[i] || {}), off: val }; cfg.head = { ...(cfg.head || {}), prong: pr }; };
-    origin = () => { const ms = ring.parts.filter(p => p.tag === `prong:main:${i}`); const b = new THREE.Box3(); ms.forEach(p => b.expandByObject(p.mesh)); return ms.length ? new THREE.Vector3(b.getCenter(new THREE.Vector3()).x, b.max.y, b.getCenter(new THREE.Vector3()).z) : new THREE.Vector3(); };
+    set = val => { const pr = prong(); pr[i] = { ...(pr[i] || {}), off: val }; cfg.head = { ...head(), prong: pr }; };
+    origin = () => { const b = boxOf(`prong:main:${i}`); return b ? new THREE.Vector3(b.getCenter(new THREE.Vector3()).x, b.max.y, b.getCenter(new THREE.Vector3()).z) : new THREE.Vector3(); };
   } else return;
+  const glow = m => { m.traverse(o => { if (o.material) { o.material.depthTest = false; o.material.transparent = true; } o.renderOrder = 10; }); return m; };
   for (const [dir, col] of [[[1, 0, 0], 0xff5a52], [[0, 1, 0], 0x5fd17a], [[0, 0, 1], 0x4f9dff]]) {
-    const d = new THREE.Vector3(...dir), arrow = new THREE.ArrowHelper(d, new THREE.Vector3(), 4.6, col, 1.2, 0.7);
-    arrow.traverse(m => { if (m.material) { m.material.depthTest = false; m.material.transparent = true; } m.renderOrder = 10; });
+    const d = new THREE.Vector3(...dir);
+    group.add(glow(new THREE.ArrowHelper(d, new THREE.Vector3(), 4.6, col, 1.2, 0.7)));
     const grab = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 5, 8), new THREE.MeshBasicMaterial({ visible: false }));
     grab.position.copy(d.clone().multiplyScalar(2.6)); grab.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); grab.userData.axis = d;
-    group.add(arrow, grab); handles.push(grab);
+    group.add(grab); handles.push(grab);
+    if (getR) {                                      // anneau de rotation autour de cet axe (le tore est dans le plan XY, d'axe Z)
+      const orient = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), d);
+      const ringM = glow(new THREE.Mesh(new THREE.TorusGeometry(3.3, 0.07, 8, 96), new THREE.MeshBasicMaterial({ color: col, opacity: 0.85 })));
+      const ringG = new THREE.Mesh(new THREE.TorusGeometry(3.3, 0.55, 8, 48), new THREE.MeshBasicMaterial({ visible: false }));
+      for (const r of [ringM, ringG]) r.quaternion.copy(orient);
+      ringG.userData.rotAxis = d; group.add(ringM, ringG); handles.push(ringG);
+    }
   }
   group.position.copy(origin()); v.scene.add(group);
-  gizmo = { group, handles, path: t, value: () => [...get()], set: val => { set(val); group.position.copy(origin()); } };
+  gizmo = {
+    group, handles, path: t, value: () => [...get()], rot: () => [...(getR ? getR() : [0, 0, 0])],
+    set: val => { set(val); }, setRot: val => { if (setR) setR(val); },
+    message: final => ({ path: t, value: [...get()], rot: getR ? [...getR()] : null, final }),
+  };
 }
 
 // ---------- Fusion du métal en un seul solide (export, poids exact) ----------

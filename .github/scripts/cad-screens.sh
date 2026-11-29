@@ -7,7 +7,7 @@ adb install -r "$APK"
 adb shell settings put system screen_off_timeout 1800000
 # l'appli Google de l'émulateur plante parfois (SIGILL) et ramène le lanceur au premier plan
 adb shell pm disable-user --user 0 com.google.android.googlequicksearchbox > /dev/null 2>&1 || true
-for d in projets selection courbure chevaliere-plateau chevaliere chevaliere-pierre libre libre-motif libre-composition chaton couronne corps decoration deplacer echelle trilogie mesurer rapport vues rendu export; do
+for d in projets libre libre-catalogue libre-motif libre-composition selection courbure chevaliere-plateau chevaliere chevaliere-pierre chaton couronne corps decoration deplacer echelle trilogie mesurer rapport vues rendu export; do
   adb shell am force-stop fr.gemsofrod.cad
   adb shell am start -W -n fr.gemsofrod.cad/.MainActivity --es demo "$d" > /dev/null
   # le moteur 3D (WebGL logiciel dans l'émulateur) a besoin de temps pour la première image
@@ -33,11 +33,14 @@ tap_text() {
 import re, sys, xml.etree.ElementTree as ET
 want = sys.argv[1]
 for n in ET.parse("/tmp/ui.xml").iter("node"):
-    if n.get("text") == want or n.get("content-desc") == want:
+    if (n.get("text") or "").strip() == want or n.get("content-desc") == want:
         x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
         print((x1 + x2) // 2, (y1 + y2) // 2); break
 PY
 )
+  if [ -z "$xy" ] && [ "${2:-0}" -lt 8 ]; then   # pas à l'écran : on fait défiler la liste et on recommence
+    adb shell input swipe 540 1800 540 900 400; sleep 2; tap_text "$1" $(( ${2:-0} + 1 )); return $?
+  fi
   if [ -z "$xy" ]; then echo "toucher « $1 » : bouton introuvable" | tee -a "$OUT/captures.txt"; return 1; fi
   adb shell input tap $xy; echo "toucher « $1 » en $xy" | tee -a "$OUT/captures.txt"
 }
@@ -51,4 +54,7 @@ tap_text "Déplacer"; sleep 8; tap_text "DESSUS"; sleep 12; adb exec-out screenc
 adb shell am force-stop fr.gemsofrod.cad
 adb shell am start -W -n fr.gemsofrod.cad/.MainActivity --es demo libre > /dev/null
 sleep 40
-tap_text "Rose"; sleep 15; adb exec-out screencap -p > "$OUT/toucher-ajout-motif.png"
+# « Ajouter un élément » ouvre le catalogue ; on choisit un papillon, il est posé et ses flèches apparaissent
+tap_text "Ajouter un élément (63 motifs)"; sleep 8; adb exec-out screencap -p > "$OUT/toucher-catalogue.png"
+tap_text "Papillon"; sleep 15; adb exec-out screencap -p > "$OUT/toucher-ajout-papillon.png"
+tap_text "+ Ajouter un élément"; sleep 8; tap_text "Fleur de cerisier"; sleep 15; adb exec-out screencap -p > "$OUT/toucher-ajout-fleur.png"

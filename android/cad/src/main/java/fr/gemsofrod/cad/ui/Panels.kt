@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -52,13 +53,13 @@ internal fun StagePanel(m: EditorModel, cat: Catalog, state: EngineState, onPick
     when (m.ring.mode to m.stage) {
         "chevaliere" to 1 -> PlateauPanel(m, cat)
         "chevaliere" to 2 -> CorpsPanel(m, cat, onPicker, withSides = false)
-        "chevaliere" to 3 -> { FacePanel(m, cat, onPicker); ElementsPanel(m, cat, withChatons = false) }
+        "chevaliere" to 3 -> { FacePanel(m, cat, onPicker); ElementsPanel(m, cat, withChatons = false, onPicker) }
         "libre" to 1 -> { Text("Commencez par l’anneau : style, profil, tour de doigt. Les éléments se posent dessus à l’étape suivante.", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp)); CorpsPanel(m, cat, onPicker, withSides = false) }
-        "libre" to 2 -> ElementsPanel(m, cat, withChatons = true)
+        "libre" to 2 -> ElementsPanel(m, cat, withChatons = true, onPicker)
         "libre" to 3 -> DecorPanel(m, cat, onPicker)
         "bague" to 1 -> ChatonPanel(m, cat, state, onPicker)
         "bague" to 2 -> CorpsPanel(m, cat, onPicker)
-        else -> { DecorPanel(m, cat, onPicker); ElementsPanel(m, cat, withChatons = false) }
+        else -> { DecorPanel(m, cat, onPicker); ElementsPanel(m, cat, withChatons = false, onPicker) }
     }
 }
 
@@ -119,27 +120,19 @@ private fun freeAngle(r: Ring): Double {
     return tries.firstOrNull { t -> used.none { abs(it - t) < 0.3 } } ?: (used.maxOrNull() ?: 0.0) + 0.4
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ElementsPanel(m: EditorModel, cat: Catalog, withChatons: Boolean) {
+internal fun ElementsPanel(m: EditorModel, cat: Catalog, withChatons: Boolean, onPicker: (String) -> Unit) {
     val ctx = LocalContext.current; val r = m.ring
-    Label(if (r.mode == "bague") "Motifs décoratifs (facultatif)" else "Ajouter un motif")
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        cat.motifs.forEach { mo ->
-            Column(Modifier.width(74.dp).clip(RoundedCornerShape(10.dp)).background(C.panel2).border(1.dp, C.line, RoundedCornerShape(10.dp)).clickable {
-                val n = r.elements.count { it.optString("type") == mo.id }
-                val label = mo.label + if (n > 0) " ${n + 1}" else ""
-                m.edit(r.withElements(r.elements + Ring.element(mo.id, freeAngle(r), label)))
-                m.pick("elem:${r.elements.size + 1}", label)
-            }.padding(bottom = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Thumbs.get(ctx, "motifs", mo.id)?.let { Image(it.asImageBitmap(), mo.label, Modifier.fillMaxWidth().aspectRatio(it.width.toFloat() / it.height)) }
-                Text(mo.label, color = Color(0xFFCFCAC0), fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1)
-            }
-        }
+    Label(if (r.mode == "bague") "Motifs décoratifs (facultatif)" else "Éléments")
+    // rien n'est posé d'office : chaque élément s'ajoute à la demande, un par un, puis se place librement
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.gold).clickable { onPicker("motif") }.padding(vertical = 11.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Filled.Add, null, tint = Color(0xFF1A1408), modifier = Modifier.size(18.dp))
+        Text("  Ajouter un élément (${cat.motifs.size} motifs)", color = Color(0xFF1A1408), fontSize = 14.sp)
     }
     if (withChatons) AddChatons(m)
-    if (r.elements.isNotEmpty()) {
-        Label("Motifs posés · touchez pour régler")
+    if (r.elements.isEmpty()) Text("Aucun élément posé. Touchez « Ajouter un élément », choisissez une feuille, une fleur… puis placez-la avec les flèches.", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+    else {
+        Label("Éléments posés · touchez pour régler")
         r.elements.forEachIndexed { k, e ->
             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(10.dp)).background(C.panel2).clickable { m.pick("elem:${k + 1}", e.optString("label")) }.padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically) {
@@ -154,6 +147,16 @@ internal fun ElementsPanel(m: EditorModel, cat: Catalog, withChatons: Boolean) {
             }
         }
     }
+}
+
+/** Ajoute un motif du catalogue sur l'anneau (à une place libre), le sélectionne et ouvre les flèches pour le placer. */
+internal fun addMotif(m: EditorModel, cat: Catalog, type: String) {
+    val r = m.ring; val mo = cat.motif(type)
+    val n = r.elements.count { it.optString("type") == type }
+    val label = mo.label + if (n > 0) " ${n + 1}" else ""
+    m.edit(r.withElements(r.elements + Ring.element(type, freeAngle(r), label)))
+    m.pick("elem:${r.elements.size + 1}", label)
+    m.tool = "deplacer"
 }
 
 private fun JSONObject.num(k: String, def: Double) = if (has(k)) optDouble(k, def) else def
@@ -181,9 +184,14 @@ internal fun ElementEditor(m: EditorModel, cat: Catalog, onPicker: (String) -> U
             PickRow("Pierre du cœur", g.name, Thumbs.get(LocalContext.current, "gems", g.id)) { onPicker("elemGem:$k") }
         }
     }
-    Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.padding(top = 10.dp)) { Chip("+ Ajouter un élément", false) { onPicker("motif") } }
+    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Chip("Dupliquer en symétrie", false) {
             val c = JSONObject(e.toString()).put("th", -e.num("th", 0.0)).put("rot", 180 - e.num("rot", 0.0)).put("label", e.optString("label") + " (symétrie)")
+            m.edit(m.ring.withElements(m.ring.elements + c)); m.pick("elem:${m.ring.elements.size}", c.optString("label"))
+        }
+        Chip("Dupliquer", false) {
+            val c = JSONObject(e.toString()).put("th", e.num("th", 0.0) + 0.35).put("label", e.optString("label") + " (copie)")
             m.edit(m.ring.withElements(m.ring.elements + c)); m.pick("elem:${m.ring.elements.size}", c.optString("label"))
         }
         Chip("Retirer", false) { val r = m.ring; m.pick("", ""); m.edit(r.withElements(r.elements.filterIndexed { i, _ -> i != k })) }

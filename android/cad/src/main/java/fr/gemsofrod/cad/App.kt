@@ -38,6 +38,7 @@ import fr.gemsofrod.cad.ui.ProjectsScreen
 import fr.gemsofrod.cad.ui.RenderScreen
 import fr.gemsofrod.cad.ui.ReportScreen
 import fr.gemsofrod.cad.ui.ViewsScreen
+import fr.gemsofrod.cad.ui.addMotif
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
@@ -52,7 +53,7 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
     val ctx = LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("studio-cao", Context.MODE_PRIVATE) }
     var screen by remember { mutableStateOf(demo?.let { demoScreen(it) } ?: "projets") }
-    var picker by remember { mutableStateOf<String?>(null) }
+    var picker by remember { mutableStateOf<String?>(if (demo == "libre-catalogue") "motif" else null) }
     var editor by remember { mutableStateOf<EditorModel?>(demo?.let { EditorModel(demoProject(it)).also { m -> demoSetup(m, it) } }) }
     var refresh by remember { mutableIntStateOf(0) }
     var viewport by remember { mutableStateOf(IntRect(0, 0, 0, 0)) }
@@ -88,11 +89,9 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
     }
     LaunchedEffect(engine) { engine.picks.collectLatest { (tag, name) -> editor?.pick(tag, name) } }
     LaunchedEffect(engine) {
-        engine.moves.collectLatest { (path, v, final) ->
+        engine.moves.collectLatest { mv ->
             val mm = editor ?: return@collectLatest
-            if (!final) return@collectLatest
-            if (path.startsWith("side")) { val k = path.removePrefix("side").toInt() - 1; mm.edit(mm.ring.withSides(mm.ring.sides.mapIndexed { j, s -> if (j == k) org.json.JSONObject(s.toString()).put("off", org.json.JSONArray(v)) else s })) }
-            else mm.edit(mm.ring.with(when { path == "stone" -> "head.stoneOff"; path.startsWith("prong") -> "head.prong.${path.removePrefix("prong")}.off"; else -> "head.off" }, v))
+            if (mv.final) mm.setTransform(mv.path, mv.off, mv.rot)
         }
     }
     var reportError by remember { mutableStateOf<String?>(null) }
@@ -148,6 +147,7 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
             Modifier.zIndex(1.5f).offset { IntOffset(viewport.left - origin.x, viewport.top - origin.y) }.size(with(density) { viewport.width.toDp() }, with(density) { viewport.height.toDp() }))
         Box(Modifier.fillMaxSize().zIndex(if (inEditor) 0.5f else 2f)) {
             when {
+                picker == "motif" && m != null -> PickerScreen("motif", catalog, "", onBack = { picker = null }) { id -> addMotif(m, catalog, id); picker = null }
                 picker != null && m != null -> {
                     val pk = picker!!; val elem = pk.removePrefix("elemGem:").toIntOrNull()
                     // liste à montrer, valeur actuelle et réglage modifié pour chaque bouton de choix
@@ -210,15 +210,18 @@ private fun demoProject(d: String): Project {
         "courbure" -> t.getValue("trilogie").with("shankBend", -2.0)
         "chevaliere", "chevaliere-plateau" -> Ring.signet()
         "chevaliere-pierre" -> Ring.signet().with("metal", "rose").with("signet.shape", "coussin").with("signet.face", "pierre").with("signet.gem", "lapis").with("signet.cut", "cabochon-ovale")
-        "libre", "libre-motif" -> Ring.free()
-        "libre-composition" -> Ring.free().with("metal", "rose").with("shankStyle", "droit").withElements(listOf(
-            Ring.element("rose", 0.0, "Rose"), Ring.element("laurier", 0.62, "Laurier droit"), Ring.element("laurier", -0.62, "Laurier gauche").put("rot", 180),
-            Ring.element("marguerite", 1.25, "Marguerite").put("size", 5.0), Ring.element("marguerite", -1.25, "Marguerite 2").put("size", 5.0)))
+        "libre", "libre-catalogue" -> Ring.free()
+        // deux éléments ajoutés un par un ; le papillon a été déplacé et tourné aux flèches et aux anneaux
+        "libre-motif" -> Ring.free().withElements(listOf(Ring.element("cerisier", 0.0, "Fleur de cerisier"),
+            Ring.element("papillon", 0.55, "Papillon").put("off", org.json.JSONArray(listOf(0.3, 0.2, 0.5))).put("rot3", org.json.JSONArray(listOf(0.0, 25.0, 10.0)))))
+        "libre-composition" -> Ring.free().with("metal", "rose").with("shankStyle", "droit").with("topW", 2.0).withElements(listOf(
+            Ring.element("lotus", 0.0, "Lotus"), Ring.element("ginkgo", 0.55, "Ginkgo").put("rot", -10), Ring.element("ginkgo", -0.55, "Ginkgo 2").put("rot", 190),
+            Ring.element("libellule", 1.05, "Libellule").put("rot", 20), Ring.element("quatre-feuilles", -1.05, "Trèfle")))
         else -> Ring.default()
     }
     val name = when { d.startsWith("chevaliere") -> "Chevalière Monogramme"; d.startsWith("libre") -> "Jardin d’or"; else -> "Halo Céleste" }
     return Project(name = name, client = if (d.startsWith("chevaliere")) "M. R." else "Mme L.", ring = ring, stage = when (d) {
-        "chaton", "couronne", "interactions", "selection", "chevaliere-plateau" -> 1; "corps", "courbure", "libre", "libre-motif" -> 2; else -> 3 })
+        "chaton", "couronne", "interactions", "selection", "chevaliere-plateau" -> 1; "corps", "courbure", "libre", "libre-catalogue", "libre-motif" -> 2; else -> 3 })
 }
 private fun demoSetup(m: EditorModel, d: String) {
     when (d) {
@@ -228,6 +231,6 @@ private fun demoSetup(m: EditorModel, d: String) {
         // une seule griffe sélectionnée (et plus tout le chaton), avec ses réglages à elle
         "selection" -> m.pick("prong:main:2", "Chaton central · griffe 2")
         "courbure" -> { m.tool = "courber"; m.pick("shank:1", "Corps") }
-        "libre-motif" -> m.pick("elem:1", "Fleur")
+        "libre-motif" -> { m.pick("elem:2", "Papillon"); m.tool = "deplacer" }
     }
 }

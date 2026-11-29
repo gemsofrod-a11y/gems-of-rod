@@ -446,7 +446,13 @@ lisse (plus de cassure sur les flancs) ; sélection d'un seul élément (une gri
 la pierre, un motif — plus tout le chaton) sur lequel agissent les outils ; section
 « Créer de A à Z » : **Création libre** (corps, puis motifs posés un à un : feuilles,
 fleurs, laurier, volutes…, puis décor) et **Chevalière** (plateau 7 formes, monogramme
-gravé en creux/relief/miroir cachet, ou pierre sertie).
+gravé en creux/relief/miroir cachet, ou pierre sertie). Ajouts du 29/11/2026 (suite,
+demandes de Sébastien) : la création libre démarre **vide** — chaque élément s'ajoute à la
+demande (« Ajouter un élément »), indépendant des autres ; catalogue de **63 motifs** en 5
+familles (feuillages, fleurs, animaux, ornements, géométrie ; `engine/src/catalogue.js`) ;
+gizmo **flèches X/Y/Z + anneaux de rotation** sur motifs, chatons et pierres. Contrôle
+renforcé : le métal doit former un seul bloc sans passer par une pierre, et fusionner en un
+seul morceau.
 
 ---
 

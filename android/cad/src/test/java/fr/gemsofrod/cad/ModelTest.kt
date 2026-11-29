@@ -61,10 +61,13 @@ class ModelTest {
         assertTrue(c.gems.size >= 78); assertTrue(c.cuts.size >= 32); assertTrue(c.shanks.size >= 14); assertTrue(c.settings.size >= 11)
         assertEquals("Saphir bleu", c.gem("saphir").name)
         Ring.TEMPLATES.forEach { (_, _, r) -> assertTrue(c.cuts.any { it.id == r.str("cut", "rond") }) }
-        assertEquals(11, c.motifs.size); assertEquals(7, c.plateaux.size); assertEquals(3, c.fonts.size)
+        assertEquals(63, c.motifs.size); assertEquals(7, c.plateaux.size); assertEquals(3, c.fonts.size)
+        assertEquals(listOf("Feuillages", "Fleurs", "Animaux", "Ornements", "Géométrie"), c.motifs.map { it.family }.distinct())
         assertEquals(6.5, c.motif("fleur").size, 1e-9)
         assertTrue(c.summary(Ring.signet()).startsWith("Chevalière, plateau ovale 11 × 13 mm · gravure « GR » en creux"))
-        assertTrue(c.summary(Ring.free()), c.summary(Ring.free()).contains("2 × feuille"))
+        assertEquals("Création libre · anneau seul", c.summary(Ring.free()))
+        val free = Ring.free().withElements(listOf(Ring.element("fleur", 0.0, "Fleur"), Ring.element("feuille", 0.45, "F"), Ring.element("feuille", -0.45, "F2")))
+        assertTrue(c.summary(free), c.summary(free).contains("2 × feuille"))
         assertTrue(c.summary(Ring.default()).startsWith("Diamant, rond brillant 6,5 mm"))
     }
 
@@ -72,7 +75,8 @@ class ModelTest {
         assertEquals(listOf("Chaton", "Corps", "Pierres de décoration"), Ring.default().stageNames)
         assertEquals(listOf("Plateau", "Corps", "Gravure et décor"), Ring.signet().stageNames)
         assertEquals(listOf("Corps", "Éléments", "Pierres de décoration"), Ring.free().stageNames)
-        val r = Ring.free()
+        assertEquals(0, Ring.free().elements.size)                          // rien n'est posé d'office
+        val r = Ring.free().withElements(listOf(Ring.element("fleur", 0.0, "Fleur"), Ring.element("feuille", 0.45, "Feuille"), Ring.element("feuille", -0.45, "Feuille 2")))
         assertEquals(3, r.elements.size)
         val moved = r.withElement(1, "th", 0.7).withElement(1, "size", 4.5)
         assertEquals(0.7, moved.elements[1].getDouble("th"), 1e-9)

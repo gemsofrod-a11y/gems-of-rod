@@ -11,7 +11,7 @@ const out = {
   gems: GEMS.map(({ id, name, group, ri, sg, disp, mohs, look, cut }) => ({ id, name, group, ri, sg, disp, mohs, look, cut })),
   groups: GROUPS, shanks: pair(SHANKS), profiles: pair(PROFILES), settings: pair(SETTINGS), accents: pair(ACCENTS), accentCuts: pair(ACCENT_CUTS),
   metals: Object.entries(METALS).map(([id, m]) => ({ id, label: m.label, density: m.density })),
-  motifs: MOTIFS.map(([id, label]) => ({ id, label, ...MOTIF_DEFAULTS[id] })), plateaux: pair(PLATEAUX), fonts: pair(FONT_STYLES), signet: SIGNET_DEFAULT,
+  motifs: MOTIFS.map(([id, label, family]) => ({ id, label, family, ...MOTIF_DEFAULTS[id] })), plateaux: pair(PLATEAUX), fonts: pair(FONT_STYLES), signet: SIGNET_DEFAULT,
 };
 writeFileSync(new URL('../../src/main/assets/engine/catalog.json', import.meta.url), JSON.stringify(out));
 console.log(`catalog.json : ${out.cuts.length} tailles, ${out.gems.length} pierres, ${out.shanks.length} corps, ${out.settings.length} sertis, ${out.motifs.length} motifs, ${out.plateaux.length} plateaux`);

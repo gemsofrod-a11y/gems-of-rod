@@ -162,6 +162,31 @@ class EditorModel(start: Project) {
     }
     val elemIndex: Int get() = if (selTag.startsWith("elem:")) (selTag.removePrefix("elem:").substringBefore(':').toIntOrNull() ?: 0) - 1 else -1
     val sideIndex: Int get() = (Regex("side(\\d+)").find(selTag)?.groupValues?.get(1)?.toIntOrNull() ?: 0) - 1
+    /** Décalage X/Y/Z (mm) et rotation X/Y/Z (degrés, null si l'élément ne tourne pas) de la cible du gizmo. */
+    fun transformOf(target: String): Pair<List<Double>, List<Double>?> {
+        val r = ring
+        fun arr(o: JSONObject?, k: String) = o?.optJSONArray(k)?.let { a -> listOf(a.optDouble(0), a.optDouble(1), a.optDouble(2)) } ?: listOf(0.0, 0.0, 0.0)
+        return when {
+            target == "head" -> r.vec("head.off") to r.vec("head.rot")
+            target == "stone" -> r.vec("head.stoneOff") to r.vec("head.stoneRot")
+            target.startsWith("prong") -> r.vec("head.prong.${target.removePrefix("prong")}.off") to null
+            target.startsWith("side") -> r.sides.getOrNull(target.removePrefix("side").toInt() - 1).let { arr(it, "off") to arr(it, "rot") }
+            target.startsWith("elem") -> r.elements.getOrNull(target.removePrefix("elem").toInt() - 1).let { arr(it, "off") to arr(it, "rot3") }
+            else -> listOf(0.0, 0.0, 0.0) to null
+        }
+    }
+    fun setTransform(target: String, off: List<Double>?, rot: List<Double>?) {
+        var r = ring
+        fun put(list: List<JSONObject>, k: Int, key: String, v: List<Double>) = list.mapIndexed { i, s -> if (i == k) JSONObject(s.toString()).put(key, JSONArray(v)) else s }
+        when {
+            target == "head" -> { off?.let { r = r.with("head.off", it) }; rot?.let { r = r.with("head.rot", it) } }
+            target == "stone" -> { off?.let { r = r.with("head.stoneOff", it) }; rot?.let { r = r.with("head.stoneRot", it) } }
+            target.startsWith("prong") -> off?.let { r = r.with("head.prong.${target.removePrefix("prong")}.off", it) }
+            target.startsWith("side") -> { val k = target.removePrefix("side").toInt() - 1; off?.let { r = r.withSides(put(r.sides, k, "off", it)) }; rot?.let { r = r.withSides(put(r.sides, k, "rot", it)) } }
+            target.startsWith("elem") -> { val k = target.removePrefix("elem").toInt() - 1; off?.let { r = r.withElements(put(r.elements, k, "off", it)) }; rot?.let { r = r.withElements(put(r.elements, k, "rot3", it)) } }
+        }
+        edit(r)
+    }
     fun goStage(n: Int) { stage = n.coerceIn(1, 3); tool = "choisir"; pick("", "") }
 }
 
@@ -192,7 +217,7 @@ fun EditorScreen(m: EditorModel, catalog: Catalog, state: EngineState, onViewpor
         Column(Modifier.fillMaxWidth().height(318.dp).clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).background(C.panel)) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 10.dp)) {
                 when (m.tool) {
-                    "deplacer" -> MovePanel(m)
+                    "deplacer" -> MovePanel(m, onPicker)
                     "echelle" -> ScalePanel(m)
                     "epaisseur" -> ThickPanel(m)
                     "courber" -> BendPanel(m)
@@ -253,7 +278,7 @@ private fun LinkChip(s: EngineState, modifier: Modifier) {
         verticalAlignment = Alignment.CenterVertically) {
         Icon(if (bad) Icons.Filled.Warning else Icons.Filled.Link, null, tint = if (bad) C.err else C.ok, modifier = Modifier.size(15.dp))
         Text(
-            when { s.checking -> "  Contrôle des liaisons…"; bad -> "  ${s.floating.size} pièce(s) flottante(s) : ${s.floating.joinToString(", ")}"; else -> "  ${s.parts} pièces · toutes reliées" },
+            when { s.checking -> "  Contrôle des liaisons…"; bad -> "  ${s.floating.size} ${if (s.floating.size > 1) "pièces flottantes" else "pièce flottante"} : ${s.floating.joinToString(", ")}"; s.parts > 1 -> "  ${s.parts} pièces · toutes reliées"; else -> "  ${s.parts} pièce" },
             color = if (bad) C.err else C.ok, fontSize = 11.5.sp, maxLines = 2,
         )
     }
@@ -282,7 +307,7 @@ private fun InfoLine(m: EditorModel, s: EngineState, modifier: Modifier) {
         "chevaliere" to 1 -> "Plateau ${fmt(r.numAt("signet.w", 11.0), 1)} × ${fmt(if ((r.at("signet.shape") as? String) in listOf("rond", "carre")) r.numAt("signet.w", 11.0) else r.numAt("signet.l", 13.0), 1)} mm · hauteur ${fmt(r.numAt("signet.h", 2.4), 1)} mm"
         "chevaliere" to 3 -> (r.at("signet.face") as? String).let { if (it == "pierre") "Pierre du plateau · $stones" else "Monogramme « ${r.at("signet.text") as? String ?: ""} »" }
         "libre" to 1, "chevaliere" to 2, "bague" to 2 -> ring
-        "libre" to 2 -> "${r.elements.size + r.sides.size} élément(s) posé(s)"
+        "libre" to 2 -> (r.elements.size + r.sides.size).let { n -> if (n == 0) "aucun élément posé" else if (n == 1) "1 élément posé" else "$n éléments posés" }
         "bague" to 1 -> "${r.stageNames[0]} · pierre ${fmt(r.num("center", 6.5))} mm"
         else -> stones
     }
@@ -394,39 +419,45 @@ internal fun SelBar(m: EditorModel, hint: String) {
     }
 }
 
+/** Valeur encadrée de − et + (d = −1 ou +1). */
 @Composable
-private fun AxisRow(axis: String, color: Color, value: Double, step: Double, onChange: (Double) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(10.dp)).background(C.panel2).border(1.dp, C.line, RoundedCornerShape(10.dp)).padding(start = 12.dp, end = 6.dp, top = 3.dp, bottom = 3.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Text(axis, color = color, fontWeight = FontWeight.Bold, modifier = Modifier.width(18.dp))
-        Text((if (value > 0) "+" else "") + fmt(value), color = C.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-        Text("mm  ", color = C.text2, fontSize = 12.sp)
-        listOf(Icons.Filled.Remove to -step, Icons.Filled.Add to step).forEach { (ic, d) ->
-            Box(Modifier.padding(start = 6.dp).size(width = 36.dp, height = 30.dp).clip(RoundedCornerShape(8.dp)).border(1.dp, C.line, RoundedCornerShape(8.dp)).clickable { onChange(Math.round((value + d) * 1000) / 1000.0) },
+private fun Stepper2(text: String, modifier: Modifier, onStep: (Int) -> Unit) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Text(text, color = C.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1)
+        listOf(Icons.Filled.Remove to -1, Icons.Filled.Add to 1).forEach { (ic, d) ->
+            Box(Modifier.padding(start = 4.dp).size(width = 32.dp, height = 30.dp).clip(RoundedCornerShape(8.dp)).border(1.dp, C.line, RoundedCornerShape(8.dp)).clickable { onStep(d) },
                 contentAlignment = Alignment.Center) { Icon(ic, null, tint = Color(0xFFCFCAC0), modifier = Modifier.size(16.dp)) }
         }
     }
 }
 
 @Composable
-private fun MovePanel(m: EditorModel) {
+private fun MovePanel(m: EditorModel, onPicker: (String) -> Unit) {
     val target = m.moveTarget
-    SelBar(m, if (target == null) "Touchez un élément : griffe, pierre, chaton, motif…" else if (target.startsWith("elem")) "Faites-le glisser sur l’anneau avec les réglages" else "Glissez une flèche ou réglez au pas de ${fmt(m.step)} mm")
+    SelBar(m, if (target == null) "Touchez un élément : motif, chaton, pierre, griffe…" else "Glissez une flèche pour déplacer, un anneau pour tourner")
     if (target == null) return
-    if (target.startsWith("elem")) { ElementPlacement(m, target.removePrefix("elem").toInt() - 1); return }
     if (target == "head" && m.selKind !in listOf("chaton", "")) Text(if (m.ring.mode == "chevaliere") "Le plateau se déplace en entier : le corps le suit." else "Cet élément se déplace avec tout son chaton.", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
-    val path = when { target == "head" -> "head.off"; target == "stone" -> "head.stoneOff"; target.startsWith("prong") -> "head.prong.${target.removePrefix("prong")}.off"; else -> null }
-    val k = if (target.startsWith("side")) target.removePrefix("side").toInt() - 1 else -1
-    val v = if (path != null) m.ring.vec(path) else m.ring.sides.getOrNull(k)?.optJSONArray("off")?.let { a -> listOf(a.optDouble(0), a.optDouble(1), a.optDouble(2)) } ?: listOf(0.0, 0.0, 0.0)
-    fun set(i: Int, x: Double) {
-        val nv = v.toMutableList().also { it[i] = x }
-        if (path != null) m.edit(m.ring.with(path, nv)) else m.edit(m.ring.withSides(m.ring.sides.mapIndexed { j, s -> if (j == k) JSONObject(s.toString()).put("off", JSONArray(nv)) else s }))
+    if (target.startsWith("elem")) Row(Modifier.padding(bottom = 4.dp)) { Chip("+ Ajouter un élément", false) { onPicker("motif") } }   // en haut : visible sans faire défiler
+    val (off, rot) = m.transformOf(target)
+    // une ligne par axe : position (mm) et, pour ce qui tourne, rotation (°) côte à côte — tout reste visible sans défiler
+    val stepDeg = if (m.step >= 0.5) 15.0 else if (m.step >= 0.1) 5.0 else 1.0
+    Label(if (rot != null) "Position (mm) · rotation (°)" else "Position (mm)")
+    listOf(Triple("X", C.axisX, 0), Triple("Y", C.axisY, 1), Triple("Z", C.axisZ, 2)).forEach { (n, c, i) ->
+        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(10.dp)).background(C.panel2).border(1.dp, C.line, RoundedCornerShape(10.dp)).padding(start = 10.dp, end = 4.dp, top = 3.dp, bottom = 3.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(n, color = c, fontWeight = FontWeight.Bold, modifier = Modifier.width(16.dp))
+            Stepper2((if (off[i] > 0) "+" else "") + fmt(off[i]), Modifier.weight(1f)) { d -> m.setTransform(target, off.toMutableList().also { it[i] = Math.round((off[i] + d * m.step) * 1000) / 1000.0 }, null) }
+            if (rot != null) Stepper2(fmt(rot[i], 0) + "°", Modifier.weight(1f)) { d -> m.setTransform(target, null, rot.toMutableList().also { it[i] = ((rot[i] + d * stepDeg + 540) % 360) - 180 }) }
+        }
     }
-    AxisRow("X", C.axisX, v[0], m.step) { set(0, it) }; AxisRow("Y", C.axisY, v[1], m.step) { set(1, it) }; AxisRow("Z", C.axisZ, v[2], m.step) { set(2, it) }
-    Label("Pas"); Chips(listOf("0.01", "0.05", "0.1", "0.5").map { it to it.replace('.', ',') + " mm" }, m.step.toString()) { m.step = it.toDouble() }
+    Label("Pas"); Chips(listOf("0.01", "0.05", "0.1", "0.5").map { it to it.replace('.', ',') + " mm" + when (it) { "0.5" -> " · 15°"; "0.1" -> " · 5°"; "0.05", "0.01" -> " · 1°"; else -> "" } }, m.step.toString()) { m.step = it.toDouble() }
+    Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Chip("Remettre à zéro", false) { m.setTransform(target, listOf(0.0, 0.0, 0.0), if (rot != null) listOf(0.0, 0.0, 0.0) else null) }
+        if (m.chatonOfSelection != null) Chip("Tout le chaton", false) { m.widen() }
+    }
     if (target.startsWith("prong")) Text("Seule la pointe de la griffe se déplace ; son pied reste soudé au rail bas.", color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(top = 6.dp))
+    if (target.startsWith("elem")) Text("Pour le glisser le long de l’anneau en épousant le corps : outil Choisir → Position sur l’anneau.", color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(top = 6.dp))
     if (target == "head") Toggle("Le corps suit le chaton", m.ring.bool("follow", true), "Les épaules se déforment en douceur pour rester soudées") { m.edit(m.ring.with("follow", it)) }
-    if (m.chatonOfSelection != null) Chip("Sélectionner tout le chaton", false) { m.widen() }
 }
 
 @Composable
