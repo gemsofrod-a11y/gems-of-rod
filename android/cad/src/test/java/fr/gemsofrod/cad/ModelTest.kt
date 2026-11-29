@@ -61,8 +61,9 @@ class ModelTest {
         assertTrue(c.gems.size >= 78); assertTrue(c.cuts.size >= 32); assertTrue(c.shanks.size >= 14); assertTrue(c.settings.size >= 11)
         assertEquals("Saphir bleu", c.gem("saphir").name)
         Ring.TEMPLATES.forEach { (_, _, r) -> assertTrue(c.cuts.any { it.id == r.str("cut", "rond") }) }
-        assertEquals(63, c.motifs.size); assertEquals(7, c.plateaux.size); assertEquals(3, c.fonts.size)
-        assertEquals(listOf("Feuillages", "Fleurs", "Animaux", "Ornements", "Géométrie"), c.motifs.map { it.family }.distinct())
+        assertEquals(68, c.motifs.size);   // 63 motifs + 5 pierres d’ornement
+        assertEquals(7, c.plateaux.size); assertEquals(3, c.fonts.size)
+        assertEquals(listOf("Feuillages", "Fleurs", "Animaux", "Ornements", "Pierres", "Géométrie"), c.motifs.map { it.family }.distinct())
         assertEquals(6.5, c.motif("fleur").size, 1e-9)
         assertTrue(c.summary(Ring.signet()).startsWith("Chevalière, plateau ovale 11 × 13 mm · gravure « GR » en creux"))
         assertEquals("Création libre · anneau seul", c.summary(Ring.free()))
