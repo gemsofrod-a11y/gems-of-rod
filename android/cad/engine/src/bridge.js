@@ -243,6 +243,26 @@ function snapshot(w, h, cam, amb = view.ambiance) {
   if (gizmo) gizmo.group.visible = giz; v.r.setPixelRatio(old); dirty = true;
   return url.split(',')[1];
 }
+// Caméra du rendu : même angle que la vue de l'atelier, mais la bague remplit l'image (86 % du côté le plus serré),
+// quel que soit le recul choisi dans l'atelier.
+function fitCamera(aspect, fill = 0.86) {
+  const c = camera.clone(); c.aspect = aspect; c.updateProjectionMatrix();
+  const box = new THREE.Box3().setFromObject(ring.group), mid = box.getCenter(new THREE.Vector3());
+  const dir = camera.position.clone().sub(controls.target).normalize();
+  const pts = []; for (let i = 0; i < 8; i++) pts.push(new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z));
+  let d = Math.max(4, box.getSize(new THREE.Vector3()).length() * 1.5), target = mid.clone();
+  for (let k = 0; k < 6; k++) {
+    c.position.copy(target).addScaledVector(dir, d); c.lookAt(target); c.updateMatrixWorld();
+    let x0 = 1, x1 = -1, y0 = 1, y1 = -1;
+    for (const q of pts) { const n = q.clone().project(c); x0 = Math.min(x0, n.x); x1 = Math.max(x1, n.x); y0 = Math.min(y0, n.y); y1 = Math.max(y1, n.y); }
+    // recentre (décalage mesuré à l'écran ramené dans le monde), puis ajuste le recul
+    const half = Math.tan(c.fov * Math.PI / 360) * d, right = new THREE.Vector3().setFromMatrixColumn(c.matrixWorld, 0), up = new THREE.Vector3().setFromMatrixColumn(c.matrixWorld, 1);
+    target.addScaledVector(right, (x0 + x1) / 2 * half * aspect).addScaledVector(up, (y0 + y1) / 2 * half);
+    d *= Math.max((x1 - x0) / 2, (y1 - y0) / 2) / fill;
+  }
+  c.position.copy(target).addScaledVector(dir, d); c.lookAt(target); c.near = Math.max(0.05, d / 100); c.far = d * 10; c.updateProjectionMatrix();
+  return c;
+}
 function orthoViews() {
   const box = new THREE.Box3().setFromObject(ring.group), G = ring.G, out = [];
   const defs = [['FACE', [0, 0, 60], [0, 1, 0]], ['PROFIL', [60, 0, 0], [0, 1, 0]], ['DESSUS', [0, 60, 0.001], [0, 0, -1]]];
@@ -298,7 +318,7 @@ window.cad = {
     }
     catch (e) { send('onError', 'export : ' + e); }
   },
-  render(json) { const o = JSON.parse(json || '{}'); send('onFile', { kind: 'png', purpose: o.purpose || 'rendu', data: snapshot(o.w || 1080, o.h || 1350, null, o.ambiance || view.ambiance) }); },
+  render(json) { const o = JSON.parse(json || '{}'), w = o.w || 1080, h = o.h || 1350; send('onFile', { kind: 'png', purpose: o.purpose || 'rendu', data: snapshot(w, h, fitCamera(w / h), o.ambiance || view.ambiance) }); },
   views() { try { send('onViews', orthoViews()); } catch (e) { send('onError', 'vues : ' + e); } },
 };
 send('onReady', { version: 1 });
