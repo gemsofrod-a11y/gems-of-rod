@@ -85,4 +85,16 @@ class ModelTest {
         val s = Ring.signet().with("signet.text", "AB").with("signet.face", "pierre")
         assertEquals("AB", s.at("signet.text")); assertEquals("pierre", s.at("signet.face")); assertEquals(11.0, s.numAt("signet.w", 0.0), 1e-9)
     }
+
+    @Test fun objBecomesA3mfArchive() {
+        // un tétraèdre : 4 sommets, 4 triangles
+        val obj = "# test\no t\nv 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nf 1 3 2\nf 1 2 4\nf 2 3 4\nf 1 4 3\n".toByteArray()
+        val zip = java.util.zip.ZipInputStream(Exports.objTo3mf(obj, "Essai & <test>").inputStream())
+        val entries = generateSequence { zip.nextEntry }.associate { it.name to zip.readBytes().toString(Charsets.UTF_8) }
+        assertEquals(setOf("[Content_Types].xml", "_rels/.rels", "3D/3dmodel.model"), entries.keys)
+        val model = entries.getValue("3D/3dmodel.model")
+        assertEquals(4, Regex("<vertex ").findAll(model).count()); assertEquals(4, Regex("<triangle ").findAll(model).count())
+        assertTrue(model.contains("unit=\"millimeter\"")); assertTrue(model.contains("<triangle v1=\"0\" v2=\"2\" v3=\"1\"/>"))
+        assertTrue(model.contains("Essai &amp; &lt;test>"))
+    }
 }

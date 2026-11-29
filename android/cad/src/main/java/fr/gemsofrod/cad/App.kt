@@ -71,17 +71,23 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
     var shrink by remember { mutableStateOf(true) }
     var sprue by remember { mutableStateOf(false) }
     var goldPrice by remember { mutableStateOf(prefs.getFloat("gold18", Pricing.metalPerGram.getValue("jaune").toFloat()).toDouble()) }
-    var pendingStl by remember { mutableStateOf<ByteArray?>(null) }
-    val saveStl = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("model/stl")) { uri ->
-        val bytes = pendingStl; pendingStl = null
-        if (uri != null && bytes != null) { ctx.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }; toast(ctx, "Fichier STL enregistré") }
+    // fichier prêt à enregistrer (plans PDF ou maillage pour l'impression 3D) et son libellé
+    var pending by remember { mutableStateOf<Pair<ByteArray, String>?>(null) }
+    val onSaved: (android.net.Uri?) -> Unit = { uri ->
+        val p = pending; pending = null
+        if (uri != null && p != null) { ctx.contentResolver.openOutputStream(uri)?.use { it.write(p.first) }; toast(ctx, "${p.second} enregistré") }
     }
+    val saveStl = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("model/stl"), onSaved)
+    val save3mf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("model/3mf"), onSaved)
+    val saveObj = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("model/obj"), onSaved)
+    val savePdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf"), onSaved)
+    var pdfWanted by remember { mutableStateOf(false) }
 
     val m = editor
     fun persist() { m?.let { store.save(it.project) } }
 
     // Reconstruit la bague à chaque modification, changement d'étape, d'outil ou de sélection.
-    LaunchedEffect(m?.ring, m?.stage, m?.tool, m?.selectTags, m?.moveTarget, m?.step, ready) {
+    LaunchedEffect(m?.ring, m?.stage, m?.tool, m?.selectTags, m?.moveTarget, m?.step, ready, screen) {
         val mm = m ?: return@LaunchedEffect
         if (!ready) return@LaunchedEffect
         engine.load(mm.ring, if (screen == "atelier" || screen == "pick") mm.stage else 3, mm.view())
@@ -98,12 +104,32 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
     LaunchedEffect(engine) { engine.errors.collectLatest { toast(ctx, "Moteur 3D : $it"); if (it.startsWith("rapport") || it.startsWith("fusion")) reportError = it; if (it.startsWith("export") || it.startsWith("fusion")) exportBusy = false } }
     LaunchedEffect(engine) { engine.restarts.collectLatest { if (it > 0) toast(ctx, "Moteur 3D relancé") } }
     LaunchedEffect(engine) { engine.reports.collectLatest { report = it } }
-    LaunchedEffect(engine) { engine.views.collectLatest { views = it } }
+    LaunchedEffect(engine) {
+        engine.views.collectLatest { v ->
+            views = v
+            val mm = editor
+            if (pdfWanted && mm != null) {       // « Plans de la bague (PDF) » : vues cotées + nomenclature, enregistrés directement
+                pdfWanted = false; exportBusy = false
+                val f = Exports.sheetPdf(ctx, mm.project, catalog, v, state.stones)
+                pending = f.readBytes() to "Plans PDF"; exportMsg = "Plans PDF prêts : vues cotées et nomenclature (2 pages)"
+                savePdf.launch(Exports.safeName(mm.project, "pdf"))
+            }
+        }
+    }
     LaunchedEffect(engine) {
         engine.files.collectLatest { f ->
             val mm = editor
             when (f) {
-                is EngineFile.Stl -> { exportBusy = false; exportMsg = "STL prêt : ${f.triangles} triangles · ${fmtFr(f.volume / 1000, 3)} cm³"; pendingStl = f.bytes; if (mm != null) saveStl.launch(Exports.safeName(mm.project, "stl")) }
+                is EngineFile.Mesh -> {
+                    exportBusy = false
+                    val label = f.format.uppercase()
+                    runCatching { if (f.format == "3mf") Exports.objTo3mf(f.bytes, mm?.project?.name ?: "Bague") else f.bytes }
+                        .onSuccess { bytes ->
+                            exportMsg = "$label prêt : ${f.triangles} triangles · ${fmtFr(f.volume / 1000, 3)} cm³"; pending = bytes to "Fichier $label"
+                            if (mm != null) when (f.format) { "3mf" -> save3mf; "obj" -> saveObj; else -> saveStl }.launch(Exports.safeName(mm.project, f.format))
+                        }
+                        .onFailure { exportMsg = "Export $label impossible : ${it.message}" }
+                }
                 is EngineFile.Png -> when (f.purpose) {
                     "vignette" -> if (mm != null) { store.thumb(mm.project).writeBytes(f.bytes); refresh++ }
                     else -> render = f.bytes
@@ -147,7 +173,21 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
             Modifier.zIndex(1.5f).offset { IntOffset(viewport.left - origin.x, viewport.top - origin.y) }.size(with(density) { viewport.width.toDp() }, with(density) { viewport.height.toDp() }))
         Box(Modifier.fillMaxSize().zIndex(if (inEditor) 0.5f else 2f)) {
             when {
-                picker == "motif" && m != null -> PickerScreen("motif", catalog, "", onBack = { picker = null }) { id -> addMotif(m, catalog, id); picker = null }
+                (picker == "motif" || picker == "pierre") && m != null -> PickerScreen(picker!!, catalog, "", onBack = { picker = null }) { id -> addMotif(m, catalog, id); picker = null }
+                picker?.startsWith("side") == true && m != null -> {
+                    // pierre ou taille d'un chaton ajouté (« sideGem:k », « sideCut:k »)
+                    val k = picker!!.substringAfter(':').toInt(); val gemPick = picker!!.startsWith("sideGem"); val sd = m.ring.sides.getOrNull(k)
+                    PickerScreen(if (gemPick) "gem" else "cut", catalog, if (gemPick) sd?.optString("gem")?.ifBlank { null } ?: m.ring.str("gem", "diamant") else sd?.optString("cut", "rond") ?: "rond", onBack = { picker = null }) { id ->
+                        val r = m.ring
+                        m.edit(r.withSides(r.sides.mapIndexed { i, s ->
+                            if (i != k) s else org.json.JSONObject(s.toString()).put(if (gemPick) "gem" else "cut", id).also { o ->
+                                val g = catalog.gem(id)   // une pierre opaque prend sa taille habituelle (cabochon…)
+                                if (gemPick && g.look != "facet" && catalog.cut(o.optString("cut", "rond")).style !in listOf("cabochon", "pearl")) o.put("cut", g.cut)
+                            }
+                        }))
+                        picker = null
+                    }
+                }
                 picker != null && m != null -> {
                     val pk = picker!!; val elem = pk.removePrefix("elemGem:").toIntOrNull()
                     // liste à montrer, valeur actuelle et réglage modifié pour chaque bouton de choix
@@ -187,8 +227,8 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
                 }
                 screen == "vues" -> ViewsScreen(m.project, views, onBack = { screen = "atelier" }) { views?.let { Exports.share(ctx, Exports.sheetPdf(ctx, m.project, catalog, it), "application/pdf", m.project.name) } }
                 screen == "export" -> ExportScreen(m.project, exportBusy, exportMsg, shrink, sprue, { shrink = it }, { sprue = it }, onBack = { screen = "atelier" },
-                    onStl = { exportBusy = true; engine.load(m.ring, 3, org.json.JSONObject().put("tool", "choisir")); engine.exportStl(shrink, sprue); store.save(m.project.copy(ready = true)); m.project = m.project.copy(ready = true) },
-                    onPdf = { open("vues") }, onViews = { open("vues") })
+                    onMesh = { format -> exportBusy = true; exportMsg = null; engine.load(m.ring, 3, org.json.JSONObject().put("tool", "choisir")); engine.exportMesh(format, shrink, sprue); store.save(m.project.copy(ready = true)); m.project = m.project.copy(ready = true) },
+                    onPdf = { exportBusy = true; exportMsg = null; pdfWanted = true; engine.load(m.ring, 3, org.json.JSONObject().put("tool", "choisir")); engine.views() }, onViews = { open("vues") })
             }
         }
     }
@@ -211,6 +251,11 @@ private fun demoProject(d: String): Project {
         "chevaliere", "chevaliere-plateau" -> Ring.signet()
         "chevaliere-pierre" -> Ring.signet().with("metal", "rose").with("signet.shape", "coussin").with("signet.face", "pierre").with("signet.gem", "lapis").with("signet.cut", "cabochon-ovale")
         "libre", "libre-catalogue" -> Ring.free()
+        // cas signalé par Sébastien : chaton ajouté en création libre, pierre et rail bas à régler eux-mêmes
+        "chaton-ajoute", "chaton-railbas" -> Ring.free().withSides(listOf(Ring.side(0.0, 6.0, "Chaton 2").put("gem", "rubis").put("cut", "ovale")))
+        "pierres" -> Ring.free().withElements(listOf(Ring.element("fleur", 0.0, "Fleur"),
+            Ring.element("pierre-grains", 0.42, "Pierre 1").put("gem", "saphir"), Ring.element("pierre-grains", -0.42, "Pierre 2").put("gem", "saphir"),
+            Ring.element("rang-pierres", 0.85, "Rang").put("gem", "emeraude").put("count", 4), Ring.element("pierre-etoile", -0.8, "Étoilée").put("gem", "rubis")))
         // deux éléments ajoutés un par un ; le papillon a été déplacé et tourné aux flèches et aux anneaux
         "libre-motif" -> Ring.free().withElements(listOf(Ring.element("cerisier", 0.0, "Fleur de cerisier"),
             Ring.element("papillon", 0.55, "Papillon").put("off", org.json.JSONArray(listOf(0.3, 0.2, 0.5))).put("rot3", org.json.JSONArray(listOf(0.0, 25.0, 10.0)))))
@@ -221,7 +266,7 @@ private fun demoProject(d: String): Project {
     }
     val name = when { d.startsWith("chevaliere") -> "Chevalière Monogramme"; d.startsWith("libre") -> "Jardin d’or"; else -> "Halo Céleste" }
     return Project(name = name, client = if (d.startsWith("chevaliere")) "M. R." else "Mme L.", ring = ring, stage = when (d) {
-        "chaton", "couronne", "interactions", "selection", "chevaliere-plateau" -> 1; "corps", "courbure", "libre", "libre-catalogue", "libre-motif" -> 2; else -> 3 })
+        "chaton", "couronne", "interactions", "selection", "chevaliere-plateau" -> 1; "corps", "courbure", "libre", "libre-catalogue", "libre-motif", "chaton-ajoute", "chaton-railbas" -> 2; else -> 3 })
 }
 private fun demoSetup(m: EditorModel, d: String) {
     when (d) {
@@ -232,5 +277,7 @@ private fun demoSetup(m: EditorModel, d: String) {
         "selection" -> m.pick("prong:main:2", "Chaton central · griffe 2")
         "courbure" -> { m.tool = "courber"; m.pick("shank:1", "Corps") }
         "libre-motif" -> { m.pick("elem:2", "Papillon"); m.tool = "deplacer" }
+        "chaton-ajoute" -> m.pick("stone:side1", "Chaton 2 · pierre")
+        "chaton-railbas" -> { m.tool = "echelle"; m.pick("low:side1", "Chaton 2 · rail bas") }
     }
 }

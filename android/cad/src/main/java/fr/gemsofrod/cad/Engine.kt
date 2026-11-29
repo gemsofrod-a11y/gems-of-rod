@@ -45,7 +45,8 @@ data class Dim(val ax: Float, val ay: Float, val bx: Float, val by: Float, val t
 data class OrthoView(val name: String, val png: ByteArray, val w: Int, val h: Int, val dims: List<Dim>)
 
 sealed class EngineFile {
-    class Stl(val bytes: ByteArray, val triangles: Int, val volume: Double) : EngineFile()
+    /** Métal fusionné pour l'impression 3D : format « stl », « obj » ou « 3mf » (l'OBJ reçu du moteur, converti par l'app). */
+    class Mesh(val bytes: ByteArray, val format: String, val triangles: Int, val volume: Double) : EngineFile()
     class Png(val bytes: ByteArray, val purpose: String) : EngineFile()
 }
 
@@ -60,7 +61,7 @@ class EngineBridge(private val engine: Engine) {
     @JavascriptInterface fun onReport(json: String) = engine.post { engine.reports.tryEmit(parseReport(JSONObject(json))) }
     @JavascriptInterface fun onFile(json: String) = engine.post {
         val o = JSONObject(json); val bytes = android.util.Base64.decode(o.getString("data"), android.util.Base64.DEFAULT)
-        engine.files.tryEmit(if (o.getString("kind") == "stl") EngineFile.Stl(bytes, o.optInt("triangles"), o.optDouble("volume")) else EngineFile.Png(bytes, o.optString("purpose")))
+        engine.files.tryEmit(if (o.getString("kind") in listOf("stl", "mesh")) EngineFile.Mesh(bytes, o.optString("format", "stl"), o.optInt("triangles"), o.optDouble("volume")) else EngineFile.Png(bytes, o.optString("purpose")))
     }
     @JavascriptInterface fun onViews(json: String) = engine.post {
         val a = JSONArray(json)
@@ -157,7 +158,7 @@ class Engine(context: Context) {
     fun setView(view: JSONObject) = js("cad.setView(${q(view.toString())})")
     fun camera(preset: String) = js("cad.camera(${q(preset)})")
     fun report() = js("cad.report()")
-    fun exportStl(shrink: Boolean, sprue: Boolean) = js("cad.exportStl(${q(JSONObject().put("shrink", shrink).put("sprue", sprue).toString())})")
+    fun exportMesh(format: String, shrink: Boolean, sprue: Boolean) = js("cad.exportStl(${q(JSONObject().put("format", format).put("shrink", shrink).put("sprue", sprue).toString())})")
     fun render(w: Int, h: Int, ambiance: String, purpose: String) =
         js("cad.render(${q(JSONObject().put("w", w).put("h", h).put("ambiance", ambiance).put("purpose", purpose).toString())})")
     fun views() = js("cad.views()")

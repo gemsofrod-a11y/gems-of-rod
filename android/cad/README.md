@@ -30,6 +30,19 @@ Trois sortes de projets (champ `mode` de la configuration, `stagesOf` dans `ring
 (par familles), chaque ajout est un élément indépendant (deux fleurs = deux éléments),
 sélectionné aussitôt avec son gizmo.
 
+**Chatons ajoutés** : chaque partie se règle elle-même comme celles du chaton central —
+la pierre (n'importe quelle pierre du catalogue, sa taille, son serti, ses griffes), le
+rail haut, le rail bas (taille et épaisseur), chaque griffe.
+
+**Pierres d'ornement** : posées une à une (« Ajouter une pierre » à l'étape Pierres de
+décoration de la création libre, ou dans le catalogue d'éléments) : pierre sertie à grains,
+en serti clos, à griffes, en serti étoilé, ou rang de pierres ; chacune avec sa pierre,
+sa taille et sa forme. Le pavé automatique reste disponible en option.
+
+**Export** (bouton « Exporter » à la dernière étape, ou ⬇ en haut) : plans PDF (2 pages :
+vues cotées puis nomenclature), et fichiers d'impression 3D en STL, 3MF (archive avec le
+maillage en millimètres, produite par l'app à partir de l'OBJ du moteur) ou OBJ.
+
 **Gizmo** (outil Déplacer) : flèches X, Y, Z pour déplacer, trois anneaux pour tourner autour
 de chaque axe, sur un motif, un chaton (central ou ajouté), la pierre ; une griffe se déplace
 seule. Réglage fin au pas (0,01 à 0,5 mm ; 1°, 5° ou 15°) dans le panneau.
@@ -56,7 +69,7 @@ projets restent dans le téléphone (`filesDir/projets`).
   14 styles de corps × 6 profils, 11 sertis de centrale, 5 sertis d'accompagnement,
   chatons ajoutés (trilogie, toi et moi), outils d'édition (déplacer, échelle,
   épaisseur, courbure), contrôle des liaisons au 0,02 mm sur les maillages réels.
-- `catalogue.js` — 63 motifs décoratifs en 5 familles, inspirés des classiques de la
+- `catalogue.js` — 68 éléments : 63 motifs décoratifs en 5 familles, inspirés des classiques de la
   bijouterie (motifs génériques, aucun modèle de maison reproduit) : feuillages (feuilles
   pointue, ronde, de saule, dentelée, de chêne, en cœur, lierre, vigne, ginkgo, trèfles à
   trois et quatre feuilles, fougère, branche, laurier, olivier, épi de blé, baies), fleurs
@@ -65,7 +78,8 @@ projets restent dans le téléphone (`filesDir/projets`).
   libellule, abeille, coccinelle, serpent), ornements (volute, arabesque, nœud, cœurs,
   étoiles, lune, soleil, croix, infini, goutte, boule, granulation, perle, torsade,
   couronne, grecque, éclair) et géométrie (anneau, losange, hexagone, triangle, chevron,
-  barrette).
+  barrette) ; plus 5 pierres d'ornement à poser une à une (grains, clos, griffes, étoilé,
+  rang de pierres).
 - `motifs.js` — pose des motifs : dessinés à plat puis « enroulés » sur le dessus du
   corps (les pierres restent rigides), puis déplacés et tournés librement (`off`, `rot3`) ;
   plateau de chevalière (lissé sur le
@@ -80,13 +94,13 @@ projets restent dans le téléphone (`filesDir/projets`).
 
 ### Contrôle continu
 
-`npm test` (lancé par la CI à chaque compilation) construit 1 335 configurations et vérifie :
+`npm test` (lancé par la CI à chaque compilation) construit 1 355 configurations et vérifie :
 le métal forme un seul bloc par lui-même (une pierre ne soude rien : elle doit seulement
 toucher ce bloc ; sommets au 0,02 mm puis vraie intersection de triangles), chaque pièce
 de métal a un volume positif et l'ensemble se fusionne en **un seul morceau** étanche, le nombre de griffes posé est celui annoncé, le corps n'a
 aucune cassure (moins de 8° d'un pas de balayage au suivant, courbure en S comprise),
 toucher une griffe ne sélectionne qu'elle ; chevalière (7 plateaux × creux, relief miroir,
-pierre), chacun des 63 motifs sur 4 corps, motifs et chatons déplacés et tournés. Quatre cas
+pierre), chacun des 68 éléments sur 4 corps, motifs et chatons déplacés et tournés. Quatre cas
 volontairement faux doivent être détectés.
 
 ## Commandes
@@ -108,7 +122,7 @@ cd android
 
 Le workflow `cad-apk.yml` installe l'APK dans un émulateur (Pixel 6, API 34) et capture
 chaque écran de démonstration : `adb shell am start -n fr.gemsofrod.cad/.MainActivity --es demo <nom>`
-avec `<nom>` parmi `projets libre libre-catalogue libre-motif libre-composition selection courbure chevaliere-plateau chevaliere chevaliere-pierre chaton couronne corps decoration deplacer echelle trilogie mesurer rapport vues rendu export`
+avec `<nom>` parmi `projets libre libre-catalogue libre-motif libre-composition chaton-ajoute chaton-railbas pierres selection courbure chevaliere-plateau chevaliere chevaliere-pierre chaton couronne corps decoration deplacer echelle trilogie mesurer rapport vues rendu export`
 (voir `.github/scripts/cad-screens.sh`). Les images sont poussées sur la branche `cad-screenshots`.
 
 ## Limites connues
