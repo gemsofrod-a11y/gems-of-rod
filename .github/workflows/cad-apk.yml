@@ -1,0 +1,118 @@
+name: Studio CAO APK
+
+# Studio CAO (module :cad) : contrôle du moteur 3D, tests, APK publié à adresse fixe,
+# puis captures de l'app réelle dans un émulateur (branche cad-screenshots).
+# https://github.com/gemsofrod-a11y/gems-of-rod/releases/download/cad-latest/gems-of-rod-studio-cao.apk
+on:
+  push:
+    branches:
+      - "**"
+    paths:
+      - "android/cad/**"
+      - ".github/workflows/cad-apk.yml"
+      - ".github/scripts/cad-screens.sh"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cad-apk
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Moteur 3D — contrôle de fabrication sur tout le catalogue
+        working-directory: android/cad/engine
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+          npm run build
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools"
+
+      - name: Tests et APK
+        working-directory: android
+        env:
+          CAD_BUILD: ${{ github.run_number }}
+        run: |
+          chmod +x gradlew
+          ./gradlew :cad:testDebugUnitTest :cad:assembleRelease --no-daemon
+          cp cad/build/outputs/apk/release/cad-release.apk ../gems-of-rod-studio-cao.apk
+          ls -la ../gems-of-rod-studio-cao.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: studio-cao-apk
+          path: gems-of-rod-studio-cao.apk
+
+      - name: Publish release cad-latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete cad-latest --yes --cleanup-tag || true
+          gh release create cad-latest gems-of-rod-studio-cao.apk \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "Gems of Rod Studio CAO (dernière version)" \
+            --notes "APK de Studio CAO, branche ${GITHUB_REF_NAME}, commit ${GITHUB_SHA::7}. Télécharger gems-of-rod-studio-cao.apk et l'ouvrir sur le téléphone."
+
+  captures:
+    needs: apk
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: studio-cao-apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Captures dans un émulateur
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash .github/scripts/cad-screens.sh gems-of-rod-studio-cao.apk shots
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: studio-cao-captures
+          path: shots
+
+      - name: Publier les captures (branche cad-screenshots)
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          cp -r shots /tmp/shots
+          git checkout --orphan cad-screenshots
+          git rm -rfq . && rm -rf ./*
+          cp /tmp/shots/* .
+          printf "Captures de Studio CAO (émulateur Pixel 6, API 34), commit %s.\n" "${GITHUB_SHA::7}" > README.md
+          git add -A && git commit -qm "Captures Studio CAO ${GITHUB_SHA::7}"
+          git push -f origin cad-screenshots

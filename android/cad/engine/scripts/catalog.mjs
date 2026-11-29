@@ -1,0 +1,15 @@
+// Écrit assets/engine/catalog.json : la même liste de pierres, tailles, corps et sertis que le moteur,
+// lue par l'app Kotlin (une seule source de vérité).
+import { writeFileSync } from 'node:fs';
+import { CUTS } from '../src/cuts.js';
+import { GEMS, GROUPS } from '../src/gems.js';
+import { SHANKS, PROFILES, SETTINGS, ACCENTS, ACCENT_CUTS, METALS } from '../src/ring.js';
+const pair = l => l.map(([id, label]) => ({ id, label }));
+const out = {
+  cuts: CUTS.map(({ id, label, family, ratio, style }) => ({ id, label, family, ratio, style })),
+  gems: GEMS.map(({ id, name, group, ri, sg, disp, mohs, look, cut }) => ({ id, name, group, ri, sg, disp, mohs, look, cut })),
+  groups: GROUPS, shanks: pair(SHANKS), profiles: pair(PROFILES), settings: pair(SETTINGS), accents: pair(ACCENTS), accentCuts: pair(ACCENT_CUTS),
+  metals: Object.entries(METALS).map(([id, m]) => ({ id, label: m.label, density: m.density })),
+};
+writeFileSync(new URL('../../src/main/assets/engine/catalog.json', import.meta.url), JSON.stringify(out));
+console.log(`catalog.json : ${out.cuts.length} tailles, ${out.gems.length} pierres, ${out.shanks.length} corps, ${out.settings.length} sertis`);

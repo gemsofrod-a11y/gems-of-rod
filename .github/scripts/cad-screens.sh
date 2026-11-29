@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Installe Studio CAO dans l'émulateur et capture chaque écran de démonstration
+# (MainActivity --es demo <nom>, voir App.kt). Usage : cad-screens.sh <apk> <dossier>
+set -u
+APK="$1"; OUT="$2"; mkdir -p "$OUT"
+adb install -r "$APK"
+adb shell settings put system screen_off_timeout 1800000
+for d in projets chaton corps decoration deplacer echelle trilogie mesurer rapport vues rendu export; do
+  adb shell am force-stop fr.gemsofrod.cad
+  adb shell am start -W -n fr.gemsofrod.cad/.MainActivity --es demo "$d" > /dev/null
+  # le moteur 3D (WebGL logiciel dans l'émulateur) a besoin de temps pour la première image
+  sleep 40
+  adb exec-out screencap -p > "$OUT/$d.png"
+  echo "capture $d : $(stat -c %s "$OUT/$d.png") octets"
+done
+adb logcat -d -s chromium:I AndroidRuntime:E > "$OUT/logcat.txt" || true
