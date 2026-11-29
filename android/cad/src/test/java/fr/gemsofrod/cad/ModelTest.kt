@@ -67,7 +67,7 @@ class ModelTest {
         assertEquals(6.5, c.motif("fleur").size, 1e-9)
         // griffes : une marquise n'accepte qu'un nombre pair (une griffe en face de chaque griffe)
         assertEquals(listOf(4, 6, 8), c.cut("marquise").prongChoices("griffes")); assertTrue(c.cut("marquise").pointed)
-        assertEquals(listOf(3, 4, 5, 6, 8), c.cut("rond").prongChoices("griffes"))
+        assertEquals(listOf(3, 4, 5, 6, 8), c.cut("rond").prongChoices("griffes")); assertEquals(listOf(3, 4, 6), c.cut("trillion").prongChoices("griffes"))
         // métaux : argent, ors 18, 14 et 9 ct ; prix du 14 ct ramené au titre
         assertTrue(listOf("jaune", "gris", "rose", "vert", "jaune14", "jaune9", "platine", "palladium", "argent").all { id -> c.metals.any { it.id == id } })
         assertEquals(90.5 * 585 / 750, Pricing.pricePerGram("jaune14", 90.5)!!, 1e-9)

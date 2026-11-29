@@ -6,7 +6,7 @@
 // que tout se touche. Unités mm. Axe du doigt = Z, sommet de la bague = +Y.
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { cutById, gemGeometry, byAngle, supportPoint } from './cuts.js';
+import { cutById, gemGeometry, byAngle, supportPoint, centered } from './cuts.js';
 import { gemById, gemMaterial, gemObject } from './gems.js';
 import { motifParts, placeMotif, signet, signetOf, MOTIF_DEFAULTS } from './motifs.js';
 import { profilePt, sweep, rod, ball, tube, wall, offsetRing, along, smooth, solidify, loft, orient } from './geom.js';
@@ -100,7 +100,7 @@ export function geometryOf(cfg0) {
 //  - serti couronne : 6, 8 ou 10 griffes ;
 //  - sinon 3 à 8, et jamais moins que le nombre de pointes à protéger (poire, marquise, cœur, trillion).
 export function prongPlan(cutId, setting, n) {
-  const cut = cutById(cutId), poly = cut.outline();
+  const cut = cutById(cutId), poly = centered(cut.outline());   // même contour que la pierre posée (centrée)
   let choices;
   if (cut.corners && poly.length <= 8) choices = [4];
   else {
@@ -136,7 +136,7 @@ function cornerPoint(poly, dx, dy) {
 }
 
 // Pour les tests : les points d'appui des griffes d'une taille (contour normalisé).
-export const prongLayout = (cutId, n, setting = 'griffes') => { const cut = cutById(cutId); return prongSpots({ poly: cut.outline(), cut, w: 1, L: 1 }, n, setting).map(s => s.p); };
+export const prongLayout = (cutId, n, setting = 'griffes') => { const cut = cutById(cutId); return prongSpots({ poly: centered(cut.outline()), cut, w: 1, L: 1 }, n, setting).map(s => s.p); };
 
 // Où poser les griffes : n griffes réparties sur le contour ; les formes à pointes ont une griffe en V
 // sur chaque pointe et les autres réparties entre elles ; les formes à coins ont une griffe par coin.
