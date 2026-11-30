@@ -399,7 +399,12 @@ export function buildRing(cfg0, mats) {
     // posé sur le plateau de la chevalière (pierres au détail, motifs) : à plat sur le dessus du plateau,
     // au point (px, z) ; un cylindre de rayon immense enroule le motif sans le courber
     const onPlate = E.on === 'plateau' && sg;
-    const tops = onPlate ? [] : shank.map(f => surf(f, E.th || 0));
+    let tops = onPlate ? [] : shank.map(f => surf(f, E.th || 0));
+    // pierre d'ornement sur un corps à plusieurs branches : sertie dans le métal d'une seule branche (côté choisi
+    // par le décalage le long du doigt), sans pont jusqu'à l'autre — un pavé est fondu dans le métal, une tige ne sert à rien
+    const stoneOnly = /^pierre-|^rang-pierres$/.test(E.type || '');
+    // (double anneau : ses deux joncs ne tiennent que par ce pont, il reste)
+    if (stoneOnly && tops.length > 1 && style !== 'double') { const byZ = [...tops].sort((p, q) => p.top.z - q.top.z); tops = [(E.z || 0) < 0 ? byZ[0] : byZ[byZ.length - 1]]; }
     const top = onPlate ? new THREE.Vector3(E.px || 0, sg.yTop, 0).applyMatrix4(head.matrixWorld) : tops.reduce((m, q) => m.add(q.top), new THREE.Vector3()).multiplyScalar(1 / tops.length);
     const p0 = shank[0](E.th || 0), c = new THREE.Vector3(p0.dx || 0, p0.dy || 0, 0);
     const at = onPlate ? { R: 1e4, phi: 0, dx: E.px || 0, dy: sg.yTop - 1e4, z0: 0 } : { R: Math.hypot(top.x - c.x, top.y - c.y), phi: E.th || 0, dx: c.x, dy: c.y, z0: top.z };

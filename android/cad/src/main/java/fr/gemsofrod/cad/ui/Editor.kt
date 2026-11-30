@@ -317,7 +317,11 @@ private fun InfoLine(m: EditorModel, s: EngineState, modifier: Modifier) {
     val stones = s.stones.entries.sortedByDescending { it.key }.joinToString(" · ") { "${it.value} × ${fmt(it.key)} mm" }.ifEmpty { "aucune pierre" }
     val text = when (r.mode to m.stage) {
         "chevaliere" to 1 -> "Plateau ${fmt(r.numAt("signet.w", 11.0), 1)} × ${fmt(if ((r.at("signet.shape") as? String) in listOf("rond", "carre")) r.numAt("signet.w", 11.0) else r.numAt("signet.l", 13.0), 1)} mm · hauteur ${fmt(r.numAt("signet.h", 2.4), 1)} mm"
-        "chevaliere" to 3 -> (r.at("signet.face") as? String).let { if (it == "pierre") "Pierre du plateau · $stones" else "Monogramme « ${r.at("signet.text") as? String ?: ""} »" }
+        "chevaliere" to 3 -> {
+            val n = r.elements.count { isEngraving(it.optString("type")) }
+            val face = when (r.at("signet.face") as? String ?: "gravure") { "pierre" -> "Pierre du plateau · $stones"; "lisse" -> "Plateau lisse"; else -> "Monogramme « ${r.at("signet.text") as? String ?: ""} »" }
+            face + if (n > 0) " · $n gravure${if (n > 1) "s" else ""}" else ""
+        }
         "libre" to 1, "chevaliere" to 2, "bague" to 2 -> ring
         "libre" to 2 -> (r.elements.size + r.sides.size).let { n -> if (n == 0) "aucun élément posé" else if (n == 1) "1 élément posé" else "$n éléments posés" }
         "bague" to 1 -> "${r.stageNames[0]} · pierre ${fmt(r.num("center", 6.5))} mm"

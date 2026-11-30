@@ -133,6 +133,9 @@ run('métaux par partie', { mode: 'bague', metal: 'jaune', halo: 0, pave: false,
   const want = [['prong:main', 'gris'], ['top:side1', 'rose'], ['elem:1', 'argent'], ['shank', 'jaune']].filter(([t, m]) => { const s = of(t); return s.size !== 1 || !s.has(m); });
   return want.length ? 'métal inattendu : ' + want.map(([t, m]) => `${t} ≠ ${m} (${[...of(t)]})`).join(', ') : null;
 });
+// Pierre d'ornement sur un corps à deux branches : sertie dans une branche, sans tige jusqu'à l'autre (demande de Sébastien).
+for (const type of ['pierre-grains', 'pierre-clos', 'pierre-griffes', 'pierre-etoile', 'rang-pierres']) run(`${type} sans tige · fendu`, { mode: 'libre', shankStyle: 'fendu', halo: 0, pave: false, elements: [{ type, th: 0.6 }] }, true, false,
+  r => r.parts.some(p => p.name.includes('pont')) ? 'tige (pont) encore présente' : null);
 run('motif décollé', { mode: 'libre', shankStyle: 'droit', halo: 0, pave: false, elements: [{ type: 'coeur', th: 0, h: 1.5 }] }, false);
 console.log(`${n} cas testés (dont ${nProngs} sur le nombre de griffes, ${nSmooth} sur la courbure, ${nMotifs} sur les ${MOTIFS.length} motifs, ${nGrav} sur les gravures), ${bad.length} anomalie(s)`);
 bad.forEach(b => console.log('  ✗ ' + b));
