@@ -475,7 +475,15 @@ martelé, sablé, craquelé… —, ornements, symboles et héraldique) ou un **
 anglaise, calligraphie, gothique, Didot, Art déco… ; `scripts/fonts.mjs`, polices OFL), posés en calque bleu sur le
 plateau, le dessus ou l'intérieur de l'anneau, placés aux flèches, puis bouton **« Graver »** : le métal est
 réellement creusé (manifold) ou le motif sort en relief ; **pierres au détail** sur les chevalières (posées sur le
-plateau ou l'anneau) et sur les bagues.
+plateau ou l'anneau) et sur les bagues. Améliorations d'après le logiciel Drakon (30/11/2026, Sébastien a choisi tous les lots, à livrer
+dans l'ordre) : **lot 1 fabrication** (`engine/src/fab.js`) — sièges et trous de dégagement sous chaque pierre
+(poids et STL, option à l'export), évidement intérieur de l'anneau (`cfg.hollow`), carte des épaisseurs dans l'outil
+Mesurer (rouge sous 0,60 mm), écart entre pierres et pavé sans chevauchement ; **lot 2** — image à graver (logo,
+armoiries : élément `image`, niveaux de gris dans le projet, seuil/inverser/lissage) et photo ou croquis de référence
+en transparence sur la vue (`Images.kt`, fichier par projet) ; **à venir** : lot 3 pierres le long d'un tracé (rang
+sur courbe, entre deux courbes, pavé de surface, micro-cluster, tulipe, millegrain), lot 4 nouveaux bijoux et corps
+(pendentifs, créoles, joncs, bélière ; bombé, tressé, infini, facetté, spirale, criss-cross ; ajourés), lot 5 vidéo 360°,
+bibliothèque d'éléments, copilote IA (clé API Anthropic, payant à l'usage).
 
 ---
 

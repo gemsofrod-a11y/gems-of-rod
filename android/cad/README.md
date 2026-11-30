@@ -109,6 +109,12 @@ projets restent dans le téléphone (`filesDir/projets`).
   « Graver » : un calque bleu translucide (pièce `calque`, ignorée par le contrôle et la fusion) ; après :
   le plateau et le corps sont creusés par soustraction booléenne (résultats gardés en mémoire), ou le
   motif est ajouté en relief.
+- `fab.js` — fabrication : sièges et trous de dégagement sous les pierres (soustraits du métal fusionné pour le
+  poids et le STL), écarts entre pierres (contact signalé en rouge), épaisseur du métal en chaque sommet (carte des
+  épaisseurs). L'évidement intérieur (`cfg.hollow`) est creusé dans `ring.js` : chambre au profil du corps rentré de
+  la paroi, ouverte côté doigt par une fente.
+- `engrave.js` (suite) — image à graver (`type: 'image'`) : niveaux de gris seuillés, rangées réunies en rectangles,
+  bords lissés ; même calque et même « Graver » que les motifs.
 - `geom.js` — briques communes (balayage du corps, tubes bouchés, murets, lofts) ; tout
   maillage fermé est remis à l'endroit (`orient`) avant la fusion.
 - `bridge.js` — API appelée par l'app (`window.cad.load / report / exportStl / render / views`)

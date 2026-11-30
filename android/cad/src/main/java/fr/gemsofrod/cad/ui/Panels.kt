@@ -247,7 +247,7 @@ internal fun ElementPlacement(m: EditorModel, k: Int) {
 internal fun ElementSize(m: EditorModel, k: Int) {
     val e = m.ring.elements.getOrNull(k) ?: return
     if (e.optString("type") == "texte") { ValueSlider("Hauteur des lettres", e.num("textSize", 1.6), 0.8..6.0, "mm", 1, step = 0.1) { m.edit(m.ring.withElement(k, "textSize", it)) }; return }
-    if (e.optString("type") == "gravure") { ValueSlider("Largeur du motif", e.num("size", 8.0), 1.5..20.0, "mm", 1, step = 0.1) { m.edit(m.ring.withElement(k, "size", it)) }; return }
+    if (e.optString("type") in listOf("gravure", "image")) { ValueSlider("Largeur du motif", e.num("size", 8.0), 1.5..20.0, "mm", 1, step = 0.1) { m.edit(m.ring.withElement(k, "size", it)) }; return }
     val size = e.num("size", defaultSize(e.optString("type")))
     if (isStoneMotif(e.optString("type"))) ValueSlider("Largeur de la pierre", size, 0.8..6.0, "mm", hint = "${fmt(carats(size), 3)} ct environ (diamant rond)") { m.edit(m.ring.withElement(k, "size", it)) }
     else ValueSlider("Taille", size, 1.0..14.0, "mm") { m.edit(m.ring.withElement(k, "size", it)) }

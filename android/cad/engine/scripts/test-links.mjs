@@ -109,6 +109,12 @@ run('gravure en relief', { ...CHEV, signet: { face: 'lisse' }, elements: [{ type
 run('calque avant gravure', { ...CHEV, elements: [{ type: 'gravure', pattern: 'clous', on: 'plateau', size: 7 }] }, true, false, r => r.parts.some(p => p.kind === 'calque') ? null : 'calque absent');
 for (const [font] of FONT_STYLES) { nGrav++; run(`texte ${font}`, { ...CHEV, signet: { face: 'lisse' }, elements: [{ type: 'texte', text: 'Sébastien', font, on: 'plateau', engraved: true, textSize: 2.4 }] }, true, false, engraved); }
 run('inscription intérieure', { ...CHEV, elements: [{ type: 'texte', text: 'Pour toujours ♥ 30.11.2026', font: 'capitales', on: 'interieur', engraved: true, textSize: 1.3 }] }, true, true, engraved);
+// image gravée (armoiries) : écu sombre percé d'un cercle clair, seuillé puis creusé dans le plateau
+const shield = (() => { const w = 120, h = 140, px = new Uint8Array(w * h).fill(255);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const u = (x - 60) / 55, v = (y - 60) / 60; if (Math.abs(u) < 1 && (v < 0.3 ? v > -1 : u * u + (v - 0.3) ** 2 * 1.5 < 1) && Math.hypot(x - 60, y - 60) > 25) px[y * w + x] = 30; }
+  return { w, h, data: Buffer.from(px).toString('base64') }; })();
+for (const on of ['plateau', 'anneau']) { nGrav++; run(`image gravée · ${on}`, { ...CHEV, signet: { face: 'lisse' }, elements: [{ type: 'image', img: shield, on, th: 0.9, size: on === 'plateau' ? 8 : 4, engraved: true }] }, true, on === 'plateau', engraved); }
+run('image gravée en relief inversée', { ...CHEV, signet: { face: 'lisse' }, elements: [{ type: 'image', img: shield, invert: true, on: 'plateau', size: 8, engraved: true, relief: true }] }, true, true, r => r.parts.some(p => p.tag === 'elem:1' && p.kind === 'metal') ? null : 'relief absent');
 run('pierres au détail sur le plateau', { ...CHEV, signet: { body: 'monobloc', face: 'lisse' }, elements: [{ type: 'pierre-clos', on: 'plateau', px: 0, size: 2.5 }, { type: 'pierre-grains', on: 'plateau', px: 2.6, size: 1.8 }, { type: 'pierre-etoile', on: 'plateau', px: -2.6, size: 1.8 }] }, true, true,
   r => r.stones.length === 3 ? null : `${r.stones.length} pierres au lieu de 3`);
 run('chevalière pavée, corps droit', { ...CHEV, shankStyle: 'droit', pave: true, signet: { text: 'M' } }, true, true);

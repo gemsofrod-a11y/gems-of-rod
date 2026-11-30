@@ -46,12 +46,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -95,6 +98,8 @@ class EditorModel(start: Project) {
     var step by mutableStateOf(0.1)
     /** Outil Mesurer : métal coloré selon son épaisseur (rouge sous le minimum de fonte). */
     var thickness by mutableStateOf(false)
+    /** Photo de référence : relue quand elle change (fichier propre au projet). */
+    var refVersion by mutableStateOf(0)
 
     val canUndo get() = index > 0
     val canRedo get() = index < history.size - 1
@@ -235,7 +240,7 @@ fun EditorScreen(m: EditorModel, catalog: Catalog, state: EngineState, onViewpor
                     "echelle" -> ScalePanel(m)
                     "epaisseur" -> ThickPanel(m)
                     "courber" -> BendPanel(m)
-                    "mesurer" -> MeasurePanel(m, state)
+                    "mesurer" -> MeasurePanel(m, state, onPicker)
                     else -> if (m.selKind.isNotEmpty()) SelectionPanel(m, catalog, state, onPicker) else StagePanel(m, catalog, state, onPicker)
                 }
             }
@@ -251,7 +256,14 @@ fun EditorScreen(m: EditorModel, catalog: Catalog, state: EngineState, onViewpor
  */
 @Composable
 fun EditorOverlay(m: EditorModel, state: EngineState, onCamera: (String) -> Unit, modifier: Modifier) {
+    val ctx = LocalContext.current
+    val ref = remember(m.project.id, m.refVersion) { fr.gemsofrod.cad.Images.reference(ctx, m.project.id) }
     Box(modifier) {
+        // photo ou croquis de référence, en transparence par-dessus la bague (comme un calque de dessinateur)
+        if (ref != null && m.ring.at("reference.on") as? Boolean != false) {
+            val k = m.ring.numAt("reference.scale", 1.0).toFloat()
+            Image(ref.asImageBitmap(), null, Modifier.fillMaxSize().graphicsLayer(scaleX = k, scaleY = k, alpha = m.ring.numAt("reference.opacity", 0.45).toFloat()), contentScale = ContentScale.Fit)
+        }
         ToolRail(m.tool, Modifier.align(Alignment.CenterStart).padding(start = 10.dp)) { t -> m.tool = t }
         LinkChip(state, Modifier.align(Alignment.TopStart).padding(start = 82.dp, top = 10.dp, end = 78.dp))
         Column(Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -575,7 +587,7 @@ private fun BendPanel(m: EditorModel) {
 }
 
 @Composable
-private fun MeasurePanel(m: EditorModel, s: EngineState) {
+private fun MeasurePanel(m: EditorModel, s: EngineState, onPicker: (String) -> Unit) {
     val size = m.ring.num("size", 54.0)
     val rows = listOf(
         "Diamètre intérieur" to "${fmt(RingSizes.diameterMm(size))} mm", "Tour de doigt" to "${fmt(size, 1)} mm (FR ${fmt(size, 1)} · US ${RingSizes.usLabel(size)} · UK ${RingSizes.uk(size)})",
@@ -594,5 +606,23 @@ private fun MeasurePanel(m: EditorModel, s: EngineState) {
         if (s.gemCollisions > 0) Text("${s.gemCollisions} paire${if (s.gemCollisions > 1) "s" else ""} de pierres se touchent (moins de 0,08 mm) : elles sont en rouge. Écartez-les ou réduisez leur taille.", color = C.err, fontSize = 12.sp)
     }
     Toggle("Carte des épaisseurs", m.thickness, "Rouge : moins de 0,60 mm (risque à la fonte) · orange : 0,60 à 0,80 mm · vert puis bleu : confortable à massif") { m.thickness = it }
+    ReferencePanel(m, onPicker)
     if (m.thickness) Text(s.thickMin?.let { "Épaisseur mini ${fmt(it)} mm · ${fmt(s.thickShare * 100, 1)} % de la surface sous 0,60 mm" } ?: "Calcul de la carte…", color = if ((s.thickMin ?: 1.0) < 0.6) C.warn else C.text2, fontSize = 12.sp)
+}
+
+/** Photo ou croquis de référence (Drakon « Blueprint ») : affiché en transparence sur la vue 3D. */
+@Composable
+private fun ReferencePanel(m: EditorModel, onPicker: (String) -> Unit) {
+    val ctx = LocalContext.current
+    val has = remember(m.project.id, m.refVersion) { fr.gemsofrod.cad.Images.reference(ctx, m.project.id) != null }
+    Label("Photo ou croquis de référence")
+    if (!has) { Row { Chip("Choisir une photo ou un croquis", false) { onPicker("reference") } }; Text("Affiché en transparence sur la bague pour dessiner d’après lui (croquis du client, photo d’une bague).", color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(top = 4.dp)); return }
+    val r = m.ring
+    Toggle("Afficher la référence", r.at("reference.on") as? Boolean != false) { m.edit(r.with("reference.on", it)) }
+    ValueSlider("Transparence", r.numAt("reference.opacity", 0.45) * 100, 10.0..90.0, "%", 0, step = 5.0) { m.edit(r.with("reference.opacity", it / 100)) }
+    ValueSlider("Taille", r.numAt("reference.scale", 1.0) * 100, 30.0..250.0, "%", 0, step = 5.0) { m.edit(r.with("reference.scale", it / 100)) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Chip("Changer", false) { onPicker("reference") }
+        Chip("Retirer", false) { fr.gemsofrod.cad.Images.deleteReference(ctx, m.project.id); m.refVersion++ }
+    }
 }

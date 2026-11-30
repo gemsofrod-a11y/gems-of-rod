@@ -19,7 +19,7 @@ export const FONT_STYLES = [
   ['didot', 'Didot'], ['garamond', 'Garamond'], ['anglaise', 'Anglaise'], ['calligraphie', 'Calligraphie'], ['parisienne', 'Parisienne'],
   ['fleurie', 'Script fleuri'], ['gothique', 'Gothique'], ['onciale', 'Onciale'], ['art-deco', 'Art déco'], ['moderne', 'Moderne'],
 ];
-export const isEngraving = type => type === 'gravure' || type === 'texte';
+export const isEngraving = type => type === 'gravure' || type === 'texte' || type === 'image';
 export const ENGRAVE_ON = [['plateau', 'Plateau'], ['anneau', 'Anneau (dessus)'], ['interieur', 'Intérieur de l’anneau']];
 
 // ---------- Outils de dessin (coordonnées normalisées : largeur 1, centrée) ----------
@@ -272,15 +272,38 @@ function strokePolys(line, w, out) {
   }
 }
 const sectionCache = new Map();
+// Image gravée (logo, armoiries, dessin) : image en niveaux de gris envoyée par l'app (≤ 200 px de côté, base64),
+// seuillée (sombre = gravé, ou l'inverse), réunie rangée par rangée en rectangles, puis lissée (bords arrondis).
+const imageKey = E => { const s = E.img?.data || ''; let h = s.length; for (let i = 0; i < s.length; i += 61) h = (h * 33 + s.charCodeAt(i)) | 0; return [h, E.threshold ?? 128, !!E.invert, E.smooth ?? 0.5]; };
+const b64bytes = s => { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
+function imageSection(CSG, E) {
+  const img = E.img; if (!img || !img.w || !img.h || !img.data) return null;
+  const px = b64bytes(img.data), W = img.w, H = img.h, thr = E.threshold ?? 128, inv = !!E.invert, k = (E.size || 8) / W, rects = [];
+  const on = (x, y) => { const v = px[y * W + x]; return inv ? v >= thr : v < thr; };
+  for (let y = 0; y < H; y++) {
+    let x = 0;
+    while (x < W) {
+      while (x < W && !on(x, y)) x++; const x0 = x;
+      while (x < W && on(x, y)) x++;
+      if (x > x0) { const X0 = (x0 - W / 2) * k, X1 = (x - W / 2) * k, Y0 = (H / 2 - y - 1) * k, Y1 = (H / 2 - y) * k + k * 0.02; rects.push([[X0, Y0], [X1, Y0], [X1, Y1], [X0, Y1]]); }
+    }
+  }
+  if (!rects.length) return null;
+  let cs = new CSG.CrossSection(rects, 'Positive');
+  const r = k * (E.smooth ?? 0.5);                      // lissage : escaliers des pixels arrondis, petits trous refermés
+  if (r > 0) cs = cs.offset(r, 'Round').offset(-r, 'Round');
+  return cs.simplify(k * 0.05);
+}
 /** Section 2D d'un motif ou d'un texte (mm, centrée), déjà tournée et retournée : { cs, frame } ou null si vide. */
 export function engraveSection(E, frameOutline = null) {
   if (!CSG) return null;
   const { CrossSection } = CSG, d = { ...ENGRAVE_DEFAULTS, ...E }, polys = [];
   let cs, frame = false;
   // la section ne dépend que du dessin : gardée en mémoire (déplacer ou tourner un calque ne la refait pas)
-  const key = JSON.stringify([E.type, d.pattern, d.size, d.line, d.stretch, d.text, d.font, d.textSize, d.inset]);
+  const key = JSON.stringify([E.type, d.pattern, d.size, d.line, d.stretch, d.text, d.font, d.textSize, d.inset, E.type === 'image' ? imageKey(E) : 0]);
   const isFrame = !!frameOutline && E.type !== 'texte' && ['filet', 'double-filet'].includes(d.pattern), hit = isFrame ? null : sectionCache.get(key);
   if (hit) cs = hit;
+  else if (E.type === 'image') { cs = imageSection(CSG, E); if (!cs) return null; }
   else if (E.type === 'texte') {
     const text = String(E.text || '').slice(0, 60).split('\n').slice(0, 3).join('\n');
     const F = FONTS[d.font] || FONTS.serif, font = new Font(F);
