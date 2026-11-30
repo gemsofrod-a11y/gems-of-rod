@@ -1,7 +1,7 @@
 // Briques géométriques communes (corps, chatons, motifs, chevalière). Unités mm.
 // Tous les maillages produits sont fermés (étanches) : la fusion manifold du STL de fonte en dépend.
 import * as THREE from 'three';
-import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeVertices, mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 // Balayage autour de Z. f(θ) -> { r, a, b, z, dx, dy } ; ouvert entre th0 et th1 (bouts fermés) ou fermé.
 // ---------- Profils de corps (u le long du doigt, v radial ; t ∈ [0, 2π[, v > 0 = extérieur) ----------
 export function profilePt(name, t, a, b) {
@@ -9,6 +9,7 @@ export function profilePt(name, t, a, b) {
   switch (name) {
     case 'rond': return se(2);
     case 'carre': return se(9);
+    case 'facette': { const st = Math.PI / 3, i = Math.floor(t / st), f = t / st - i, k0 = i * st, k1 = k0 + st; return [a * (Math.cos(k0) * (1 - f) + Math.cos(k1) * f), b * (Math.sin(k0) * (1 - f) + Math.sin(k1) * f)]; }   // hexagone : six pans plats
     case 'plat': return se(10);
     case 'demi-jonc': return s >= 0 ? [a * Math.sign(c) * Math.abs(c) ** 0.8, -b + 2 * b * s ** 0.9] : [a * Math.sign(c) * Math.abs(c) ** 0.2, -b];
     case 'couteau': return s >= 0 ? [a * Math.sign(c) * Math.abs(c) ** 0.3, -b + 2 * b * (0.3 + 0.7 * (1 - Math.abs(c))) * Math.min(1, s * 6)] : [a * Math.sign(c) * Math.abs(c) ** 0.2, -b];
@@ -138,3 +139,11 @@ export function loft(rings, mat) {
   return mat ? new THREE.Mesh(g, mat) : g;
 }
 
+
+// Perlage (millegrain) : petites billes posées à intervalle régulier le long d'un contour fermé (3D).
+// Billes disjointes (pas 2,3 × r) réunies en un seul maillage : chacune reste un solide fermé pour la fusion.
+export function beads(ring, r, mat, step = 2.3) {
+  const pts = along(ring, r * step), geos = pts.map(p => new THREE.SphereGeometry(r, 10, 8).translate(p.x, p.y, p.z));
+  const g = mergeGeometries(geos); g.computeVertexNormals();
+  return new THREE.Mesh(g, mat);
+}

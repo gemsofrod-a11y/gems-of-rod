@@ -7,6 +7,7 @@ import { buildRing, checkLinks, prongPlan, DEFAULT, SHANKS, PROFILES, SETTINGS, 
 import { CUTS } from '../src/cuts.js';
 import { setCSG, MOTIFS, PLATEAUX, SIGNET_BODIES } from '../src/motifs.js';
 import { ENGRAVINGS, FONT_STYLES } from '../src/engrave.js';
+import { gemSeats, gemGaps, seatCutters } from '../src/fab.js';
 const wasm = await Module(); wasm.setup(); setCSG(wasm);   // gravure en creux de la chevalière
 const M = new THREE.MeshBasicMaterial(), mats = { metal: M, facetMetal: M, sel: M, selGem: M, gem: M, float: M, stone: g => new THREE.Mesh(g, M) };
 const bad = []; let n = 0;
@@ -20,14 +21,15 @@ function solid(ring) {
     if (part.volume() <= 0) throw new Error(`« ${p.name} » retourné (volume ${part.volume().toFixed(2)} mm³)`);   // un solide retourné serait soustrait
     list.push(part);
   }
-  return wasm.Manifold.union(list);
+  const u = wasm.Manifold.union(list); for (const x of list) x.delete();   // mémoire WASM libérée à chaque cas
+  return u;
 }
 // métal fusionné : un seul morceau (les miettes de volume nul laissées par la fusion ne comptent pas)
 function run(label, cfg, expectOK = true, stl = false, check) {
   n++;
   const ring = buildRing({ ...DEFAULT, ...cfg }, mats), L = checkLinks(ring.parts), ok = !L.floating.length;
   if (ok !== expectOK) bad.push(`${label} : ${ok ? 'relié (attendu flottant)' : [...new Set(L.floating.map(p => p.name))].join(', ')}`);
-  if (stl) { try { const u = solid(ring); if (u.isEmpty()) throw new Error('solide vide'); const k = u.decompose().filter(c => c.volume() > 0.01).length; if (k !== 1) throw new Error(`${k} morceaux après fusion`); } catch (e) { bad.push(`${label} : métal non étanche (${e.message || e})`); } }
+  if (stl) { try { const u = solid(ring); if (u.isEmpty()) throw new Error('solide vide'); const parts = u.decompose(), k = parts.filter(c => c.volume() > 0.01).length; parts.forEach(c => c.delete()); u.delete(); if (k !== 1) throw new Error(`${k} morceaux après fusion`); } catch (e) { bad.push(`${label} : métal non étanche (${e.message || e})`); } }
   if (check) { const why = check(ring); if (why) bad.push(`${label} : ${why}`); }
 }
 const cuts = ['rond', 'ovale', 'coussin', 'princesse', 'radiant', 'emeraude', 'asscher', 'poire', 'marquise', 'coeur', 'trillion', 'baguette', 'ancienne', 'rose', 'cabochon-ovale'];
@@ -74,7 +76,8 @@ const kink = ring => {
   }
   return worst;
 };
-for (const [st] of SHANKS.filter(([id]) => id !== 'epaule')) for (const bend of [-3, -1.5, 0, 2, 3]) {
+// (épaulé, tressé, facetté : angles voulus — marches, brins qui s'entrecroisent, pans plats)
+for (const [st] of SHANKS.filter(([id]) => !['epaule', 'tresse', 'facette'].includes(id))) for (const bend of [-3, -1.5, 0, 2, 3]) {
   nSmooth++;
   const w = kink(buildRing({ ...DEFAULT, shankStyle: st, shankBend: bend, halo: 0, pave: false, stage: 2 }, mats));
   if (w > 8) bad.push(`courbure ${st} ${bend} mm : cassure de ${w.toFixed(1)}° dans le corps`);
@@ -108,16 +111,24 @@ run('gravure en relief', { ...CHEV, signet: { face: 'lisse' }, elements: [{ type
 run('calque avant gravure', { ...CHEV, elements: [{ type: 'gravure', pattern: 'clous', on: 'plateau', size: 7 }] }, true, false, r => r.parts.some(p => p.kind === 'calque') ? null : 'calque absent');
 for (const [font] of FONT_STYLES) { nGrav++; run(`texte ${font}`, { ...CHEV, signet: { face: 'lisse' }, elements: [{ type: 'texte', text: 'Sébastien', font, on: 'plateau', engraved: true, textSize: 2.4 }] }, true, false, engraved); }
 run('inscription intérieure', { ...CHEV, elements: [{ type: 'texte', text: 'Pour toujours ♥ 30.11.2026', font: 'capitales', on: 'interieur', engraved: true, textSize: 1.3 }] }, true, true, engraved);
+// image gravée (armoiries) : écu sombre percé d'un cercle clair, seuillé puis creusé dans le plateau
+const shield = (() => { const w = 120, h = 140, px = new Uint8Array(w * h).fill(255);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const u = (x - 60) / 55, v = (y - 60) / 60; if (Math.abs(u) < 1 && (v < 0.3 ? v > -1 : u * u + (v - 0.3) ** 2 * 1.5 < 1) && Math.hypot(x - 60, y - 60) > 25) px[y * w + x] = 30; }
+  return { w, h, data: Buffer.from(px).toString('base64') }; })();
+for (const on of ['plateau', 'anneau']) { nGrav++; run(`image gravée · ${on}`, { ...CHEV, signet: { face: 'lisse' }, elements: [{ type: 'image', img: shield, on, th: 0.9, size: on === 'plateau' ? 8 : 4, engraved: true }] }, true, on === 'plateau', engraved); }
+run('image gravée en relief inversée', { ...CHEV, signet: { face: 'lisse' }, elements: [{ type: 'image', img: shield, invert: true, on: 'plateau', size: 8, engraved: true, relief: true }] }, true, true, r => r.parts.some(p => p.tag === 'elem:1' && p.kind === 'metal') ? null : 'relief absent');
 run('pierres au détail sur le plateau', { ...CHEV, signet: { body: 'monobloc', face: 'lisse' }, elements: [{ type: 'pierre-clos', on: 'plateau', px: 0, size: 2.5 }, { type: 'pierre-grains', on: 'plateau', px: 2.6, size: 1.8 }, { type: 'pierre-etoile', on: 'plateau', px: -2.6, size: 1.8 }] }, true, true,
   r => r.stones.length === 3 ? null : `${r.stones.length} pierres au lieu de 3`);
 run('chevalière pavée, corps droit', { ...CHEV, shankStyle: 'droit', pave: true, signet: { text: 'M' } }, true, true);
 // Création libre : chaque motif sur quatre corps, seul puis à plusieurs, tout relié et fusionnable.
 let nMotifs = 0;
-for (const [type] of MOTIFS) for (const st of ['droit', 'effile', 'fendu', 'chevaliere']) {
+// pavé de surface et perlage : faits pour une surface large ou un bord, testés à part (lot 3) ; pas sur un anneau fin
+const SURFACE_MOTIFS = ['pierre-pave', 'millegrain'];
+for (const [type] of MOTIFS.filter(([id]) => !SURFACE_MOTIFS.includes(id))) for (const st of ['droit', 'effile', 'fendu', 'chevaliere']) {
   nMotifs++; run(`motif ${type} · ${st}`, { mode: 'libre', shankStyle: st, halo: 0, pave: false, elements: [{ type, th: 0.1, rot: 30 }] }, true, st === 'effile');
 }
 // Miroir : chaque motif retourné reste soudé et fusionnable (faces remises dans le bon sens)
-for (const [type] of MOTIFS) { nMotifs++; run(`motif ${type} en miroir`, { mode: 'libre', shankStyle: 'effile', halo: 0, pave: false, elements: [{ type, th: 0.1, rot: 30, mirror: true }] }, true, true); }
+for (const [type] of MOTIFS.filter(([id]) => !SURFACE_MOTIFS.includes(id))) { nMotifs++; run(`motif ${type} en miroir`, { mode: 'libre', shankStyle: 'effile', halo: 0, pave: false, elements: [{ type, th: 0.1, rot: 30, mirror: true }] }, true, true); }
 // Déplacement et rotation libres (flèches et anneaux du gizmo) : un petit déplacement garde tout soudé,
 // un motif tourné reste fusionnable ; soulevé de 3 mm, il doit être signalé flottant.
 run('motif déplacé et tourné', { mode: 'libre', shankStyle: 'effile', halo: 0, pave: false, elements: [{ type: 'papillon', th: 0.3, off: [0.4, 0, 0.6], rot3: [0, 35, 8] }] }, true, true);
@@ -136,7 +147,41 @@ run('métaux par partie', { mode: 'bague', metal: 'jaune', halo: 0, pave: false,
 // Pierre d'ornement sur un corps à deux branches : sertie dans une branche, sans tige jusqu'à l'autre (demande de Sébastien).
 for (const type of ['pierre-grains', 'pierre-clos', 'pierre-griffes', 'pierre-etoile', 'rang-pierres']) run(`${type} sans tige · fendu`, { mode: 'libre', shankStyle: 'fendu', halo: 0, pave: false, elements: [{ type, th: 0.6 }] }, true, false,
   r => r.parts.some(p => p.name.includes('pont')) ? 'tige (pont) encore présente' : null);
+// Fabrication (d'après Drakon) : sièges et trous sous les pierres sans couper le métal en morceaux,
+// aucune pierre qui en touche une autre dans les modèles, évidement qui allège en gardant un seul bloc.
+let nFab = 0;
+const seated = r => { const u = solid(r), c = seatCutters(wasm, gemSeats(r.parts)), v = c ? u.subtract(c) : u, parts = v.decompose(), k = parts.filter(x => x.volume() > 0.01).length;
+  const why = k !== 1 ? `${k} morceaux une fois les sièges creusés` : v.volume() >= u.volume() - 1e-6 && gemSeats(r.parts).length ? 'sièges non creusés' : null;
+  parts.forEach(x => x.delete()); if (c) { c.delete(); v.delete(); } u.delete(); return why; };
+for (const [label, cfg] of [['solitaire halo pavé', {}], ['trilogie', { shankStyle: 'effile', halo: 0, pave: false, sides: [{ th: -0.5, d: 4 }, { th: 0.5, d: 4 }] }], ['micro-pavé', { accent: 'micro' }], ['serti étoilé', { accent: 'etoile' }],
+  ['éternité', { shankStyle: 'eternite', accent: 'rail' }], ['chevalière pierre', { ...CHEV, signet: { face: 'pierre' } }], ['pierres posées', { mode: 'libre', shankStyle: 'droit', halo: 0, pave: false, elements: [{ type: 'pierre-clos', th: 0.3 }, { type: 'rang-pierres', th: -0.4 }, { type: 'pierre-griffes', th: 0.8 }] }]]) {
+  nFab++; run(`sièges · ${label}`, cfg, true, false, seated);
+  nFab++; run(`écart entre pierres · ${label}`, cfg, true, false, r => { const g = gemGaps(gemSeats(r.parts)); return g.pairs.length ? `${g.pairs.length} paire(s) de pierres se touchent (${g.min.toFixed(2)} mm)` : null; });
+}
+for (const [label, cfg] of [['bague large', { shankStyle: 'effile', bottomW: 3.2, bottomT: 2.2, topW: 3, halo: 0, pave: false, hollow: { on: true, wall: 0.8 } }],
+  ['chevalière anglaise', { ...CHEV, signet: { body: 'anglaise', face: 'lisse' }, hollow: { on: true, wall: 0.8 } }], ['chevalière monobloc gravée', { ...CHEV, profile: 'plat', signet: { body: 'monobloc', text: 'GR' }, hollow: { on: true, wall: 1 } }]]) {
+  nFab++; run(`évidée · ${label}`, cfg, true, true, r => {
+    if (!r.hollowed) return 'rien d’évidé'; const A = solid(buildRing({ ...DEFAULT, ...cfg, hollow: null }, mats)), B = solid(r), full = A.volume(), v = B.volume(); A.delete(); B.delete();
+    return v < full * 0.97 ? null : `poids presque inchangé (${v.toFixed(0)} / ${full.toFixed(0)} mm³)`; });
+}
+// Lot 3 (d'après Drakon) : rang ondulé et dégradé, pavé de surface, micro-cluster, perlage, serti tulipe
+const noTouch = r => { const g = gemGaps(gemSeats(r.parts)); return g.pairs.length ? `${g.pairs.length} paire(s) de pierres se touchent` : null; };
+for (const [label, cfg] of [
+  ['rang ondulé dégradé', { mode: 'libre', shankStyle: 'effile', topW: 4, halo: 0, pave: false, elements: [{ type: 'pierre-rang-onde', th: 0, count: 11, size: 1, sizeEnd: 2.2, wave: 1.2, waves: 1.5 }] }],
+  ['pavé de surface plateau', { ...CHEV, profile: 'plat', signet: { body: 'monobloc', face: 'lisse' }, elements: [{ type: 'pierre-pave', on: 'plateau', width: 9, length: 11 }] }],
+  ['pavé rectangle', { ...CHEV, profile: 'plat', signet: { body: 'monobloc', face: 'lisse', shape: 'rectangle', w: 10, l: 14 }, elements: [{ type: 'pierre-pave', on: 'plateau', width: 8, length: 12, shape: 'rectangle', size: 1.3 }] }],
+  ['micro-cluster', { mode: 'libre', shankStyle: 'effile', halo: 0, pave: false, elements: [{ type: 'pierre-cluster', th: 0 }] }],
+  ['perlage du serti clos', { setting: 'clos', halo: 0, pave: false, shankStyle: 'effile', head: { millegrain: true } }],
+  ['perlage du plateau', { ...CHEV, signet: { millegrain: true } }],
+  ['rang de perlage', { mode: 'libre', shankStyle: 'droit', halo: 0, pave: false, elements: [{ type: 'millegrain', th: 0.3 }] }]]) { nFab++; run(`lot 3 · ${label}`, cfg, true, true, noTouch); }
+for (const cut of ['rond', 'ovale', 'coussin', 'poire', 'marquise', 'emeraude']) { nFab++; run(`serti tulipe · ${cut}`, { setting: 'tulipe', cut, halo: 0, pave: false, shankStyle: 'effile' }, true, cut === 'ovale'); }
+// Lot 4 (d'après Drakon) : nouveaux corps, pendentif à bélière, jonc, créole, ajourés percés de part en part
+for (const st of ['bombe', 'tresse', 'infini', 'criss-cross', 'facette']) for (const mode of ['bague', 'libre']) { nFab++; run(`corps ${st} · ${mode}`, { shankStyle: st, mode, halo: mode === 'bague' ? 1 : 0, pave: mode === 'bague' }, true, true, noTouch); }
+for (const [label, cfg] of [['pendentif', { jewel: 'pendentif', halo: 0, pave: false }], ['pendentif halo poire', { jewel: 'pendentif', halo: 1, cut: 'poire', center: 8, pave: false }], ['pendentif serti clos', { jewel: 'pendentif', setting: 'clos', cut: 'ovale', halo: 0, pave: false }],
+  ['jonc bombé', { mode: 'libre', innerD: 60, shankStyle: 'bombe', halo: 0, pave: false }], ['créole pavée', { mode: 'libre', innerD: 16, shankStyle: 'droit', profile: 'rond', halo: 0, pave: true }],
+  ['dentelle ajourée', { mode: 'libre', shankStyle: 'bombe', halo: 0, pave: false, elements: [{ type: 'gravure', pattern: 'dentelle', on: 'anneau', th: 0, size: 8, stretch: 0.55, through: true, engraved: true }] }],
+  ['voronoï ajouré', { mode: 'libre', shankStyle: 'bombe', halo: 0, pave: false, elements: [{ type: 'gravure', pattern: 'voronoi', on: 'anneau', th: 0, size: 7, stretch: 0.6, through: true, engraved: true }] }]]) { nFab++; run(`lot 4 · ${label}`, cfg, true, true, label.includes('ajour') ? engraved : noTouch); }
 run('motif décollé', { mode: 'libre', shankStyle: 'droit', halo: 0, pave: false, elements: [{ type: 'coeur', th: 0, h: 1.5 }] }, false);
-console.log(`${n} cas testés (dont ${nProngs} sur le nombre de griffes, ${nSmooth} sur la courbure, ${nMotifs} sur les ${MOTIFS.length} motifs, ${nGrav} sur les gravures), ${bad.length} anomalie(s)`);
+console.log(`${n} cas testés (dont ${nProngs} sur le nombre de griffes, ${nSmooth} sur la courbure, ${nMotifs} sur les ${MOTIFS.length} motifs, ${nGrav} sur les gravures, ${nFab} de fabrication), ${bad.length} anomalie(s)`);
 bad.forEach(b => console.log('  ✗ ' + b));
 process.exit(bad.length ? 1 : 0);

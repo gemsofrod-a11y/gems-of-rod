@@ -31,6 +31,14 @@ data class EngineState(
     /** Griffes réellement posées et choix possibles pour cette taille et ce serti (moteur : prongPlan). */
     val prongCount: Int = 0,
     val prongChoices: List<Int> = emptyList(),
+    /** Fabrication : plus petit écart entre deux pierres (mm, négatif = chevauchement), pierres qui se touchent. */
+    val gemGap: Double? = null,
+    val gemCollisions: Int = 0,
+    /** Carte des épaisseurs (si affichée) : épaisseur mini du métal fusionné et part de la surface sous le minimum. */
+    val thickMin: Double? = null,
+    val thickShare: Double = 0.0,
+    /** Pièces de métal réellement évidées (0 : corps trop fin pour l'évidement demandé). */
+    val hollowed: Int = 0,
 )
 
 /** Un déplacement au gizmo : décalage X/Y/Z (mm) et, pour ce qui tourne, rotation X/Y/Z (degrés). */
@@ -41,7 +49,12 @@ data class Report(
     val floating: List<String>, val stones: List<Double>, val topT: Double, val prongD: Double,
     /** Poids par métal quand la bague en mélange plusieurs (une seule ligne sinon). */
     val metals: List<MetalWeight> = emptyList(),
+    val gemGap: Double? = null, val gemCollisions: Int = 0,
+    /** Morceaux de métal après les sièges des pierres (1 attendu) ; sièges creusés ou non. */
+    val pieces: Int = 1, val seats: Boolean = true,
 )
+/** Une image de la vidéo 360° (JPEG). */
+class VideoFrame(val index: Int, val total: Int, val w: Int, val h: Int, val jpeg: ByteArray)
 data class MetalWeight(val key: String, val label: String, val grams: Double)
 
 data class Dim(val ax: Float, val ay: Float, val bx: Float, val by: Float, val text: String, val vertical: Boolean)
@@ -64,6 +77,7 @@ class EngineBridge(private val engine: Engine) {
     @JavascriptInterface fun onReport(json: String) = engine.post { engine.reports.tryEmit(parseReport(JSONObject(json))) }
     @JavascriptInterface fun onFile(json: String) = engine.post {
         val o = JSONObject(json); val bytes = android.util.Base64.decode(o.getString("data"), android.util.Base64.DEFAULT)
+        if (o.optString("kind") == "frame") { engine.frames.tryEmit(VideoFrame(o.getInt("index"), o.getInt("total"), o.getInt("w"), o.getInt("h"), bytes)); return@post }
         engine.files.tryEmit(if (o.getString("kind") in listOf("stl", "mesh")) EngineFile.Mesh(bytes, o.optString("format", "stl"), o.optInt("triangles"), o.optDouble("volume")) else EngineFile.Png(bytes, o.optString("purpose")))
     }
     @JavascriptInterface fun onViews(json: String) = engine.post {
@@ -88,6 +102,9 @@ class EngineBridge(private val engine: Engine) {
                 headWidth = o.optDouble("headWidth", 0.0), headHeight = o.optDouble("headHeight", 0.0),
                 prongCount = o.optJSONObject("prongs")?.optInt("count") ?: 0,
                 prongChoices = o.optJSONObject("prongs")?.optJSONArray("choices")?.let { a -> (0 until a.length()).map { a.getInt(it) } } ?: emptyList(),
+                gemGap = if (o.isNull("gemGap") || !o.has("gemGap")) null else o.optDouble("gemGap"), gemCollisions = o.optInt("gemCollisions"),
+                thickMin = o.optJSONObject("thickness")?.let { t -> if (t.isNull("min")) null else t.optDouble("min") }, thickShare = o.optJSONObject("thickness")?.optDouble("thinShare") ?: 0.0,
+                hollowed = o.optInt("hollowed"),
             )
         }
         fun parseReport(o: JSONObject) = Report(
@@ -95,6 +112,8 @@ class EngineBridge(private val engine: Engine) {
             parts = o.optInt("parts"), floating = o.optJSONArray("floating")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
             stones = o.getJSONArray("stones").let { a -> (0 until a.length()).map { a.getDouble(it) } }, topT = o.optDouble("topT"), prongD = o.optDouble("prongD"),
             metals = o.optJSONArray("metals")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).let { j -> MetalWeight(j.getString("key"), j.getString("label"), j.getDouble("grams")) } } } ?: emptyList(),
+            gemGap = if (o.isNull("gemGap") || !o.has("gemGap")) null else o.optDouble("gemGap"), gemCollisions = o.optInt("gemCollisions"),
+            pieces = o.optInt("pieces", 1), seats = o.optBoolean("seats", true),
         )
     }
 }
@@ -112,6 +131,8 @@ class Engine(context: Context) {
     val moves = MutableSharedFlow<Move>(extraBufferCapacity = 64)
     val reports = MutableSharedFlow<Report>(replay = 1, extraBufferCapacity = 2)
     val files = MutableSharedFlow<EngineFile>(extraBufferCapacity = 4)
+    /** Vidéo 360° : images du tour complet, envoyées une à une par le moteur (lot 5). */
+    val frames = MutableSharedFlow<VideoFrame>(extraBufferCapacity = 512)
     val views = MutableSharedFlow<List<OrthoView>>(replay = 1, extraBufferCapacity = 2)
     val errors = MutableSharedFlow<String>(extraBufferCapacity = 8)
     private val pending = ArrayList<String>()
@@ -166,5 +187,6 @@ class Engine(context: Context) {
     fun render(w: Int, h: Int, ambiance: String, purpose: String) =
         js("cad.render(${q(JSONObject().put("w", w).put("h", h).put("ambiance", ambiance).put("purpose", purpose).toString())})")
     fun views() = js("cad.views()")
+    fun turntable(w: Int, h: Int, frames: Int, ambiance: String) = js("cad.turntable(${q(JSONObject().put("w", w).put("h", h).put("frames", frames).put("ambiance", ambiance).toString())})")
 }
 

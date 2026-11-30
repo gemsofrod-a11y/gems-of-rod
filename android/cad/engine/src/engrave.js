@@ -13,13 +13,18 @@ import FONTS from './fonts.json' with { type: 'json' };
 let CSG = null;
 export function setEngraveCSG(wasm) { CSG = wasm; }
 export const engraveReady = () => !!CSG;
+// Les objets manifold (solides, sections) vivent dans la mémoire WASM : on les libère dès qu'ils ne servent plus,
+// sinon une longue séance (ou les 1 500 cas de npm test) finit par la saturer.
+export const free = (...xs) => { for (const x of xs) try { if (x && typeof x.delete === 'function') x.delete(); } catch (e) { /* déjà libéré */ } };
+// remplace a par b (résultat d'une opération sur a) en libérant a
+const swap = (a, b) => { if (a !== b) free(a); return b; };
 
 export const FONT_STYLES = [
   ['serif', 'Romaine'], ['classique', 'Classique'], ['baton', 'Bâton'], ['capitales', 'Capitales romaines'], ['decorative', 'Capitales décoratives'],
   ['didot', 'Didot'], ['garamond', 'Garamond'], ['anglaise', 'Anglaise'], ['calligraphie', 'Calligraphie'], ['parisienne', 'Parisienne'],
   ['fleurie', 'Script fleuri'], ['gothique', 'Gothique'], ['onciale', 'Onciale'], ['art-deco', 'Art déco'], ['moderne', 'Moderne'],
 ];
-export const isEngraving = type => type === 'gravure' || type === 'texte';
+export const isEngraving = type => type === 'gravure' || type === 'texte' || type === 'image';
 export const ENGRAVE_ON = [['plateau', 'Plateau'], ['anneau', 'Anneau (dessus)'], ['interieur', 'Intérieur de l’anneau']];
 
 // ---------- Outils de dessin (coordonnées normalisées : largeur 1, centrée) ----------
@@ -247,6 +252,49 @@ def('ecusson', 'Écu à chevron', 'Symboles', 1.15, (H) => {
 def('infini', 'Infini', 'Symboles', 0.45, () => ({ lines: [Array.from({ length: 81 }, (_, i) => { const t = i / 80 * TAU, d = 1 + Math.sin(t) ** 2; return [0.46 * Math.cos(t) / d, 0.46 * Math.sin(t) * Math.cos(t) / d]; })] }));
 def('fleur', 'Marguerite', 'Symboles', 1, () => ({ lines: Array.from({ length: 10 }, (_, k) => rot(almond(0, 0.1, 0, 0.46, 0.06).concat([[0, 0.1]]), k * TAU / 10)), fills: [ring(0, 0, 0.08, 24)] }));
 
+// Ajourés (lot 4, d'après Drakon « Auto Voronoi », « Auto Squish ») : les aplats sont les jours ; avec « Ajourer »
+// ils traversent le métal de part en part, sinon ils sont gravés en creux (cellules creusées, cloisons en relief).
+const clipHalf = (poly, nx, ny, c) => {                 // garde le côté n·p ≤ c
+  const out = [];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length], da = a[0] * nx + a[1] * ny - c, db = b[0] * nx + b[1] * ny - c;
+    if (da <= 0) out.push(a);
+    if ((da < 0) !== (db < 0)) { const t = da / (da - db); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+  }
+  return out;
+};
+def('voronoi', 'Voronoï (cellules)', 'Ajourés', 1, (H, rnd) => {
+  const n = 5, m = Math.max(2, Math.round(n * H)), pts = [];
+  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) pts.push([-0.5 + (i + 0.2 + rnd() * 0.6) / n, -H / 2 + (j + 0.2 + rnd() * 0.6) / m * H]);
+  const fills = pts.map((p, i) => {
+    let cell = [[-0.5, -H / 2], [0.5, -H / 2], [0.5, H / 2], [-0.5, H / 2]];
+    pts.forEach((q, j) => { if (i === j) return; const nx = q[0] - p[0], ny = q[1] - p[1], c = (q[0] * q[0] + q[1] * q[1] - p[0] * p[0] - p[1] * p[1]) / 2; cell = clipHalf(cell, nx, ny, c); });
+    const cx = cell.reduce((a, v) => a + v[0], 0) / cell.length, cy = cell.reduce((a, v) => a + v[1], 0) / cell.length;
+    return cell.map(([x, y]) => [cx + (x - cx) * 0.74, cy + (y - cy) * 0.74]);    // cloisons entre cellules
+  }).filter(c => c.length > 2);
+  return { fills };
+});
+def('dentelle', 'Dentelle', 'Ajourés', 1, (H) => {
+  const fills = [], r = 0.085, st = r * 2.6, dz = st * Math.sqrt(3) / 2;
+  for (let row = 0, y = -H / 2 + r * 1.3; y <= H / 2 - r * 1.3 + 1e-9; y += dz, row++)
+    for (let x = -0.5 + r * 1.3 + (row % 2) * st / 2; x <= 0.5 - r * 1.3 + 1e-9; x += st) {
+      fills.push(ring(x, y, r, 20));
+      if (x + st / 2 <= 0.5 - r && y + dz / 3 <= H / 2 - r) fills.push(ring(x + st / 2, y + dz / 3, r * 0.28, 10));
+    }
+  return { fills };
+});
+def('quadrillage', 'Quadrillage ajouré', 'Ajourés', 1, (H) => {
+  const fills = [], n = 6, w = 1 / n, gap = w * 0.22;
+  for (let j = 0; j < Math.round(n * H); j++) for (let i = 0; i < n; i++) { const x = -0.5 + i * w + gap / 2, y = -H / 2 + j * w + gap / 2; fills.push([[x, y], [x + w - gap, y], [x + w - gap, y + w - gap], [x, y + w - gap]]); }
+  return { fills };
+});
+def('ecailles-ajour', 'Écailles ajourées', 'Ajourés', 1, (H) => {
+  const fills = [], r = 0.1;
+  for (let row = 0, y = H / 2 - r; y > -H / 2 + r * 0.5; y -= r * 0.9, row++) for (let x = -0.5 + r + (row % 2) * r; x <= 0.5 - r + 1e-9; x += 2 * r)
+    fills.push(circ(x, y, r * 0.82, 14, Math.PI, 2 * Math.PI).concat([[x + r * 0.82, y + r * 0.25], [x - r * 0.82, y + r * 0.25]]));
+  return { fills };
+});
+
 export const ENGRAVINGS = P.map(p => [p.id, p.label, p.family]);
 export const ENGRAVE_FAMILIES = [...new Set(P.map(p => p.family))];
 const patternById = id => P.find(p => p.id === id) || P[0];
@@ -272,15 +320,38 @@ function strokePolys(line, w, out) {
   }
 }
 const sectionCache = new Map();
+// Image gravée (logo, armoiries, dessin) : image en niveaux de gris envoyée par l'app (≤ 200 px de côté, base64),
+// seuillée (sombre = gravé, ou l'inverse), réunie rangée par rangée en rectangles, puis lissée (bords arrondis).
+const imageKey = E => { const s = E.img?.data || ''; let h = s.length; for (let i = 0; i < s.length; i += 61) h = (h * 33 + s.charCodeAt(i)) | 0; return [h, E.threshold ?? 128, !!E.invert, E.smooth ?? 0.5]; };
+const b64bytes = s => { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
+function imageSection(CSG, E) {
+  const img = E.img; if (!img || !img.w || !img.h || !img.data) return null;
+  const px = b64bytes(img.data), W = img.w, H = img.h, thr = E.threshold ?? 128, inv = !!E.invert, k = (E.size || 8) / W, rects = [];
+  const on = (x, y) => { const v = px[y * W + x]; return inv ? v >= thr : v < thr; };
+  for (let y = 0; y < H; y++) {
+    let x = 0;
+    while (x < W) {
+      while (x < W && !on(x, y)) x++; const x0 = x;
+      while (x < W && on(x, y)) x++;
+      if (x > x0) { const X0 = (x0 - W / 2) * k, X1 = (x - W / 2) * k, Y0 = (H / 2 - y - 1) * k, Y1 = (H / 2 - y) * k + k * 0.02; rects.push([[X0, Y0], [X1, Y0], [X1, Y1], [X0, Y1]]); }
+    }
+  }
+  if (!rects.length) return null;
+  let cs = new CSG.CrossSection(rects, 'Positive');
+  const r = k * (E.smooth ?? 0.5);                      // lissage : escaliers des pixels arrondis, petits trous refermés
+  if (r > 0) { cs = swap(cs, cs.offset(r, 'Round')); cs = swap(cs, cs.offset(-r, 'Round')); }
+  return swap(cs, cs.simplify(k * 0.05));
+}
 /** Section 2D d'un motif ou d'un texte (mm, centrée), déjà tournée et retournée : { cs, frame } ou null si vide. */
 export function engraveSection(E, frameOutline = null) {
   if (!CSG) return null;
   const { CrossSection } = CSG, d = { ...ENGRAVE_DEFAULTS, ...E }, polys = [];
   let cs, frame = false;
   // la section ne dépend que du dessin : gardée en mémoire (déplacer ou tourner un calque ne la refait pas)
-  const key = JSON.stringify([E.type, d.pattern, d.size, d.line, d.stretch, d.text, d.font, d.textSize, d.inset]);
+  const key = JSON.stringify([E.type, d.pattern, d.size, d.line, d.stretch, d.text, d.font, d.textSize, d.inset, E.type === 'image' ? imageKey(E) : 0]);
   const isFrame = !!frameOutline && E.type !== 'texte' && ['filet', 'double-filet'].includes(d.pattern), hit = isFrame ? null : sectionCache.get(key);
   if (hit) cs = hit;
+  else if (E.type === 'image') { cs = imageSection(CSG, E); if (!cs) return null; }
   else if (E.type === 'texte') {
     const text = String(E.text || '').slice(0, 60).split('\n').slice(0, 3).join('\n');
     const F = FONTS[d.font] || FONTS.serif, font = new Font(F);
@@ -289,8 +360,8 @@ export function engraveSection(E, frameOutline = null) {
     const em = d.textSize / 0.7, shapes = font.generateShapes(clean, em), parts = [];
     for (const s of shapes) { const pts = s.extractPoints(4), cont = [pts.shape, ...pts.holes].filter(c => c.length > 2).map(c => c.map(p => [p.x, p.y])); if (cont.length) parts.push(new CrossSection(cont, 'EvenOdd')); }
     if (!parts.length) return null;
-    cs = CrossSection.union(parts);
-    const b = cs.bounds(); cs = cs.translate([-(b.min[0] + b.max[0]) / 2, -(b.min[1] + b.max[1]) / 2]);
+    cs = CrossSection.union(parts); free(...parts);
+    const b = cs.bounds(); cs = swap(cs, cs.translate([-(b.min[0] + b.max[0]) / 2, -(b.min[1] + b.max[1]) / 2]));
   } else {
     const pat = patternById(d.pattern), H = pat.H * d.stretch;   // étirer agrandit le cadre du dessin, pas l'épaisseur des traits
     let g = pat.draw(H, rng(1 + [...pat.id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 99991)), W = d.size;
@@ -304,10 +375,11 @@ export function engraveSection(E, frameOutline = null) {
     if (!polys.length) return null;
     cs = new CrossSection(polys, 'Positive');
   }
-  if (!hit && !frame) { sectionCache.set(key, cs); if (sectionCache.size > 40) sectionCache.delete(sectionCache.keys().next().value); }
-  if (frame) return { cs, frame };
-  if (E.mirror) cs = cs.mirror([1, 0]);
-  const a = (d.rot || 0) + ((E.rot3 || [])[1] || 0); if (a) cs = cs.rotate(a);
+  if (!hit && !frame) { sectionCache.set(key, cs); if (sectionCache.size > 40) { const old = sectionCache.keys().next().value; free(sectionCache.get(old)); sectionCache.delete(old); } }
+  // la section rendue est toujours une copie à libérer par l'appelant (celle du cache reste en mémoire)
+  cs = frame ? cs : cs.translate([0, 0]);
+  if (E.mirror) cs = swap(cs, cs.mirror([1, 0]));
+  const a = (d.rot || 0) + ((E.rot3 || [])[1] || 0); if (a && !frame) cs = swap(cs, cs.rotate(a));
   return { cs, frame };
 }
 
@@ -360,20 +432,27 @@ export function engraveSolid(E, surf, mode, frameOutline) {
   let { cs } = sec;
   if (surf.fit && !sec.frame) {                        // plateau : le dessin (un prénom trop long…) est ramené dans le plat du plateau
     const b = cs.bounds(), k = Math.min(1, surf.fit[0] / (b.max[0] - b.min[0] || 1), surf.fit[1] / (b.max[1] - b.min[1] || 1));
-    if (k < 1) cs = cs.scale(k);
+    if (k < 1) cs = swap(cs, cs.scale(k));
   }
   if (sec.frame) E = { ...E, px: 0, z: 0, off: [0, 0, 0] };   // le filet reste calé sur le bord du plateau
-  const d = { ...ENGRAVE_DEFAULTS, ...E }, depth = Math.max(0.1, Math.min(1.2, d.depth));
+  // ajouré : le jour traverse tout le métal (8 mm sous la surface : anneau, plateau et dessous)
+  const d = { ...ENGRAVE_DEFAULTS, ...E }, depth = E.through && mode !== 'relief' ? 8 : Math.max(0.1, Math.min(1.2, d.depth));
   const H = mode === 'creux' ? depth + 1 : mode === 'relief' ? depth + 0.25 : 0.03;
-  let man = cs.extrude(H);
-  if (surf.kind !== 'plateau') man = man.refineToLength(0.35);
-  man = man.warp(placer(surf, E, depth, H, mode));
+  let man = cs.extrude(H); free(cs);
+  if (surf.kind !== 'plateau') man = swap(man, man.refineToLength(0.35));
+  man = swap(man, man.warp(placer(surf, E, depth, H, mode)));
+  // man : à libérer par l'appelant (free) une fois la géométrie tirée ou le métal creusé
   return { man, geo: () => toGeo(man, mode !== 'calque') };
 }
 // Pièce de métal (BufferGeometry dans le repère du monde) moins l'outil ; null si rien n'a changé.
 // Résultat gardé en mémoire (clé : empreinte de la pièce + gravure) : régler autre chose ne recreuse pas.
 const carveCache = new Map();
 const print = g => { const a = g.attributes.position.array; let h = a.length; for (let i = 0; i < a.length; i += 7) h = (h * 31 + Math.round(a[i] * 1000)) | 0; return h; };
+export function solidOf(geo) {                      // maillage fermé → solide manifold
+  const { Mesh, Manifold } = CSG, src = geo.index ? geo : solidify(geo), p = src.attributes.position;
+  const m = new Mesh({ numProp: 3, vertProperties: new Float32Array(p.array), triVerts: new Uint32Array(src.index.array) }); m.merge();
+  return new Manifold(m);
+}
 export function carve(geo, cutter, key = null) {
   const k = key && print(geo) + '|' + key;
   if (k && carveCache.has(k)) { const c = carveCache.get(k); return c && c.clone(); }
@@ -381,6 +460,7 @@ export function carve(geo, cutter, key = null) {
   const m = new Mesh({ numProp: 3, vertProperties: new Float32Array(p.array), triVerts: new Uint32Array(src.index.array) }); m.merge();
   const solid = new Manifold(m), before = solid.volume(), out = solid.subtract(cutter);
   const res = out.isEmpty() || Math.abs(out.volume() - before) < 1e-4 ? null : toGeo(out);
+  free(solid, out);
   if (k) { carveCache.set(k, res); if (carveCache.size > 24) carveCache.delete(carveCache.keys().next().value); }
   return res && (k ? res.clone() : res);
 }

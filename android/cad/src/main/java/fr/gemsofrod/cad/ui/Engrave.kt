@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.layout.ContentScale
+import fr.gemsofrod.cad.Images
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,7 +50,7 @@ import kotlin.math.PI
 // bague (plateau, dessus ou intérieur de l'anneau), se place, puis « Graver » l'incruste dans le métal.
 // Côté moteur : engine/src/engrave.js. Un élément de type « gravure » ou « texte » dans ring.elements.
 
-internal fun isEngraving(type: String) = type == "gravure" || type == "texte"
+internal fun isEngraving(type: String) = type == "gravure" || type == "texte" || type == "image"
 private fun JSONObject.d(k: String, def: Double) = if (has(k)) optDouble(k, def) else def
 
 /** Support par défaut : le plateau d'une chevalière, sinon le flanc de l'anneau (le dessus porte le chaton). */
@@ -66,6 +69,23 @@ internal fun addEngraving(m: EditorModel, cat: Catalog, pattern: String?) {
     m.pick("elem:${r.elements.size + 1}", label)
 }
 
+/** Image à graver (logo, armoiries) : nouvel élément, ou nouvelle image pour l'élément k. */
+internal fun addImageEngraving(m: EditorModel, img: JSONObject, k: Int = -1) {
+    val r = m.ring
+    if (k >= 0 && k < r.elements.size) { m.edit(r.withElement(k, "img", img)); return }
+    val n = r.elements.count { it.optString("type") == "image" }
+    val label = "Image gravée" + if (n > 0) " ${n + 1}" else ""
+    val on = defaultOn(r)
+    val e = JSONObject().put("type", "image").put("label", label).put("on", on).put("engraved", false).put("img", img)
+        .put("th", if (on == "anneau") 0.9 else 0.0).put("size", if (on == "plateau") 8.0 else 4.0).put("threshold", 128)
+    m.edit(r.withElements(r.elements + e))
+    m.pick("elem:${r.elements.size + 1}", label)
+}
+@Composable
+private fun imagePreview(e: JSONObject) = remember(e.optJSONObject("img")?.optString("data")?.length, e.optInt("threshold", 128), e.optBoolean("invert")) {
+    Images.preview(e.optJSONObject("img"), e.optInt("threshold", 128), e.optBoolean("invert"))
+}
+
 /** Liste des gravures et boutons d'ajout (motif à graver, texte). */
 @Composable
 internal fun EngravePanel(m: EditorModel, cat: Catalog, onPicker: (String) -> Unit) {
@@ -75,6 +95,7 @@ internal fun EngravePanel(m: EditorModel, cat: Catalog, onPicker: (String) -> Un
         GoldButton("Motif à graver (${cat.engravings.size})", Modifier.weight(1f)) { onPicker("gravure") }
         GoldButton("Écrire un texte", Modifier.weight(1f)) { addEngraving(m, cat, null) }
     }
+    Row(Modifier.padding(top = 8.dp)) { GoldButton("Graver une image (logo, blason, dessin)", Modifier.fillMaxWidth()) { onPicker("image") } }
     val list = r.elements.withIndex().filter { isEngraving(it.value.optString("type")) }
     if (list.isEmpty()) Text("Le motif ou le texte se pose d’abord en calque bleu, que l’on place sur la bague ; « Graver » l’incruste ensuite dans le métal.",
         color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
@@ -82,7 +103,7 @@ internal fun EngravePanel(m: EditorModel, cat: Catalog, onPicker: (String) -> Un
         val done = e.optBoolean("engraved")
         Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(10.dp)).background(C.panel2).clickable { m.pick("elem:${k + 1}", e.optString("label")) }.padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            val bmp = if (e.optString("type") == "texte") Thumbs.get(ctx, "fonts", e.optString("font", "anglaise")) else Thumbs.get(ctx, "gravures", e.optString("pattern"))
+            val bmp = when (e.optString("type")) { "texte" -> Thumbs.get(ctx, "fonts", e.optString("font", "anglaise")); "image" -> imagePreview(e); else -> Thumbs.get(ctx, "gravures", e.optString("pattern")) }
             bmp?.let { Image(it.asImageBitmap(), null, Modifier.size(40.dp, 34.dp).clip(RoundedCornerShape(6.dp))) }
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
                 Text(if (e.optString("type") == "texte") "« ${e.optString("text").replace('\n', ' ')} »" else e.optString("label"), color = C.text, fontSize = 13.5.sp, maxLines = 1)
@@ -143,6 +164,14 @@ internal fun EngraveEditor(m: EditorModel, cat: Catalog, onPicker: (String) -> U
         }
         ValueSlider("Hauteur des lettres", e.d("textSize", 1.6), 0.8..6.0, "mm", 1, hint = if (e.d("textSize", 1.6) < 1.0) "petit : lisible à la loupe" else null, step = 0.1) { set("textSize", it) }
         if (e.optString("font") in listOf("fleurie", "anglaise", "parisienne", "calligraphie")) Text("Écriture fine : préférer 1,5 mm de hauteur ou plus pour une gravure nette à la fonte.", color = C.text2, fontSize = 11.sp)
+    } else if (e.optString("type") == "image") {
+        imagePreview(e)?.let { Image(it.asImageBitmap(), "Image telle qu’elle sera gravée", Modifier.fillMaxWidth().height(130.dp).clip(RoundedCornerShape(10.dp)).background(C.panel2), contentScale = ContentScale.Fit) }
+        Row(Modifier.padding(top = 6.dp)) { Chip("Changer d’image", false) { onPicker("image:$k") } }
+        Text("Sombre = gravé. Une image en noir et blanc bien contrastée (logo, armoiries, dessin au trait) donne la gravure la plus nette.", color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(top = 4.dp))
+        ValueSlider("Seuil clair / foncé", e.d("threshold", 128.0), 10.0..245.0, "", 0, step = 1.0) { set("threshold", it.toInt()) }
+        Toggle("Inverser", e.optBoolean("invert"), "Grave le clair au lieu du foncé") { set("invert", it) }
+        ValueSlider("Largeur de l’image", e.d("size", 8.0), 1.5..20.0, "mm", 1, step = 0.1) { set("size", it) }
+        ValueSlider("Lissage des bords", e.d("smooth", 0.5) * 100, 0.0..150.0, "%", 0, step = 10.0) { set("smooth", it / 100) }
     } else {
         val g = cat.engraving(e.optString("pattern"))
         PickRow("Motif", g.label, Thumbs.get(ctx, "gravures", g.id)) { onPicker("gravureType:$k") }
@@ -162,8 +191,10 @@ internal fun EngraveEditor(m: EditorModel, cat: Catalog, onPicker: (String) -> U
     Toggle("Miroir", e.optBoolean("mirror"), if (text) "Lettres inversées pour cachet : l’empreinte se lit à l’endroit" else "Motif retourné gauche ↔ droite") { set("mirror", it) }
     Label("Gravure")
     Chips(listOf("creux" to "En creux", "relief" to "En relief"), if (e.optBoolean("relief")) "relief" else "creux") { set("relief", it == "relief") }
+    if (!e.optBoolean("relief")) Toggle("Ajourer (percer de part en part)", e.optBoolean("through"), "Les creux traversent le métal : dentelle, voronoï, quadrillage… à vérifier : la bague doit rester d’un seul bloc") { set("through", it) }
     ValueSlider(if (e.optBoolean("relief")) "Hauteur du relief" else "Profondeur de gravure", e.d("depth", 0.3), 0.1..1.0, "mm", step = 0.05) { set("depth", it) }
     Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        KeepChip("element", e.optString("label").ifBlank { "Gravure" }, e, "Garder")
         Chip("Dupliquer", false) {
             val c = JSONObject(e.toString()).put("label", e.optString("label") + " (copie)").put("z", e.d("z", 0.0) + 1.5)
             m.edit(m.ring.withElements(m.ring.elements + c)); m.pick("elem:${m.ring.elements.size}", c.optString("label"))

@@ -27,7 +27,11 @@ import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material3.OutlinedTextField
+import kotlinx.coroutines.launch
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.PhotoCamera
@@ -46,12 +50,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -93,6 +100,13 @@ class EditorModel(start: Project) {
     /** Élément exactement touché (« prong:main:2 », « top:main », « elem:3 »…), « chaton:main » une fois élargi. */
     var selTag by mutableStateOf("")
     var step by mutableStateOf(0.1)
+    /** Outil Mesurer : métal coloré selon son épaisseur (rouge sous le minimum de fonte). */
+    var thickness by mutableStateOf(false)
+    /** Photo de référence : relue quand elle change (fichier propre au projet). */
+    var refVersion by mutableStateOf(0)
+    /** Copilote (lot 5) : échanges de la session et requête en cours. */
+    val copilotLog = mutableStateListOf<Pair<Boolean, String>>()
+    var copilotBusy by mutableStateOf(false)
 
     val canUndo get() = index > 0
     val canRedo get() = index < history.size - 1
@@ -101,7 +115,7 @@ class EditorModel(start: Project) {
     fun redo() { if (canRedo) { index++; project = project.copy(ring = ring) } }
 
     /** Ce que le moteur doit savoir de l'interface (outil, sélection, flèches). */
-    fun view(): JSONObject = JSONObject().put("tool", tool).put("select", JSONArray(selectTags)).put("moveTarget", moveTarget ?: JSONObject.NULL).put("step", step)
+    fun view(): JSONObject = JSONObject().put("thickness", tool == "mesurer" && thickness).put("tool", tool).put("select", JSONArray(selectTags)).put("moveTarget", moveTarget ?: JSONObject.NULL).put("step", step)
 
     /**
      * Un toucher dans la vue 3D sélectionne exactement l'élément touché : une griffe, le rail haut,
@@ -143,6 +157,31 @@ class EditorModel(start: Project) {
         selTag = "chaton:$c"; prong = null
         if (c == "main") { selectTags = CHATON; selectName = "Chaton central (entier)"; moveTarget = "head" }
         else { selectTags = listOf("stone:$c", "low:$c", "top:$c", "prong:$c"); selectName = (ring.sides.getOrNull(c.removePrefix("side").toInt() - 1)?.optString("label") ?: "Chaton") + " (entier)"; moveTarget = c }
+    }
+    /**
+     * Ce que « Supprimer » retirerait pour la sélection en cours (libellé de confirmation), ou null si l'élément
+     * ne se supprime pas seul (pierre et griffes du chaton central, corps : ils se règlent, ils ne s'enlèvent pas).
+     */
+    val deleteLabel: String? get() = when {
+        selTag.startsWith("elem:") && ring.elements.getOrNull(elemIndex) != null -> "Supprimer « $selectName »"
+        sideIndex >= 0 && ring.sides.getOrNull(sideIndex) != null -> "Supprimer ce chaton ajouté"
+        selTag.startsWith("halo") -> "Supprimer le halo"
+        selTag.startsWith("pavestone") || selTag == "grain" -> "Supprimer le pavé"
+        (selTag == "gravure" || selTag.endsWith(":signet")) && ring.mode == "chevaliere" && (ring.at("signet.face") as? String ?: "gravure") != "lisse" -> "Effacer la face du plateau"
+        else -> null
+    }
+    /** Supprime la sélection (annulable comme toute modification), puis désélectionne. */
+    fun deleteSelection() {
+        val r = ring
+        val next = when {
+            selTag.startsWith("elem:") -> r.withElements(r.elements.filterIndexed { i, _ -> i != elemIndex })
+            sideIndex >= 0 -> r.withSides(r.sides.filterIndexed { i, _ -> i != sideIndex })
+            selTag.startsWith("halo") -> r.with("halo", 0)
+            selTag.startsWith("pavestone") || selTag == "grain" -> r.with("pave", false)
+            selTag == "gravure" || selTag.endsWith(":signet") -> r.with("signet.face", "lisse")
+            else -> return
+        }
+        pick("", ""); edit(next)
     }
     /** Famille de l'élément sélectionné : choisit le panneau de réglages. */
     val selKind: String get() = when {
@@ -216,6 +255,7 @@ fun EditorScreen(m: EditorModel, catalog: Catalog, state: EngineState, onViewpor
             }
             IconBtn(Icons.AutoMirrored.Filled.Undo, "Annuler", enabled = m.canUndo) { m.undo() }
             IconBtn(Icons.AutoMirrored.Filled.Redo, "Rétablir", enabled = m.canRedo) { m.redo() }
+            IconBtn(Icons.Filled.AutoAwesome, "Copilote") { m.tool = if (m.tool == "copilote") "choisir" else "copilote" }
             IconBtn(Icons.Filled.Description, "Rapport") { onOpen("rapport") }
             IconBtn(Icons.Filled.PhotoCamera, "Rendu") { onOpen("rendu") }
             IconBtn(Icons.Filled.FileDownload, "Export") { onOpen("export") }
@@ -233,7 +273,8 @@ fun EditorScreen(m: EditorModel, catalog: Catalog, state: EngineState, onViewpor
                     "echelle" -> ScalePanel(m)
                     "epaisseur" -> ThickPanel(m)
                     "courber" -> BendPanel(m)
-                    "mesurer" -> MeasurePanel(m, state)
+                    "mesurer" -> MeasurePanel(m, state, onPicker)
+                    "copilote" -> CopilotPanel(m, catalog)
                     else -> if (m.selKind.isNotEmpty()) SelectionPanel(m, catalog, state, onPicker) else StagePanel(m, catalog, state, onPicker)
                 }
             }
@@ -249,7 +290,14 @@ fun EditorScreen(m: EditorModel, catalog: Catalog, state: EngineState, onViewpor
  */
 @Composable
 fun EditorOverlay(m: EditorModel, state: EngineState, onCamera: (String) -> Unit, modifier: Modifier) {
+    val ctx = LocalContext.current
+    val ref = remember(m.project.id, m.refVersion) { fr.gemsofrod.cad.Images.reference(ctx, m.project.id) }
     Box(modifier) {
+        // photo ou croquis de référence, en transparence par-dessus la bague (comme un calque de dessinateur)
+        if (ref != null && m.ring.at("reference.on") as? Boolean != false) {
+            val k = m.ring.numAt("reference.scale", 1.0).toFloat()
+            Image(ref.asImageBitmap(), null, Modifier.fillMaxSize().graphicsLayer(scaleX = k, scaleY = k, alpha = m.ring.numAt("reference.opacity", 0.45).toFloat()), contentScale = ContentScale.Fit)
+        }
         ToolRail(m.tool, Modifier.align(Alignment.CenterStart).padding(start = 10.dp)) { t -> m.tool = t }
         LinkChip(state, Modifier.align(Alignment.TopStart).padding(start = 82.dp, top = 10.dp, end = 78.dp))
         Column(Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -375,8 +423,8 @@ internal fun ChatonPanel(m: EditorModel, cat: Catalog, state: EngineState, onPic
     ValueSlider("Largeur de la pierre", d, 2.0..14.0, "mm", hint = if (cut.style == "pearl") "perle" else "≈ ${fmt(ct)} ct (${gem.name.lowercase()}, estimation)") { m.edit(r.with("center", it)) }
     PickRow("Serti", cat.label(cat.settings, r.str("setting", "griffes")), Thumbs.get(ctx, "settings", r.str("setting", "griffes"))) { onPicker("setting") }
     val set = r.str("setting", "griffes")
-    if ((set.startsWith("griff") || set == "couronne") && state.prongChoices.isNotEmpty()) {
-        val unit = if (set == "griffes-doubles") "paires de griffes" else "griffes"
+    if ((set.startsWith("griff") || set == "couronne" || set == "tulipe") && state.prongChoices.isNotEmpty()) {
+        val unit = if (set == "griffes-doubles") "paires de griffes" else if (set == "tulipe") "pétales" else "griffes"
         Label("Griffes")
         if (state.prongChoices.size == 1) Text("${state.prongCount} $unit, une par coin de la pierre (fixé par la taille ${cut.label.lowercase()})", color = Color(0xFFCFCAC0), fontSize = 13.sp)
         else {
@@ -385,21 +433,32 @@ internal fun ChatonPanel(m: EditorModel, cat: Catalog, state: EngineState, onPic
             else if (cut.pointed) Text("Une griffe en V sur chaque pointe de la pierre, les autres réparties en miroir.", color = C.text2, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
         }
     }
+    if (set in listOf("clos", "clos-ras", "invisible")) Toggle("Perlage (millegrain) sur le serti", r.at("head.millegrain") as? Boolean ?: false, "Rangée de petites billes au bord du muret, à l’ancienne") { m.edit(r.with("head.millegrain", it)) }
     PartMetal(cat, r, r.at("head.metal") as? String) { m.edit(r.with("head.metal", it)) }
     Label("Halo"); Chips(listOf("0" to "Aucun", "1" to "1 halo", "2" to "2 halos"), r.int("halo", 1).toString()) { m.edit(r.with("halo", it.toInt())) }
 }
 
 @Composable
-internal fun CorpsPanel(m: EditorModel, cat: Catalog, onPicker: (String) -> Unit, withSides: Boolean = true) {
+internal fun CorpsPanel(m: EditorModel, cat: Catalog, onPicker: (String) -> Unit, withSides: Boolean = true, state: EngineState? = null) {
     val ctx = LocalContext.current; val r = m.ring; val size = r.num("size", 54.0)
     PickRow("Style du corps", cat.label(cat.shanks, r.str("shankStyle", "fendu")), Thumbs.get(ctx, "shanks", r.str("shankStyle", "fendu"))) { onPicker("shank") }
     Label("Profil"); Chips(cat.profiles.map { it.id to it.label }, r.str("profile", "confort")) { m.edit(r.with("profile", it)) }
-    ValueSlider("Tour de doigt (taille FR)", size, 40.0..72.0, "", 1, "US ${RingSizes.usLabel(size)} · UK ${RingSizes.uk(size)} · Ø ${fmt(RingSizes.diameterMm(size))} mm", step = 0.5) { m.edit(r.with("size", it)) }
+    if (r.at("innerD") != null) {
+        val jonc = r.jewel == "jonc"
+        ValueSlider(if (jonc) "Diamètre intérieur du jonc" else "Diamètre intérieur de la créole", r.num("innerD", 60.0), if (jonc) 50.0..75.0 else 8.0..60.0, "mm", 1, if (jonc) "poignet : 55 à 65 mm le plus souvent" else "une paire : poids et chiffrage à doubler", step = 0.5) { m.edit(r.with("innerD", it)) }
+    } else ValueSlider("Tour de doigt (taille FR)", size, 40.0..72.0, "", 1, "US ${RingSizes.usLabel(size)} · UK ${RingSizes.uk(size)} · Ø ${fmt(RingSizes.diameterMm(size))} mm", step = 0.5) { m.edit(r.with("size", it)) }
     ValueSlider("Largeur dessous", r.num("bottomW", 2.2), 1.4..4.5, "mm") { m.edit(r.with("bottomW", it)) }
     ValueSlider("Largeur sous la tête", r.num("topW", 1.7), 1.2..4.5, "mm") { m.edit(r.with("topW", it)) }
     ValueSlider("Épaisseur dessous", r.num("bottomT", 1.8), 1.0..3.0, "mm", hint = if (r.num("bottomT", 1.8) < 1.2) "sous le minimum conseillé de 1,20 mm" else null) { m.edit(r.with("bottomT", it)) }
     ValueSlider("Épaisseur sous la tête", r.num("topT", 1.5), 1.0..3.0, "mm") { m.edit(r.with("topT", it)) }
     Label("Métal"); Chips(cat.metals.map { it.id to it.label }, r.str("metal", "jaune")) { m.edit(r.with("metal", it)) }
+    // évidement intérieur (Drakon « Hollow Ring ») : moins d'or, même allure de l'extérieur
+    val hollow = r.at("hollow.on") as? Boolean ?: false
+    Toggle("Évider l’intérieur", hollow, "Canal creusé côté doigt, parois gardées partout : bague plus légère, moins de métal") { m.edit(r.with("hollow.on", it)) }
+    if (hollow) {
+        ValueSlider("Épaisseur des parois", r.numAt("hollow.wall", 0.8), 0.5..1.5, "mm", hint = if (r.numAt("hollow.wall", 0.8) < 0.7) "fin : à valider avec le fondeur" else null) { m.edit(r.with("hollow.wall", it)) }
+        if (state != null && !state.checking && state.hollowed == 0) Text("Corps trop fin pour être évidé avec ces parois : élargissez ou épaississez le dessous, ou réduisez les parois.", color = C.warn, fontSize = 12.sp)
+    }
     if (withSides) AddChatons(m)
 }
 
@@ -437,6 +496,11 @@ internal fun SelBar(m: EditorModel, hint: String) {
         verticalAlignment = Alignment.CenterVertically) {
         Dot(C.sel); HGap(10)
         Column(Modifier.weight(1f)) { Text(m.selectName.ifEmpty { "Aucune sélection" }, color = C.text, fontWeight = FontWeight.SemiBold); Text(hint, color = C.text2, fontSize = 11.5.sp) }
+        m.deleteLabel?.let { label ->
+            Box(Modifier.size(34.dp).clip(CircleShape).clickable { m.deleteSelection() }, contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Delete, label, tint = C.err, modifier = Modifier.size(19.dp))
+            }
+        }
         if (m.selTag.isNotEmpty()) Box(Modifier.size(34.dp).clip(CircleShape).clickable { m.pick("", "") }, contentAlignment = Alignment.Center) {
             Icon(Icons.Filled.Close, "Désélectionner", tint = C.text2, modifier = Modifier.size(18.dp))
         }
@@ -566,7 +630,7 @@ private fun BendPanel(m: EditorModel) {
 }
 
 @Composable
-private fun MeasurePanel(m: EditorModel, s: EngineState) {
+private fun MeasurePanel(m: EditorModel, s: EngineState, onPicker: (String) -> Unit) {
     val size = m.ring.num("size", 54.0)
     val rows = listOf(
         "Diamètre intérieur" to "${fmt(RingSizes.diameterMm(size))} mm", "Tour de doigt" to "${fmt(size, 1)} mm (FR ${fmt(size, 1)} · US ${RingSizes.usLabel(size)} · UK ${RingSizes.uk(size)})",
@@ -575,5 +639,82 @@ private fun MeasurePanel(m: EditorModel, s: EngineState) {
     ) + (if (s.splitGap > 0) listOf("Écart des branches" to "${fmt(s.splitGap)} mm") else emptyList())
     rows.forEach { (a, b) ->
         Row(Modifier.fillMaxWidth().padding(vertical = 7.dp)) { Text(a, color = Color(0xFFCFCAC0), fontSize = 13.5.sp, modifier = Modifier.weight(1f)); Text(b, color = C.text, fontSize = 13.5.sp) }
+    }
+    // fabrication (d'après Drakon) : écart entre pierres, carte des épaisseurs
+    s.gemGap?.let { g ->
+        Row(Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
+            Text("Écart mini entre pierres", color = Color(0xFFCFCAC0), fontSize = 13.5.sp, modifier = Modifier.weight(1f))
+            Text(if (g < 0) "chevauchement ${fmt(-g)} mm" else "${fmt(g)} mm", color = if (s.gemCollisions > 0) C.err else C.text, fontSize = 13.5.sp)
+        }
+        if (s.gemCollisions > 0) Text("${s.gemCollisions} paire${if (s.gemCollisions > 1) "s" else ""} de pierres se touchent (moins de 0,08 mm) : elles sont en rouge. Écartez-les ou réduisez leur taille.", color = C.err, fontSize = 12.sp)
+    }
+    Toggle("Carte des épaisseurs", m.thickness, "Rouge : moins de 0,60 mm (risque à la fonte) · orange : 0,60 à 0,80 mm · vert puis bleu : confortable à massif") { m.thickness = it }
+    ReferencePanel(m, onPicker)
+    if (m.thickness) Text(s.thickMin?.let { "Épaisseur mini ${fmt(it)} mm · ${fmt(s.thickShare * 100, 1)} % de la surface sous 0,60 mm" } ?: "Calcul de la carte…", color = if ((s.thickMin ?: 1.0) < 0.6) C.warn else C.text2, fontSize = 12.sp)
+}
+
+/** Photo ou croquis de référence (Drakon « Blueprint ») : affiché en transparence sur la vue 3D. */
+@Composable
+private fun ReferencePanel(m: EditorModel, onPicker: (String) -> Unit) {
+    val ctx = LocalContext.current
+    val has = remember(m.project.id, m.refVersion) { fr.gemsofrod.cad.Images.reference(ctx, m.project.id) != null }
+    Label("Photo ou croquis de référence")
+    if (!has) { Row { Chip("Choisir une photo ou un croquis", false) { onPicker("reference") } }; Text("Affiché en transparence sur la bague pour dessiner d’après lui (croquis du client, photo d’une bague).", color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(top = 4.dp)); return }
+    val r = m.ring
+    Toggle("Afficher la référence", r.at("reference.on") as? Boolean != false) { m.edit(r.with("reference.on", it)) }
+    ValueSlider("Transparence", r.numAt("reference.opacity", 0.45) * 100, 10.0..90.0, "%", 0, step = 5.0) { m.edit(r.with("reference.opacity", it / 100)) }
+    ValueSlider("Taille", r.numAt("reference.scale", 1.0) * 100, 30.0..250.0, "%", 0, step = 5.0) { m.edit(r.with("reference.scale", it / 100)) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Chip("Changer", false) { onPicker("reference") }
+        Chip("Retirer", false) { fr.gemsofrod.cad.Images.deleteReference(ctx, m.project.id); m.refVersion++ }
+    }
+}
+
+/**
+ * Copilote (lot 5, d'après Drakon) : une demande en français, tapée ou dictée ; Claude renvoie la création modifiée,
+ * appliquée comme n'importe quelle retouche (« Annuler » la défait). Clé API Anthropic de Sébastien, payée à l'usage.
+ */
+@Composable
+private fun CopilotPanel(m: EditorModel, cat: fr.gemsofrod.cad.Catalog) {
+    val ctx = LocalContext.current; val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var hasKey by remember { mutableStateOf(fr.gemsofrod.cad.Copilot.apiKey(ctx) != null) }
+    var keyEdit by remember { mutableStateOf(!hasKey) }
+    var keyText by remember { mutableStateOf("") }
+    var ask by remember { mutableStateOf("") }
+    fun send() {
+        val q = ask.trim(); if (q.isEmpty() || m.copilotBusy) return
+        m.copilotLog.add(true to q); ask = ""; m.copilotBusy = true
+        scope.launch {
+            val a = fr.gemsofrod.cad.Copilot.ask(ctx, cat, m.ring, q)
+            a.ring?.let { m.edit(it) }
+            m.copilotLog.add(false to a.reply); m.copilotBusy = false
+        }
+    }
+    val speech = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { res ->
+        res.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { ask = it; send() }
+    }
+    Label("Copilote")
+    if (keyEdit) {
+        Text("Décrivez la retouche en français ; Claude (Anthropic) la fait. Il faut une clé API Anthropic (console.anthropic.com), payée à l’usage : quelques centimes par demande. La clé reste sur ce téléphone, seule la description de la bague est envoyée.", color = C.text2, fontSize = 12.sp)
+        OutlinedTextField(keyText, { keyText = it }, label = { Text("Clé API Anthropic") }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Chip("Enregistrer la clé", false) { fr.gemsofrod.cad.Copilot.saveKey(ctx, keyText); hasKey = fr.gemsofrod.cad.Copilot.apiKey(ctx) != null; keyEdit = !hasKey; keyText = "" }
+            if (hasKey) Chip("Garder l’ancienne", false) { keyEdit = false }
+        }
+        return
+    }
+    if (m.copilotLog.isEmpty()) Text("Exemples : « ajoute trois diamants de 1,5 mm sur l’épaule gauche », « passe le corps en or rose », « grave Pour toujours à l’intérieur en anglaise ».", color = C.text2, fontSize = 12.sp)
+    m.copilotLog.takeLast(6).forEach { (mine, t) ->
+        Text(t, color = if (mine) C.gold2 else C.text, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(10.dp)).background(if (mine) C.panel2 else Color.Transparent).padding(8.dp))
+    }
+    if (m.copilotBusy) Text("Le copilote réfléchit…", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(vertical = 4.dp))
+    OutlinedTextField(ask, { ask = it }, label = { Text("Votre demande") }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp), maxLines = 3)
+    Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Chip(if (m.copilotBusy) "…" else "Envoyer", false) { send() }
+        Chip("Dicter", false) {
+            runCatching { speech.launch(android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "fr-FR")) }
+        }
+        if (m.canUndo) Chip("Annuler", false) { m.undo() }
+        Chip("Clé API", false) { keyEdit = true }
     }
 }

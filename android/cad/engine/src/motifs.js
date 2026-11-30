@@ -9,7 +9,7 @@ import { TextGeometry } from 'three/examples/jsm/geometries/TextGeometry.js';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { cutById, gemGeometry, byAngle } from './cuts.js';
 import { gemById } from './gems.js';
-import { wall, solidify, loft, offsetRing } from './geom.js';
+import { wall, solidify, loft, offsetRing, beads } from './geom.js';
 import { setEngraveCSG, FONT_STYLES } from './engrave.js';
 import { MOTIFS, MOTIF_DEFAULTS, MOTIF_FAMILIES, motifParts, deform } from './catalogue.js';
 export { MOTIFS, MOTIF_DEFAULTS, MOTIF_FAMILIES, motifParts, FONT_STYLES };
@@ -139,7 +139,8 @@ export function signet(cfg, G, mats, add, ST) {
   if (txt && S.textMode === 'creux' && CSG) {
     try {
       const cutter = txt.geo.clone().scale(1, S.depth + 0.6, 1).translate(0, yTop - S.depth, 0);
-      plate = fromSolid(toSolid(plate).subtract(toSolid(cutter))); engraved = true;
+      const A = toSolid(plate), B = toSolid(cutter), D = A.subtract(B); plate = fromSolid(D); engraved = true;
+      for (const x of [A, B, D]) try { x.delete(); } catch (e) { /* mémoire WASM */ }
     } catch (e) { engraved = false; }
   }
   add(new THREE.Mesh(plate, m), ST.head, 'metal', 'Plateau', 'plateau');
@@ -156,6 +157,11 @@ export function signet(cfg, G, mats, add, ST) {
     add(st, ST.decor, 'gem', 'Pierre du plateau', 'stone:signet'); stones.push(L);
     const ring = byAngle(cut.outline(), 64).map(([x, z]) => new THREE.Vector3(x * L / 2, 0, z * L / 2 * cut.ratio));
     add(wall(ring, 0.45, yTop - 0.3, yG + (g2.userData.crown || crown) * 0.3, m, 0, 1, 0.3), ST.decor, 'metal', 'Serti clos du plateau', 'top:signet');
+  }
+  // perlage (millegrain) tout autour du plat du plateau, juste avant le bord arrondi
+  if (S.millegrain && cfg.stage >= ST.head) {
+    const r = Math.max(0.12, Math.min(0.22, (S.millegrainR || 0.16))), rim = offsetRing(P.map(([x, z]) => new THREE.Vector3(x * (W2 - bev), 0, z * (L2 - bev))), -r * 1.15, yTop - r * 0.3);
+    add(beads(rim, r, m), ST.head, 'metal', 'Perlage du plateau', 'plateau-perlage');
   }
   // filet d'encadrement : contours du plat du plateau, en retrait de chaque valeur (mm), dans le repère de gravure (u = x, v = −z)
   const flat = P.map(([x, z]) => new THREE.Vector3(x * (W2 - bev), 0, z * (L2 - bev)));

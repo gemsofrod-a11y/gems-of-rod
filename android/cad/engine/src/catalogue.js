@@ -77,6 +77,11 @@ const LIB = [
   ['pierre-griffes', 'Pierre à griffes', 'Pierres', { size: 2.5, thick: 0.5, cut: 'rond' }],
   ['pierre-etoile', 'Pierre en serti étoilé', 'Pierres', { size: 1.6, thick: 0.5, cut: 'rond' }],
   ['rang-pierres', 'Rang de pierres', 'Pierres', { size: 1.4, thick: 0.5, cut: 'rond', count: 5 }],
+  // lot 3 (d'après Drakon « Gems by Curve », « Pave », « Micro Cluster », « Millgrain ») :
+  ['pierre-rang-onde', 'Rang ondulé ou dégradé', 'Pierres', { size: 1.4, thick: 0.5, cut: 'rond', count: 9, sizeEnd: 1.4, wave: 0.8, waves: 1 }],
+  ['pierre-pave', 'Pavé de surface', 'Pierres', { size: 1.1, thick: 0.5, cut: 'rond', width: 6, length: 6, shape: 'ovale' }],
+  ['pierre-cluster', 'Micro-cluster', 'Pierres', { size: 2.2, thick: 0.5, cut: 'rond', count: 8, sizeRing: 1.0 }],
+  ['millegrain', 'Perlage (millegrain)', 'Ornements', { size: 8, thick: 0.3 }],
   // ---- Géométrie ----
   ['anneau', 'Anneau', 'Géométrie', { size: 4, thick: 0.7 }],
   ['losange', 'Losange', 'Géométrie', { size: 4.5, thick: 0.8 }],
@@ -519,6 +524,60 @@ export function motifParts(E, mats) {
       const rg = Math.max(0.16, 0.13 * d);
       for (let i = 0; i < n; i++) gemAt(d, -len / 2 + i * p, g, 0);
       for (let i = 0; i <= n; i++) for (const zz of [-1, 1]) metal(ball(V(-len / 2 - p / 2 + i * p, g, zz * d * 0.38), rg, m), label + ' · grain');
+      break;
+    }
+    case 'pierre-rang-onde': {
+      // pierres posées sur un tracé qui ondule le long du doigt, tailles dégradées de la première à la dernière
+      const n = Math.max(2, Math.min(25, Math.round(D.count || 9))), d0 = s, d1 = D.sizeEnd || s, amp = D.wave ?? 0.8, waves = D.waves ?? 1;
+      const ds = Array.from({ length: n }, (_, i) => d0 + (d1 - d0) * i / (n - 1)), xs = [0];
+      for (let i = 1; i < n; i++) xs.push(xs[i - 1] + (ds[i - 1] + ds[i]) / 2 + 0.14);
+      const span = xs[n - 1], zAt = x => amp * Math.sin(2 * Math.PI * waves * x / (span || 1)), cut = cutById(D.cut || 'rond');
+      const P = xs.map((x, i) => ({ x: x - span / 2, z: zAt(x), d: ds[i], g: Math.max(0.5, gemGeometry(cut, ds[i]).userData.pav * 0.55) }));
+      P.forEach(q => {
+        metal(mesh(new THREE.CylinderGeometry(q.d / 2 + 0.16, q.d / 2 + 0.16, q.g - 0.1, 28).scale(1, 1, cut.ratio || 1).translate(q.x, (q.g - 0.1) / 2, q.z), m), label + ' · embase');
+        gemAt(q.d, q.x, q.g, q.z);
+      });
+      for (let i = 0; i + 1 < n; i++) {                 // deux grains partagés entre chaque paire de pierres, de part et d'autre du tracé
+        const a = P[i], b = P[i + 1], mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, dd = (a.d + b.d) / 2;
+        for (const sg of [-1, 1]) metal(ball(V(mx - dz / l * sg * dd * 0.38, Math.max(a.g, b.g), mz + dx / l * sg * dd * 0.38), Math.max(0.15, 0.13 * dd), m), label + ' · grain');
+      }
+      break;
+    }
+    case 'pierre-pave': {
+      // pavé couvrant une surface (plateau de chevalière, épaule large) : pierres en quinconce, affleurantes,
+      // un grain au centre de chaque triangle de trois pierres voisines
+      const d = s, step = d + 0.12, W = D.width || 6, L = D.length || 6, rect = D.shape === 'rectangle', info = gemGeometry(cutById(D.cut || 'rond'), d).userData;
+      const inside = (x, z) => rect ? Math.abs(x) <= W / 2 - d / 2 && Math.abs(z) <= L / 2 - d / 2 : (x / Math.max(0.01, W / 2 - d / 2)) ** 2 + (z / Math.max(0.01, L / 2 - d / 2)) ** 2 <= 1.0001;
+      const dz = step * Math.sqrt(3) / 2, rows = Math.floor((L - d) / 2 / dz), pts = [];
+      for (let r = -rows; r <= rows; r++) { const off = Math.abs(r) % 2 ? step / 2 : 0, cols = Math.ceil(W / step) + 1; for (let c = -cols; c <= cols; c++) { const x = c * step + off, z = r * dz; if (inside(x, z)) pts.push([x, z]); } }
+      if (!pts.length) pts.push([0, 0]);
+      const yG = 0.3 - info.crown * 0.1;                  // rondiste au ras du métal (le motif est posé 0,3 mm dans le corps), tenu par les grains
+      pts.forEach(([x, z]) => gemAt(d, x, yG, z));
+      const has = (x, z) => pts.some(([a, b]) => Math.abs(a - x) < 1e-6 && Math.abs(b - z) < 1e-6), rg = Math.max(0.14, 0.15 * d);
+      for (const [x, z] of pts) for (const [ax, az, bx, bz] of [[step, 0, step / 2, dz], [step / 2, dz, -step / 2, dz]]) {
+        if (has(x + ax, z + az) && has(x + bx, z + bz)) metal(ball(V(x + (ax + bx) / 3, 0.3 + rg * 0.3, z + (az + bz) / 3), rg, m), label + ' · grain');
+      }
+      if (pts.length === 1) for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2; metal(ball(V(Math.cos(a) * (d / 2 + 0.05), 0.3, Math.sin(a) * (d / 2 + 0.05)), rg, m), label + ' · grain'); }
+      break;
+    }
+    case 'pierre-cluster': {
+      // pierre centrale entourée d'une couronne de petites pierres, sur une embase bombée ; grains entre les pierres
+      const d0 = s, d1 = D.sizeRing || s * 0.45, n = Math.max(5, Math.min(16, Math.round(D.count || 8))), R = d0 / 2 + d1 / 2 + 0.14, cut = cutById('rond');
+      const g0 = Math.max(0.55, gemGeometry(cut, d0).userData.pav * 0.6), g1 = Math.max(0.45, gemGeometry(cut, d1).userData.pav * 0.55);
+      metal(mesh(new THREE.CylinderGeometry(R + d1 / 2 + 0.18, R + d1 / 2 + 0.05, g1 - 0.05, 40).translate(0, (g1 - 0.05) / 2, 0), m), label + ' · embase');
+      metal(disc(d0 / 2 + 0.1, g0 - 0.1, m), label + ' · cœur');
+      gemAt(d0, 0, g0, 0, 'rond');
+      // la couronne : autant de pierres que le tour le permet sans se toucher
+      const fit = Math.max(5, Math.min(n, Math.floor(2 * Math.PI * R / (d1 + 0.12))));
+      for (let k = 0; k < fit; k++) { const a = k / fit * 2 * Math.PI; gemAt(d1, Math.cos(a) * R, g1, Math.sin(a) * R, 'rond'); }
+      const rg = Math.max(0.15, 0.13 * d1);
+      for (let k = 0; k < fit; k++) { const a = (k + 0.5) / fit * 2 * Math.PI; metal(ball(V(Math.cos(a) * (R + d1 * 0.28), g1, Math.sin(a) * (R + d1 * 0.28)), rg, m), label + ' · grain'); metal(ball(V(Math.cos(a) * (d0 / 2 + 0.08), Math.max(g0, g1), Math.sin(a) * (d0 / 2 + 0.08)), rg, m), label + ' · grain'); }
+      break;
+    }
+    case 'millegrain': {
+      // rang de petites billes (perlage) : bordure classique de la joaillerie ancienne
+      const r = Math.max(0.12, t / 2), n = Math.max(2, Math.floor(s / (r * 2.3)));
+      for (let i = 0; i < n; i++) metal(ball(V(-s / 2 + r + i * (s - 2 * r) / Math.max(1, n - 1), r * 0.7, 0), r, m), label + ' · grain');
       break;
     }
     // ---------------- Géométrie ----------------

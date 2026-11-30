@@ -41,6 +41,8 @@ import fr.gemsofrod.cad.ui.ViewsScreen
 import fr.gemsofrod.cad.ui.addMotif
 import fr.gemsofrod.cad.ui.addEngraving
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 
@@ -83,18 +85,58 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
     val saveObj = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("model/obj"), onSaved)
     val savePdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf"), onSaved)
     var pdfWanted by remember { mutableStateOf(false) }
+    // vidéo 360° (lot 5) : images reçues du moteur, puis assemblage MP4 et partage
+    var videoMsg by remember { mutableStateOf<String?>(null) }
+    val videoFrames = remember { mutableListOf<ByteArray>() }
+    val videoScope = rememberCoroutineScope()
+    // images du téléphone : image à graver (nouvelle, ou remplaçant celle de l'élément imageTarget) et photo de référence
+    var imageTarget by remember { mutableStateOf(-1) }
+    val pickEngraveImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        val mm = editor; if (uri != null && mm != null) {
+            val img = Images.grayFromUri(ctx, uri)
+            if (img == null) toast(ctx, "Image illisible") else fr.gemsofrod.cad.ui.addImageEngraving(mm, img, imageTarget)
+        }
+    }
+    val pickReference = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        val mm = editor; if (uri != null && mm != null) { if (Images.saveReference(ctx, mm.project.id, uri)) { mm.refVersion++; mm.edit(mm.ring.with("reference.on", true)) } else toast(ctx, "Image illisible") }
+    }
+    val imageRequest = androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+    val onPickerOrImage: (String) -> Unit = { p ->
+        when {
+            p == "image" -> { imageTarget = -1; pickEngraveImage.launch(imageRequest) }
+            p.startsWith("image:") -> { imageTarget = p.removePrefix("image:").toIntOrNull() ?: -1; pickEngraveImage.launch(imageRequest) }
+            p == "reference" -> pickReference.launch(imageRequest)
+            else -> picker = p
+        }
+    }
 
     val m = editor
     fun persist() { m?.let { store.save(it.project) } }
 
     // Reconstruit la bague à chaque modification, changement d'étape, d'outil ou de sélection.
-    LaunchedEffect(m?.ring, m?.stage, m?.tool, m?.selectTags, m?.moveTarget, m?.step, ready, screen) {
+    LaunchedEffect(m?.ring, m?.stage, m?.tool, m?.selectTags, m?.moveTarget, m?.step, m?.thickness, ready, screen) {
         val mm = m ?: return@LaunchedEffect
         if (!ready) return@LaunchedEffect
         engine.load(mm.ring, if (screen == "atelier" || screen == "pick") mm.stage else 3, mm.view())
         delay(400); persist()
     }
     LaunchedEffect(engine) { engine.picks.collectLatest { (tag, name) -> editor?.pick(tag, name) } }
+    LaunchedEffect(engine) {
+        engine.frames.collect { f ->
+            if (f.index == 0) videoFrames.clear()
+            videoFrames.add(f.jpeg); videoMsg = "Tournage : image ${f.index + 1} sur ${f.total}…"
+            if (videoFrames.size == f.total) {
+                val frames = videoFrames.toList(); val name = editor?.project?.let { Exports.safeName(it, "mp4") } ?: "bague-360.mp4"
+                videoMsg = "Montage de la vidéo…"
+                videoScope.launch {
+                    val out = Exports.file(ctx, name)
+                    val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { VideoEncoder.encode(frames, f.w, f.h, 30, out) } }
+                    ok.onSuccess { videoMsg = "Vidéo prête (${frames.size * 2 / 30} s)"; Exports.share(ctx, out, "video/mp4", editor?.project?.name ?: "Bague") }
+                        .onFailure { videoMsg = "Vidéo impossible : ${it.message}" }
+                }
+            }
+        }
+    }
     LaunchedEffect(engine) {
         engine.moves.collectLatest { mv ->
             val mm = editor ?: return@collectLatest
@@ -174,6 +216,8 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
             Modifier.zIndex(1.5f).offset { IntOffset(viewport.left - origin.x, viewport.top - origin.y) }.size(with(density) { viewport.width.toDp() }, with(density) { viewport.height.toDp() }))
         Box(Modifier.fillMaxSize().zIndex(if (inEditor) 0.5f else 2f)) {
             when {
+                picker == "bibliotheque" && m != null -> fr.gemsofrod.cad.ui.LibraryScreen(onBack = { picker = null }) { e ->
+                    m.edit(Library.apply(m.ring, e) { fr.gemsofrod.cad.ui.freeAngle(it) }); picker = null; toast(ctx, "« ${e.name} » posé") }
                 picker == "gravure" && m != null -> PickerScreen("gravure", catalog, "", onBack = { picker = null }) { id -> addEngraving(m, catalog, id); picker = null }
                 picker?.startsWith("gravureType:") == true && m != null -> { val k = picker!!.removePrefix("gravureType:").toInt()
                     PickerScreen("gravureType", catalog, m.ring.elements.getOrNull(k)?.optString("pattern") ?: "", onBack = { picker = null }) { id ->
@@ -224,14 +268,15 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
                     onNew = { name, client, ring -> val p = Project(name = name, client = client, ring = ring); store.save(p); editor = EditorModel(p); screen = "atelier" },
                     onDelete = { p -> store.delete(p); refresh++ })
                 m == null -> {}
-                screen == "atelier" -> EditorScreen(m, catalog, state, onViewport = { viewport = it }, onBack = { leaveEditor() }, onOpen = { open(it) }, onPicker = { picker = it })
+                screen == "atelier" -> EditorScreen(m, catalog, state, onViewport = { viewport = it }, onBack = { leaveEditor() }, onOpen = { open(it) }, onPicker = onPickerOrImage)
                 screen == "rapport" -> ReportScreen(m.project, catalog, report, reportError, goldPrice, onGoldPrice = { goldPrice = it; prefs.edit().putFloat("gold18", it.toFloat()).apply() },
                     onBack = { screen = "atelier" }, onCopy = { Exports.copy(ctx, it); toast(ctx, "Récapitulatif copié") })
-                screen == "rendu" -> RenderScreen(m.project, catalog, render, ambiance, onAmbiance = { ambiance = it; render = null; engine.render(1080, 1350, it, "rendu") }, onBack = { screen = "atelier" }) {
+                screen == "rendu" -> RenderScreen(m.project, catalog, render, ambiance, onAmbiance = { ambiance = it; render = null; engine.render(1080, 1350, it, "rendu") }, onBack = { screen = "atelier" },
+                    videoMsg = videoMsg, onVideo = { videoMsg = "Préparation…"; engine.turntable(720, 720, 120, ambiance) }) {
                     render?.let { val f = Exports.file(ctx, Exports.safeName(m.project, "png")); f.writeBytes(it); Exports.share(ctx, f, "image/png", m.project.name) }
                 }
                 screen == "vues" -> ViewsScreen(m.project, views, onBack = { screen = "atelier" }) { views?.let { Exports.share(ctx, Exports.sheetPdf(ctx, m.project, catalog, it), "application/pdf", m.project.name) } }
-                screen == "export" -> ExportScreen(m.project, exportBusy, exportMsg, shrink, sprue, { shrink = it }, { sprue = it }, onBack = { screen = "atelier" },
+                screen == "export" -> ExportScreen(m.project, exportBusy, exportMsg, shrink, sprue, { shrink = it }, { sprue = it }, m.ring.bool("seats", true), { m.edit(m.ring.with("seats", it)) }, onBack = { screen = "atelier" },
                     onMesh = { format -> exportBusy = true; exportMsg = null; engine.load(m.ring, 3, org.json.JSONObject().put("tool", "choisir")); engine.exportMesh(format, shrink, sprue); store.save(m.project.copy(ready = true)); m.project = m.project.copy(ready = true) },
                     onPdf = { exportBusy = true; exportMsg = null; pdfWanted = true; engine.load(m.ring, 3, org.json.JSONObject().put("tool", "choisir")); engine.views() }, onViews = { open("vues") })
             }
@@ -262,6 +307,19 @@ private fun demoProject(d: String): Project {
                 org.json.JSONObject().put("type", "gravure").put("pattern", "fleur-de-lys").put("label", "Fleur de lys").put("on", "plateau").put("size", 7.5).put("engraved", true),
                 org.json.JSONObject().put("type", "gravure").put("pattern", "double-filet").put("label", "Double filet").put("on", "plateau").put("engraved", true),
                 org.json.JSONObject().put("type", "texte").put("text", "Pour toujours").put("label", "Texte").put("font", "anglaise").put("on", "anneau").put("th", 0.95).put("textSize", 1.5).put("engraved", false)))
+        // fabrication (d'après Drakon) : chevalière anglaise évidée, outil Mesurer avec la carte des épaisseurs
+        "epaisseurs" -> Ring.signet().with("signet.body", "anglaise").with("signet.face", "lisse").with("hollow", org.json.JSONObject().put("on", true).put("wall", 0.8))
+        // lot 2 (d'après Drakon) : armoiries importées puis gravées sur le plateau
+        "image-gravee" -> Ring.signet().with("profile", "plat").with("signet.body", "monobloc").with("signet.face", "lisse")
+            .withElements(listOf(org.json.JSONObject().put("type", "image").put("label", "Image gravée").put("on", "plateau").put("size", 8.0).put("threshold", 128).put("engraved", true).put("img", demoShield())))
+        // lot 3 (d'après Drakon) : pavé couvrant le plateau, perlage du bord ; serti tulipe
+        "pave-plateau" -> Ring.signet().with("metal", "gris").with("profile", "plat").with("signet.body", "monobloc").with("signet.shape", "coussin").with("signet.w", 12.0).with("signet.face", "lisse").with("signet.millegrain", true)
+            .withElements(listOf(Ring.element("pierre-pave", 0.0, "Pavé de surface").put("on", "plateau").put("width", 9.5).put("length", 10.5)))
+        "tulipe" -> Ring.default().with("setting", "tulipe").with("cut", "ovale").with("gem", "saphir").with("halo", 0).with("pave", false).with("shankStyle", "effile")
+        // lot 4 (d'après Drakon) : pendentif à bélière, jonc ajouré, bague tressée
+        "pendentif" -> Ring.pendant()
+        "jonc" -> Ring.bangle().withElements(listOf(org.json.JSONObject().put("type", "gravure").put("pattern", "voronoi").put("label", "Voronoï").put("on", "anneau").put("th", 0.0).put("size", 7.0).put("stretch", 0.6).put("through", true).put("engraved", true)))
+        "tresse" -> Ring.default().with("shankStyle", "tresse").with("pave", false)
         "chevaliere-corps" -> Ring.signet().with("profile", "plat").with("signet.body", "anglaise")
         // cas signalé par Sébastien : chaton ajouté en création libre, pierre et rail bas à régler eux-mêmes
         "chaton-ajoute", "chaton-railbas" -> Ring.free().withSides(listOf(Ring.side(0.0, 6.0, "Chaton 2").put("gem", "rubis").put("cut", "ovale")))
@@ -281,9 +339,9 @@ private fun demoProject(d: String): Project {
             .withElements(listOf(Ring.element("saule", 0.42, "Feuille").put("rot", 20).put("metal", "rose"), Ring.element("saule", -0.42, "Feuille (symétrie)").put("rot", 160).put("mirror", true).put("metal", "rose")))
         else -> Ring.default()
     }
-    val name = when { d.startsWith("chevaliere") || d.startsWith("gravure") -> "Chevalière Monogramme"; d.startsWith("libre") -> "Jardin d’or"; d == "marquise" || d == "metaux" -> "Création libre"; else -> "Halo Céleste" }
+    val name = when { d.startsWith("chevaliere") || d.startsWith("gravure") || d == "epaisseurs" || d == "image-gravee" || d == "pave-plateau" -> "Chevalière Monogramme"; d.startsWith("libre") -> "Jardin d’or"; d == "marquise" || d == "metaux" -> "Création libre"; else -> "Halo Céleste" }
     return Project(name = name, client = if (d.startsWith("chevaliere") || d.startsWith("gravure")) "M. R." else "Mme L.", ring = ring, stage = when (d) {
-        "chaton", "couronne", "interactions", "selection", "chevaliere-plateau" -> 1; "corps", "courbure", "libre", "libre-catalogue", "libre-motif", "chaton-ajoute", "chaton-railbas", "marquise", "metaux", "chevaliere-corps" -> 2; else -> 3 })
+        "chaton", "couronne", "interactions", "selection", "chevaliere-plateau", "tulipe" -> 1; "corps", "courbure", "libre", "libre-catalogue", "libre-motif", "chaton-ajoute", "chaton-railbas", "marquise", "metaux", "chevaliere-corps", "epaisseurs", "pendentif", "tresse" -> 2; else -> 3 })
 }
 private fun demoSetup(m: EditorModel, d: String) {
     when (d) {
@@ -297,7 +355,21 @@ private fun demoSetup(m: EditorModel, d: String) {
         "chaton-ajoute" -> m.pick("stone:side1", "Chaton 2 · pierre")
         "chaton-railbas" -> { m.tool = "echelle"; m.pick("low:side1", "Chaton 2 · rail bas") }
         "marquise" -> m.pick("stone:side1", "Chaton 2 · pierre")
+        "epaisseurs" -> { m.tool = "mesurer"; m.thickness = true }
+        "image-gravee" -> m.pick("elem:1", "Image gravée")
+        "pave-plateau" -> m.pick("elem:1", "Pavé de surface")
+        "copilote" -> m.tool = "copilote"
         "gravure-texte" -> m.pick("elem:3", "Texte")          // calque bleu sélectionné : bouton « Graver », champ texte et polices
         "metaux" -> { m.pick("elem:2", "Feuille (symétrie)"); m.tool = "deplacer" }   // cas de Sébastien : miroir et métal visibles avec l’outil Déplacer
     }
+}
+/** Armoiries de démonstration : écu sombre percé d'un besant clair (niveaux de gris, comme une image importée). */
+private fun demoShield(): org.json.JSONObject {
+    val w = 120; val h = 140; val g = ByteArray(w * h) { 255.toByte() }
+    for (y in 0 until h) for (x in 0 until w) {
+        val u = (x - 60) / 55.0; val v = (y - 60) / 60.0
+        val inShield = kotlin.math.abs(u) < 1 && (if (v < 0.3) v > -1 else u * u + (v - 0.3) * (v - 0.3) * 1.5 < 1)
+        if (inShield && kotlin.math.hypot(x - 60.0, y - 60.0) > 25) g[y * w + x] = 30
+    }
+    return org.json.JSONObject().put("w", w).put("h", h).put("data", android.util.Base64.encodeToString(g, android.util.Base64.NO_WRAP))
 }

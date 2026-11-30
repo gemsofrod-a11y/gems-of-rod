@@ -9,8 +9,10 @@ import { MeshBVH } from 'three-mesh-bvh';
 import { cutById, gemGeometry, byAngle, supportPoint, centered } from './cuts.js';
 import { gemById, gemMaterial, gemObject } from './gems.js';
 import { motifParts, placeMotif, signet, signetOf, MOTIF_DEFAULTS } from './motifs.js';
-import { isEngraving, engraveSolid, carve, engraveReady } from './engrave.js';
-import { profilePt, sweep, rod, ball, tube, wall, offsetRing, along, smooth, solidify, loft, orient } from './geom.js';
+import { isEngraving, engraveSolid, carve, engraveReady, solidOf, free } from './engrave.js';
+// réunion de solides manifold, chaque intermédiaire libéré (mémoire WASM)
+const CSGunion = list => list.reduce((a, b) => { const u = a.add(b); free(a, b); return u; });
+import { profilePt, sweep, rod, ball, tube, wall, offsetRing, along, smooth, solidify, loft, orient, beads } from './geom.js';
 
 export const METALS = {
   jaune: { color: 0xf1c467, rough: 0.12, density: 15.5, label: 'Or jaune 18 ct' },
@@ -29,12 +31,14 @@ export const SHANKS = [
   ['fendu', 'Fendu'], ['croise', 'Croisé (bypass)'], ['torsade', 'Torsadé'], ['vague', 'Vague'],
   ['double', 'Double anneau'], ['tension', 'Tension'], ['chevaliere', 'Chevalière'], ['eternite', 'Alliance éternité'],
   ['toi-et-moi', 'Toi et moi'], ['epaule', 'Épaulé à degrés'],
+  // lot 4 (d'après Drakon) : corps bombé, tressé, infini, criss-cross, facetté
+  ['bombe', 'Bombé (dôme)'], ['tresse', 'Tressé (3 brins)'], ['infini', 'Infini'], ['criss-cross', 'Criss-cross'], ['facette', 'Facetté'],
 ];
 export const PROFILES = [['demi-jonc', 'Demi-jonc'], ['confort', 'Confort'], ['plat', 'Plat'], ['couteau', 'Couteau'], ['carre', 'Carré'], ['rond', 'Rond']];
 export const SETTINGS = [
   ['griffes', 'Griffes rondes'], ['griffes-doubles', 'Griffes doubles'], ['griffes-v', 'Griffes en V'], ['griffe-aigle', 'Griffes d’aigle'],
   ['couronne', 'Couronne'], ['clos', 'Serti clos'], ['demi-clos', 'Demi-clos'], ['clos-ras', 'Clos ras (massé)'], ['tension', 'Tension'],
-  ['invisible', 'Serti invisible'], ['illusion', 'Serti illusion'],
+  ['invisible', 'Serti invisible'], ['illusion', 'Serti illusion'], ['tulipe', 'Serti tulipe'],
 ];
 export const ACCENTS = [['grains', 'Grains partagés'], ['rail', 'Rail (canal)'], ['barrette', 'Barrettes'], ['micro', 'Micro-pavé 2 rangs'], ['etoile', 'Serti étoilé']];
 export const ACCENT_CUTS = [['rond', 'Rond'], ['princesse', 'Princesse'], ['baguette', 'Baguette']];
@@ -96,7 +100,8 @@ function stoneInfo(cutId, w) {
 
 export function geometryOf(cfg0) {
   const cfg = styleOf(cfg0), t = cfg.thick || 0, H = cfg.head || {};
-  const rin = cfg.size / Math.PI / 2;                 // taille FR = tour de doigt (mm)
+  // taille FR = tour de doigt (mm) ; jonc, créole : diamètre intérieur donné directement (lot 4)
+  const rin = cfg.innerD ? cfg.innerD / 2 : cfg.size / Math.PI / 2;
   const inv = cfg.setting === 'invisible', S = stoneInfo(inv ? 'princesse' : cfg.cut, cfg.center), pd = inv ? S.pav / 3 : S.pav, d = (S.w + S.L) / 2;
   const top = rin + cfg.topT + t;                     // dessus du corps sous la tête
   const headY = top + pd + 0.35;                      // rondiste ; colette 0,35 mm au-dessus du corps
@@ -113,6 +118,18 @@ export function geometryOf(cfg0) {
   const outerR = Math.max(...last.map(p => Math.hypot(p.x, p.z))) + (halos.length ? haloTube : 0);
   const off = new THREE.Vector3(...(H.off || [0, 0, 0]));
   return { cfg, rin, S, pd, d, top, headY, lowY, lowR, railY, outline, bezel, e, halos, haloTube, outerR, off, t };
+}
+
+// Pétale du serti tulipe : ruban épais le long de la griffe, étroit au pied, large au milieu, arrondi en tête.
+function petal(pts, side, r, W, mat) {
+  const curve = new THREE.CatmullRomCurve3(pts), N = 28, M = 16, rings = [];
+  for (let i = 0; i <= N; i++) {
+    const u = i / N, c = curve.getPointAt(u), T = curve.getTangentAt(u), n = T.clone().cross(side).normalize();
+    const w = r + (W / 2 - r) * Math.sin(Math.PI * Math.min(1, u * 1.15)) ** 0.7 * (u > 0.88 ? Math.sqrt(Math.max(0, 1 - ((u - 0.88) / 0.12) ** 2)) : 1);
+    const th = r * (u > 0.94 ? Math.max(0.25, 1 - (u - 0.94) / 0.06 * 0.75) : 1) * 0.85;
+    rings.push(Array.from({ length: M }, (_, k) => { const a = k / M * 2 * Math.PI; return c.clone().addScaledVector(side, Math.cos(a) * Math.max(0.05, w)).addScaledVector(n, Math.sin(a) * th); }));
+  }
+  return loft(rings, mat);
 }
 
 // Nombre de griffes possible pour une taille et un serti : l'interface ne propose que ceux-là
@@ -224,6 +241,8 @@ function chaton(P, mats, add) {
     const y1 = P.girdleY + crown * (set === 'clos-ras' ? 0.15 : 0.35), y0 = P.girdleY - Math.min(1.2, 0.4 * pv) - (set === 'invisible' ? 0.3 : 0);
     bezelY = [y0, y1];
     add(wall(P.outline.map(p => p.clone().add(so.clone().setY(0))), P.e + t / 2, y0, y1, metal, 0, 1, 0.3), P.stage || 1, 'metal', P.label + ' · serti clos', `top:${P.id}`);
+    // perlage (millegrain) au sommet du muret : une rangée de billes sur le bord, à la mode ancienne
+    if (H.millegrain) { const r = Math.max(0.1, Math.min(0.2, (P.e + t / 2) * 0.32)); add(beads(offsetRing(P.outline.map(p => p.clone().add(so.clone().setY(0))), (P.e + t / 2) / 2, y1 - r * 0.25), r, metal), P.stage || 1, 'metal', P.label + ' · perlage', `top:${P.id}`); }
     lowRail();
     for (const sp of prongSpots(S, 4, 'griffes')) post(dir(sp.p).addScaledVector(dir(sp.p).normalize(), P.e / 2).setY(y0 + 0.1), `prong:${P.id}`);
   } else {
@@ -256,6 +275,13 @@ function chaton(P, mats, add) {
           const p2 = b.clone().addScaledVector(ou, 0.08 - tipIn).setY(P.girdleY + 0.22 + 0.25 * (len - 1)).add(so).add(po);
           const pts = [p0, p0.clone().lerp(p1, 0.5).addScaledVector(ou, bend), p1, p1.clone().lerp(p2, 0.5).addScaledVector(ou, bend * 0.7), p2];
           const g = new THREE.Group();
+          if (set === 'tulipe') {                       // serti tulipe : chaque griffe est un pétale large et galbé
+            const nb = spots.length, Wp = Math.min(2.2, Math.max(0.8, 2 * Math.PI * Math.hypot(b.x, b.z) / nb * 0.5)) + t / 2;
+            const tb = (bend || 0.35), tp = [p0, p0.clone().lerp(p1, 0.5).addScaledVector(ou, tb), p1, p1.clone().lerp(p2, 0.5).addScaledVector(ou, tb * 0.9), p2];
+            g.add(petal(tp, tg, r, Wp, metal), ball(p0, r, metal));
+            add(g, P.stage || 1, 'metal', `${P.label} · pétale ${i + 1}`, `prong:${P.id}:${i + 1}`);
+            continue;
+          }
           g.add(tube(pts, r, metal), ball(p0, r, metal));
           if (set === 'griffe-aigle') {                 // pointe effilée qui mord sur la couronne
             const tip = p2.clone().addScaledVector(ou, -0.7).setY(p2.y + 0.12), cone = new THREE.Mesh(new THREE.ConeGeometry(r, p2.distanceTo(tip), 12), metal);
@@ -323,12 +349,13 @@ export function buildRing(cfg0, mats) {
 
   // ---------- 2. Corps ----------
   const follow = cfg.follow !== false, bendS = (cfg.shankBend || 0) + (style === 'croise' ? 2.4 : style === 'toi-et-moi' ? 1.4 : 0);
-  const W = { droit: [2.0, 2.0, 1.7, 1.7], inverse: [1.8, 2.6, 1.8, 1.6] }[style] || [cfg.bottomW, cfg.topW, cfg.bottomT, cfg.topT];
-  const branches = { fendu: [-1, 1], torsade: [-1, 1], double: [-1, 1] }[style] || [0];
+  const W = { droit: [2.0, 2.0, 1.7, 1.7], inverse: [1.8, 2.6, 1.8, 1.6],
+    bombe: [Math.max(3.2, cfg.bottomW * 1.5), Math.max(6, cfg.topW * 3.2), cfg.bottomT, Math.max(2.6, cfg.topT * 1.6)] }[style] || [cfg.bottomW, cfg.topW, cfg.bottomT, cfg.topT];
+  const branches = { fendu: [-1, 1], torsade: [-1, 1], double: [-1, 1], tresse: [-1, 0, 1], infini: [-1, 1], 'criss-cross': [-1, 1] }[style] || [0];
   // tension : le corps s'ouvre et ses deux bouts montent pincer la pierre au rondiste
   const tens = style === 'tension' ? (() => { const hw = Math.min(G.outline[16].x, -G.outline[48].x) - 0.1; return { th: Math.atan2(hw, G.headY), rEnd: Math.hypot(G.headY, hw) }; })() : null;
-  const shank = [];
-  for (const sgn of branches) {
+  const shank = [], pendant = cfg.jewel === 'pendentif';
+  for (const sgn of pendant ? [] : branches) {   // pendentif : pas de corps, une bélière à la place (plus bas)
     const f = (th0) => {
       const th = Math.atan2(Math.sin(th0), Math.cos(th0));   // angle ramené dans ]-π, π] (corps ouvert en tension)
       const u = 1 - Math.abs(th) / Math.PI, at = Math.abs(th);
@@ -345,6 +372,8 @@ export function buildRing(cfg0, mats) {
         } else b += (C.b - b) * k;
       }
       if (style === 'torsade' || style === 'double') { a = 0.72 + t / 2; b = 0.72 + t / 2; }
+      if (style === 'tresse') { a = 0.58 + t / 2; b = 0.58 + t / 2; }
+      if (style === 'infini' || style === 'criss-cross') { a = 0.7 + t / 2; b = 0.7 + t / 2; }
       if (style === 'epaule') { const inc = [0.32, 0.5, 0.68].reduce((m, s0) => m + smooth((s0 - at) / 0.035 + 0.5), 0); a += 0.16 * inc; b += 0.11 * inc; }   // trois marches de chaque côté
       const w = follow ? smooth(1 - at / 1.2) : 0;
       // courbure en S : nulle au sommet et sous le doigt, maximale vers 60°, sans aucun angle vif
@@ -356,18 +385,38 @@ export function buildRing(cfg0, mats) {
       if (style === 'fendu') { const k = 1 - smooth(at / 1.25); p.r += smooth(1 - at / 0.6) * (G.railY - G.rin - b); p.z += sgn * k * G.outline.reduce((m, q) => Math.max(m, Math.abs(q.z)), 0) * 0.82; }
       if (style === 'torsade') { const A = 0.5, ph = 7 * th; p.z += sgn * A * Math.cos(ph); p.r += sgn * A * 0.7 * Math.sin(ph); }
       if (style === 'double') p.z += sgn * Math.min(1.3, G.lowR * 0.9);
+      // tresse à trois brins : chaque brin passe dessus puis dessous les deux autres (phases décalées d'un tiers)
+      if (style === 'tresse') { const ph = 6 * th + (sgn + 1) * 2 * Math.PI / 3; p.z += 0.95 * Math.sin(ph); p.r += 0.42 * Math.sin(2 * ph); }
+      // infini : deux brins qui se croisent au sommet et forment deux boucles sur le dessus (∞), réunis en dessous
+      if (style === 'infini') { const c = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, th)); p.z += sgn * (1.5 * Math.sin(2 * c) * (1 - smooth((at - 1.3) / 0.4)) + 0.32); p.r += sgn * 0.32 * Math.cos(2 * c) * (1 - smooth((at - 1.3) / 0.4)); }
+      // criss-cross : deux brins en X qui se croisent sur le dessus et dessous, l'un passant sur l'autre
+      if (style === 'criss-cross') { p.z += sgn * 1.35 * Math.sin(th); p.r += sgn * 0.34 * Math.cos(th); }
       if (tens) { const k = smooth(1 - (at - tens.th) / 0.8); p.r += k * (tens.rEnd - G.rin - b); }
       return p;
     };
-    const geo = tens ? sweep(f, cfg.profile, { th0: tens.th, th1: 2 * Math.PI - tens.th, closed: false }) : sweep(f, cfg.profile);
-    add(new THREE.Mesh(geo, metal), ST.shank, 'metal', branches.length > 1 ? `Branche ${shank.length + 1} du corps` : 'Corps', `shank:${shank.length + 1}`);
+    // facetté : profil à six pans et peu de pas le long du tour, chaque pas devient une facette plane
+    const geo = tens ? sweep(f, cfg.profile, { th0: tens.th, th1: 2 * Math.PI - tens.th, closed: false }) : style === 'facette' ? sweep(f, 'facette', { N: 30, M: 6 }) : sweep(f, cfg.profile);
+    add(new THREE.Mesh(geo, style === 'facette' ? mats.facetMetal : metal), ST.shank, 'metal', branches.length > 1 ? `Branche ${shank.length + 1} du corps` : 'Corps', `shank:${shank.length + 1}`);
     shank.push(f);
+  }
+  // ---------- Pendentif (lot 4) : bélière au-dessus du chaton, reliée à son cadre (halo, serti clos ou rail haut) ----------
+  if (pendant && cfg.stage >= ST.shank) {
+    const B = cfg.bail || {}, R = (B.size || 4.4) / 2, rb = Math.max(0.35, (B.thick || 1.2) / 2) + t / 2;
+    let zA, yA;
+    if (G.halos.length) { const h = G.halos[G.halos.length - 1]; zA = Math.min(...h.ring.map(p => p.z)) - G.haloTube * 0.4; yA = h.frameY; }
+    else if (G.bezel) { zA = Math.min(...G.outline.map(p => p.z)) - G.e * 0.5; yA = G.headY - 0.25; }
+    else { zA = Math.min(...G.outline.map(p => p.z)) * 0.82 * (cfg.head?.top || 1); yA = G.railY; }
+    const A = new THREE.Vector3(0, yA, zA).add(G.off), cz = A.z - 0.9 - R - rb * 0.3, C = new THREE.Vector3(0, A.y, cz);
+    target = head;
+    add(rod(A.clone().sub(G.off), new THREE.Vector3(0, A.y, cz + R).sub(G.off), Math.max(0.45, rb * 0.8), metal), ST.shank, 'metal', 'Attache de la bélière', 'shank:bail');
+    add(new THREE.Mesh(new THREE.TorusGeometry(R, rb, 16, 56).rotateY(Math.PI / 2).translate(C.x - G.off.x, C.y - G.off.y, C.z - G.off.z), metal), ST.shank, 'metal', 'Bélière', 'shank:bail');
+    target = group;
   }
   const surf = (f, th) => { const p = f(th), n = new THREE.Vector3(Math.sin(th), Math.cos(th), 0); return { p, n, top: n.clone().multiplyScalar(p.r + p.b).add(new THREE.Vector3(p.dx, p.dy, p.z)) }; };
 
   // ---------- Chatons ajoutés sur le corps (posés sur le corps simple) ----------
   // toi et moi : deux chatons sur les extrémités croisées du corps
-  const sides = style === 'toi-et-moi' && !(cfg.sides || []).length
+  const sides = !shank.length ? [] : style === 'toi-et-moi' && !(cfg.sides || []).length
     ? [{ th: -0.3, d: cfg.center * 0.8, cut: cfg.cut, gem: cfg.gem, label: 'Chaton 1' }, { th: 0.3, d: cfg.center * 0.8, cut: cfg.cut2 || cfg.cut, gem: cfg.gem2 || cfg.gem, label: 'Chaton 2' }]
     : (cfg.sides || []);
   sides.forEach((Sd, k) => {
@@ -396,6 +445,7 @@ export function buildRing(cfg0, mats) {
   (cfg.elements || []).forEach((E, k) => {
     if (ST.motif > cfg.stage) return;
     if (isEngraving(E.type)) { engr.push([E, k]); return; }
+    if (!shank.length && !(E.on === 'plateau' && sg)) return;   // pendentif : pas de corps où poser le motif
     // posé sur le plateau de la chevalière (pierres au détail, motifs) : à plat sur le dessus du plateau,
     // au point (px, z) ; un cylindre de rayon immense enroule le motif sans le courber
     const onPlate = E.on === 'plateau' && sg;
@@ -430,24 +480,32 @@ export function buildRing(cfg0, mats) {
   const acCut = cutById(cfg.accentCut || 'rond');
   const accentGeo = d => { const k = acCut.id + d; if (!geoCache.has(k)) geoCache.set(k, gemGeometry(acCut, d)); return geoCache.get(k); };
   const accentObj = d => mats.stone(accentGeo(d), accent, d);
+  const haloDone = [];                                 // pierres des halos déjà posées (un 2e halo ne touche pas le 1er)
   for (const h of G.halos) {
-    const d = cfg.haloStone, pts = along(h.ring, d + 0.14);
+    // anti-collision : à la pointe d'une poire ou d'une marquise, le contour du halo se resserre ; une pierre qui en
+    // toucherait une autre déjà posée n'est pas posée
+    const d = cfg.haloStone, pts = [];
+    for (const p of along(h.ring, d + 0.14)) if (pts.every(q => q.distanceTo(p) >= d + 0.1) && haloDone.every(q => q.distanceTo(p) >= d + 0.1)) pts.push(p);
+    haloDone.push(...pts);
     target = head;
     pts.forEach((p, i) => {
       const hs = accentObj(d); hs.position.copy(p);
       const q0 = pts[(i + 1) % pts.length]; hs.rotation.y = -Math.atan2(q0.z - p.z, q0.x - p.x);   // princesses / baguettes alignées sur le halo
       add(hs, 3, 'gem', 'Pierre de halo', `halostone:${i}`); stones.push(d);
       const q = pts[(i + 1) % pts.length];
-      add(ball(p.clone().lerp(q, 0.5).setY(h.stoneY + 0.1), 0.22, metal), 3, 'metal', 'Grain de halo', 'halograin');
+      // grain entre deux pierres, ramené sur le contour du halo (une pierre retirée dans un coin éloigne les voisines)
+      const mid = p.clone().lerp(q, 0.5), on = h.ring.reduce((b, r) => (r.distanceToSquared(mid.clone().setY(r.y)) < b.distanceToSquared(mid.clone().setY(b.y)) ? r : b), h.ring[0]);
+      add(ball(on.clone().setY(h.stoneY + 0.1), 0.22, metal), 3, 'metal', 'Grain de halo', 'halograin');
     });
     target = group;
   }
+  const paved = [];                                   // centres des pierres de pavé déjà posées
   const full = style === 'eternite';                  // alliance : tout le tour
   if (cfg.pave || full) {
     const micro = cfg.accent === 'micro', star = cfg.accent === 'etoile', d = micro ? 0.8 : acCut.id === 'baguette' ? cfg.paveStone * 0.6 : cfg.paveStone;
     const step = d + (acCut.id === 'rond' ? 0.1 : 0.02), arc = step / (G.rin + cfg.topT + t);
     const rows = micro ? [-0.42, 0.42] : [0];
-    for (const f of shank.slice(0, style === 'torsade' ? 1 : shank.length)) for (const side of full ? [1] : [-1, 1]) {
+    for (const f of shank.slice(0, style === 'torsade' || style === 'tresse' ? 1 : shank.length)) for (const side of full ? [1] : [-1, 1]) {
       let th = full ? -Math.PI + 0.001 : 0.05;
       if (tens) th = Math.max(th, tens.th + 0.12);
       if (!full) while (th < 1.2) { const q = surf(f, side * th).top; if (Math.hypot(q.x - G.off.x, q.z - G.off.z) - d / 2 > headR + 0.25) break; th += 0.01; }
@@ -458,9 +516,14 @@ export function buildRing(cfg0, mats) {
       list.forEach((th, i) => {
         const { n, top } = surf(f, th);
         for (const zr of rows) {
+          // anti-collision (Drakon « Gems Collisions ») : une pierre qui toucherait une pierre déjà posée
+          // (branches d'un corps fendu qui se rejoignent, deux rangs du micro-pavé) n'est pas posée
+          const at = top.clone().add(new THREE.Vector3(0, 0, zr)).addScaledVector(n, star ? -accentGeo(d).userData.crown - 0.02 : -0.12 * d);
+          if (paved.some(q => q.distanceTo(at) < d + 0.08)) continue;
+          paved.push(at);
           const s = accentObj(d);
           // serti étoilé : pierre affleurante, table au niveau du métal
-          s.position.copy(top).add(new THREE.Vector3(0, 0, zr)).addScaledVector(n, star ? -accentGeo(d).userData.crown - 0.02 : -0.12 * d); s.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n);
+          s.position.copy(at); s.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n);
           add(s, 3, 'gem', 'Pierre d’accompagnement', `pavestone:${stones.length}`); stones.push(d);
           if (star) {                                     // métal rabattu autour de la pierre + 6 rayons gravés
             const half = surf(f, th).p.a;                 // demi-largeur du corps ici : les rayons restent dans le métal
@@ -494,17 +557,56 @@ export function buildRing(cfg0, mats) {
       }
     }
   }
+  // ---------- Évidement intérieur (Drakon « Hollow Ring ») : moins de métal, parois d'épaisseur choisie ----------
+  // Un canal ouvert côté doigt est creusé dans le corps (et sous le plateau d'une chevalière), en gardant la paroi
+  // e sur le dessus et les côtés ; pas sous le chaton d'une bague (il y prend appui), seulement là où le corps est assez épais.
+  let hollowed = 0;
+  if (cfg.hollow?.on && engraveReady() && cfg.stage >= ST.shank) {
+    const e = Math.max(0.5, cfg.hollow.wall || 0.8), lim = mode === 'chevaliere' ? 0.04 : 0.55;
+    group.updateMatrixWorld(true);
+    shank.forEach((f, bi) => {
+      const ok = th => { const p = f(th); return p.b - e >= 0.25 && p.a - e >= 0.25; };
+      // toutes les plages d'angles où le corps est assez épais et large (dessous d'une bague, épaules d'une chevalière…)
+      const segs = []; let cur = null;
+      for (let th = lim; th <= 2 * Math.PI - lim + 1e-9; th += 0.02) {
+        if (ok(th)) { if (!cur) cur = [th, th]; else cur[1] = th; } else if (cur) { segs.push(cur); cur = null; }
+      }
+      if (cur) segs.push(cur);
+      const ranges = segs.filter(([x, y]) => y - x >= 0.3);
+      if (!ranges.length) return;
+      // chambre : le profil du corps rentré de e partout (parois égales), puis une fente qui l'ouvre côté doigt
+      // (assez étroite pour garder e de métal là où le profil s'arrondit vers l'intérieur)
+      const eTop = th => e + (mode === 'chevaliere' ? Math.max(0, 1.3 - e) * smooth(1 - Math.abs(Math.atan2(Math.sin(th), Math.cos(th))) / 0.7) : 0);   // dessus du plateau plus épais (gravure)
+      const room = th => { const p = f(th); return { ...p, a: p.a - e, b: Math.max(0.1, p.b - eTop(th)) }; };
+      const slot = th => { const p = f(th), inner = p.r - p.b - 0.6; return { ...p, a: Math.max(0.12, 0.45 * (p.a - e)), b: (p.r - inner) / 2, r: (p.r + inner) / 2 }; };
+      try {
+        // tout le tour possible (chevalière massive) : chambre fermée sur elle-même, sans cloison sous le plateau
+        const full = mode === 'chevaliere' && ranges.length === 1 && ranges[0][0] <= lim + 0.03 && ranges[0][1] >= 2 * Math.PI - lim - 0.03;
+        const opts = full ? [{ N: 200, M: 24 }] : ranges.map(([x, y]) => ({ th0: x, th1: y, closed: false, N: Math.max(24, Math.round((y - x) * 45)), M: 24 }));
+        const cutter = CSGunion(opts.flatMap(opt => [solidOf(sweep(room, cfg.profile, opt)), solidOf(sweep(slot, 'carre', opt))])), key = 'hollow' + JSON.stringify([e, ranges, bi]);
+        for (const p of parts) {
+          if (p.kind !== 'metal' || !(p.tag === `shank:${bi + 1}` || p.tag === 'plateau')) continue;
+          p.mesh.updateWorldMatrix(true, false);
+          const mw = p.mesh.matrixWorld.clone(), out = carve(p.mesh.geometry.clone().applyMatrix4(mw), cutter, key);
+          if (out) { p.mesh.geometry = out.applyMatrix4(mw.invert()); hollowed++; }
+        }
+        free(cutter);
+      } catch (err) { /* évidement impossible ici : la bague reste pleine */ }
+    });
+  }
+
   // ---------- Gravures : calque d'aperçu, puis incrustation réelle (« Graver ») ----------
   group.updateMatrixWorld(true);
   for (const [E, k] of engr) {
     if (!engraveReady()) break;                         // moteur booléen pas encore chargé : la vue sera reconstruite
     const on = E.on || (sg ? 'plateau' : 'anneau'), tag = `elem:${k + 1}`, name = E.label || (E.type === 'texte' ? 'Texte gravé' : 'Gravure');
+    if (!shank.length && on !== 'plateau') continue;
     const S0 = on === 'plateau' && sg ? { kind: 'plateau', y: sg.yTop, M: head.matrixWorld, fit: [2 * (sg.W2 - sg.bev) * 0.9, 2 * (sg.L2 - sg.bev) * 0.9] } : { kind: on === 'interieur' ? 'interieur' : 'anneau', f: shank[0], profile: cfg.profile };
     const frame = S0.kind === 'plateau' ? sg.frameOutline : null, picked = sel.some(s => tag === s || tag.startsWith(s + ':'));
-    const calque = () => { const c = engraveSolid(E, S0, 'calque', frame); if (c) add(new THREE.Mesh(c.geo(), mats.calque || mats.sel), ST.motif, 'calque', name, tag); };
+    const calque = () => { const c = engraveSolid(E, S0, 'calque', frame); if (c) { add(new THREE.Mesh(c.geo(), mats.calque || mats.sel), ST.motif, 'calque', name, tag); free(c.man); } };
     try {
       if (!E.engraved) { calque(); continue; }
-      if (E.relief) { const r = engraveSolid(E, S0, 'relief', frame); if (r) add(new THREE.Mesh(r.geo(), metal), ST.motif, 'metal', name, tag); continue; }
+      if (E.relief) { const r = engraveSolid(E, S0, 'relief', frame); if (r) { add(new THREE.Mesh(r.geo(), metal), ST.motif, 'metal', name, tag); free(r.man); } continue; }
       const cut = engraveSolid(E, S0, 'creux', frame); if (!cut) continue;
       const bb = cut.man.boundingBox(), box = new THREE.Box3(new THREE.Vector3(...bb.min), new THREE.Vector3(...bb.max));
       let done = 0;
@@ -515,11 +617,12 @@ export function buildRing(cfg0, mats) {
         if (!g.boundingBox.intersectsBox(box)) continue;
         const out = carve(g, cut.man, JSON.stringify([E, S0.y, S0.M && S0.M.elements, cfg.profile])); if (out) { p.mesh.geometry = out.applyMatrix4(mw.invert()); done++; }
       }
+      free(cut.man);
       if (!done || picked) calque();                    // rien à creuser ici (gravure hors du métal) ou gravure sélectionnée : on la montre
     } catch (e) { calque(); }
   }
   group.updateMatrixWorld(true);
-  return { group, parts, stones, G, head, headR, mode, splitGap: style === 'fendu' ? 2 * G.outline.reduce((m, q) => Math.max(m, Math.abs(q.z)), 0) * 0.82 : 0 };
+  return { group, parts, stones, G, head, headR, mode, hollowed, splitGap: style === 'fendu' ? 2 * G.outline.reduce((m, q) => Math.max(m, Math.abs(q.z)), 0) * 0.82 : 0 };
 }
 // ---------- Contrôle des liaisons (sur les maillages réels) ----------
 function worldBVH(mesh) {

@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -243,6 +245,8 @@ fun ReportScreen(project: Project, catalog: Catalog, report: Report?, error: Str
                 Check(true, "Maillage étanche pour l’impression", "Métal fusionné en un seul solide · ${report.triangles} triangles")
                 Check(report.topT >= 1.2, "Épaisseur du corps sous la tête", "${fmt(report.topT)} mm (minimum conseillé 1,20)")
                 Check(report.prongD >= 0.7, "Diamètre des griffes", "${fmt(report.prongD)} mm (minimum conseillé 0,70)")
+                report.gemGap?.let { g -> Check(report.gemCollisions == 0, "Écart entre pierres", if (report.gemCollisions == 0) "${fmt(g)} mm au plus serré" else "${report.gemCollisions} paire(s) de pierres se touchent (${fmt(g)} mm)") }
+                if (report.seats && report.stones.isNotEmpty()) Check(report.pieces <= 1, "Sièges et trous sous les pierres", if (report.pieces <= 1) "Creusés dans le métal (poids et fichier d’impression)" else "Le métal se coupe en ${report.pieces} morceaux une fois les sièges creusés : à revoir")
             }
             Card("Chiffrage indicatif") {
                 if (lines.any { it.key in Pricing.goldFineness }) {
@@ -340,7 +344,8 @@ fun DimensionedView(v: OrthoView) {
 // ---------------- Rendu ----------------
 
 @Composable
-fun RenderScreen(project: Project, catalog: Catalog, image: ByteArray?, ambiance: String, onAmbiance: (String) -> Unit, onBack: () -> Unit, onShare: () -> Unit) {
+fun RenderScreen(project: Project, catalog: Catalog, image: ByteArray?, ambiance: String, onAmbiance: (String) -> Unit, onBack: () -> Unit,
+                 videoMsg: String? = null, onVideo: () -> Unit = {}, onShare: () -> Unit) {
     val r = project.ring
     Column(Modifier.fillMaxSize().background(C.bg)) {
         TopBar("Rendu", "${catalog.summary(r).substringBefore(" · ")} · ${catalog.metal(r.str("metal", "jaune")).label}", onBack)
@@ -352,6 +357,11 @@ fun RenderScreen(project: Project, catalog: Catalog, image: ByteArray?, ambiance
             Chips(listOf("studio" to "Studio", "jour" to "Lumière du jour", "bougie" to "Bougie", "clair" to "Fond clair"), ambiance, onAmbiance)
             Gap(12)
             GoldButton("Envoyer l’image à la cliente", enabled = image != null, onClick = onShare)
+            Gap(8)
+            // vidéo 360° (lot 5) : 2 tours de 4 s, format carré pour Instagram et TikTok
+            val busy = videoMsg != null && !videoMsg.startsWith("Vidéo")
+            GoldButton(if (busy) videoMsg!! else "Vidéo 360° (Instagram, TikTok)", enabled = image != null && !busy, onClick = onVideo)
+            if (videoMsg != null && !busy) Text(videoMsg, color = if (videoMsg.contains("impossible")) C.err else C.text2, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
         }
     }
 }
@@ -359,7 +369,7 @@ fun RenderScreen(project: Project, catalog: Catalog, image: ByteArray?, ambiance
 // ---------------- Export ----------------
 
 @Composable
-fun ExportScreen(project: Project, busy: Boolean, last: String?, shrink: Boolean, sprue: Boolean, onShrink: (Boolean) -> Unit, onSprue: (Boolean) -> Unit,
+fun ExportScreen(project: Project, busy: Boolean, last: String?, shrink: Boolean, sprue: Boolean, onShrink: (Boolean) -> Unit, onSprue: (Boolean) -> Unit, seats: Boolean, onSeats: (Boolean) -> Unit,
                  onBack: () -> Unit, onMesh: (String) -> Unit, onPdf: () -> Unit, onViews: () -> Unit) {
     Column(Modifier.fillMaxSize().background(C.bg)) {
         TopBar("Exporter", project.name, onBack)
@@ -371,7 +381,8 @@ fun ExportScreen(project: Project, busy: Boolean, last: String?, shrink: Boolean
             Gap(6)
             Text("Voir les vues cotées à l’écran", color = C.gold2, fontSize = 13.sp, modifier = Modifier.clickable(onClick = onViews).padding(vertical = 6.dp))
             Label("Impression 3D (cire ou résine)")
-            Text("Métal seul, fusionné en un seul solide étanche, en millimètres. Les sièges des pierres restent dans le métal.", color = C.text2, fontSize = 13.sp)
+            Text("Métal seul, fusionné en un seul solide étanche, en millimètres.", color = C.text2, fontSize = 13.sp)
+            Toggle("Sièges et trous de dégagement sous les pierres", seats, "Le métal est creusé au rondiste de chaque pierre, puis percé dessous (lumière, nettoyage) — compté aussi dans le poids", onSeats)
             Toggle("Compensation du retrait de fonte", shrink, "+1,5 % sur toutes les cotes (à confirmer avec le fondeur selon l’alliage)", onShrink)
             Toggle("Ajouter une tige de coulée", sprue, "Sous le corps, Ø 2,5 mm × 8 mm", onSprue)
             Gap(8)
@@ -382,6 +393,32 @@ fun ExportScreen(project: Project, busy: Boolean, last: String?, shrink: Boolean
             GoldButton("OBJ — logiciels de modélisation", enabled = !busy) { onMesh("obj") }
             if (last != null) Text(last, color = if (last.contains("impossible")) C.err else C.ok, fontSize = 12.5.sp, modifier = Modifier.padding(top = 10.dp))
             Gap(24)
+        }
+    }
+}
+
+/** Ma bibliothèque : éléments, chatons et compositions gardés ; toucher pour reposer sur la création en cours. */
+@Composable
+fun LibraryScreen(onBack: () -> Unit, onPick: (fr.gemsofrod.cad.LibraryEntry) -> Unit) {
+    val ctx = LocalContext.current
+    var list by remember { mutableStateOf(fr.gemsofrod.cad.Library.all(ctx)) }
+    Column(Modifier.fillMaxSize().background(C.bg)) {
+        TopBar("Ma bibliothèque", "${list.size} élément${if (list.size > 1) "s" else ""} gardé${if (list.size > 1) "s" else ""}", onBack)
+        if (list.isEmpty()) Text("Rien pour l’instant. Sur un élément, un chaton ou une composition : « Garder dans ma bibliothèque ».", color = C.text2, fontSize = 13.sp, modifier = Modifier.padding(18.dp))
+        LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(list, key = { it.id }) { e ->
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(C.panel).clickable { onPick(e) }.padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val thumb = when (e.kind) { "element" -> e.data.optString("type").let { t -> Thumbs.get(ctx, if (t == "gravure") "gravures" else "motifs", if (t == "gravure") e.data.optString("pattern") else t) }; else -> null }
+                    thumb?.let { Image(it.asImageBitmap(), null, Modifier.size(42.dp, 36.dp).clip(RoundedCornerShape(6.dp))) }
+                    Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                        Text(e.name, color = C.text, fontSize = 14.sp)
+                        Text(e.kindLabel + " · " + java.text.SimpleDateFormat("d MMM yyyy", java.util.Locale.FRANCE).format(java.util.Date(e.created)), color = C.text2, fontSize = 11.5.sp)
+                    }
+                    Box(Modifier.size(38.dp).clip(CircleShape).clickable { fr.gemsofrod.cad.Library.delete(ctx, e.id); list = fr.gemsofrod.cad.Library.all(ctx) }, contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.Delete, "Supprimer", tint = C.text2, modifier = Modifier.size(19.dp))
+                    }
+                }
+            }
         }
     }
 }

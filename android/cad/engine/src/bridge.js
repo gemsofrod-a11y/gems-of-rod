@@ -7,7 +7,8 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import Module from 'manifold-3d';
 import { buildRing, makeView, checkLinks, DEFAULT, METALS, geometryOf, prongPlan, rotQ } from './ring.js';
 import { setCSG } from './motifs.js';
-import { isEngraving } from './engrave.js';
+import { isEngraving, free } from './engrave.js';
+import { gemSeats, gemGaps, seatCutters, thicknessOf, thicknessColor } from './fab.js';
 import { gemById } from './gems.js';
 import { cutById } from './cuts.js';
 
@@ -19,7 +20,7 @@ let framed = false, v = null, ring = null, metalKey = null, camera, controls, gi
 let manifold = null;
 // La fusion (WASM) se charge en parallèle : le rapport et l'export l'attendent au lieu d'échouer.
 // Dès qu'elle est prête, elle sert aussi à graver la chevalière en creux (on reconstruit la vue).
-const manifoldReady = Module({ locateFile: f => f }).then(m => { m.setup(); manifold = m; setCSG(m); if (ring && (cfg.mode === 'chevaliere' || (cfg.elements || []).some(e => isEngraving(e.type)))) rebuild({ check: false }); return m; });
+const manifoldReady = Module({ locateFile: f => f }).then(m => { m.setup(); manifold = m; setCSG(m); if (ring && (cfg.mode === 'chevaliere' || cfg.hollow?.on || view.thickness || (cfg.elements || []).some(e => isEngraving(e.type)))) rebuild(); return m; });
 manifoldReady.catch(e => send('onError', 'fusion du métal indisponible : ' + e));
 
 const canvasHost = () => document.getElementById('view');
@@ -56,13 +57,18 @@ function rebuild({ check = true } = {}) {
   // cotes utiles à l'outil Mesurer : encombrement, largeur et hauteur de la tête au-dessus du doigt
   const state = { parts: ring.parts.length, stones: counts, rin: G.rin, headY: G.headY, splitGap: ring.splitGap, checking: check,
     size: [sz.x, sz.y, sz.z], headWidth: cfg.noHead ? 0 : 2 * G.outerR, headHeight: box.max.y - G.rin,
-    prongs: prongPlan(G.S.cut.id, cfg.setting, cfg.prongs) };
+    prongs: prongPlan(G.S.cut.id, cfg.setting, cfg.prongs), hollowed: ring.hollowed || 0 };
   send('onState', state);
   if (check) { clearTimeout(linkTimer); linkTimer = setTimeout(() => {
     const L = checkLinks(ring.parts);
     L.floating.forEach(p => { p.mesh.material = v.mats.float; });
+    // pierres qui se touchent ou se chevauchent (moins de 0,08 mm) : en rouge, comme une pièce flottante
+    const seats = gemSeats(ring.parts), gaps = gemGaps(seats);
+    gaps.pairs.forEach(([i, j]) => { seats[i].part.mesh.material = v.mats.float; seats[j].part.mesh.material = v.mats.float; });
+    const thick = view.thickness && manifold ? thicknessOverlay() : null;
     dirty = true;
-    send('onState', { ...state, checking: false, total: L.total, floating: [...new Set(L.floating.map(p => p.name))], floatingCount: L.floating.length });
+    send('onState', { ...state, checking: false, total: L.total, floating: [...new Set(L.floating.map(p => p.name))], floatingCount: L.floating.length,
+      gemGap: gaps.min, gemCollisions: gaps.pairs.length, thickness: thick });
   }, 30); }
 }
 function dispose(o) { o.traverse(m => { if (m.isMesh && m.geometry && !m.geometry.userData.planes) m.geometry.dispose(); }); }
@@ -198,7 +204,24 @@ function placeGizmo() {
 }
 
 // ---------- Fusion du métal en un seul solide (export, poids exact) ----------
-function metalSolid({ shrink = 0, sprue = false, only = null } = {}) {
+// Carte des épaisseurs : le métal fusionné (sièges compris) coloré sommet par sommet, à la place du métal poli.
+function thicknessOverlay() {
+  try {
+    const u = metalSolid({ seats: cfg.seats !== false }), mesh = u.getMesh(), np = mesh.numProp, pos = new Float32Array(mesh.numVert * 3); free(u);
+    for (let i = 0; i < mesh.numVert; i++) for (let k = 0; k < 3; k++) pos[3 * i + k] = mesh.vertProperties[i * np + k];
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(mesh.triVerts), 1)); g.computeVertexNormals();
+    const t = thicknessOf(g), col = new Float32Array(t.length * 3), min = view.minThick || 0.6;
+    t.forEach((x, i) => { const c = thicknessColor(x, min); col[3 * i] = c.r; col[3 * i + 1] = c.g; col[3 * i + 2] = c.b; });
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    // couleurs franches, sans reflets du studio
+    const over = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, toneMapped: false, emissive: 0x222222 }));
+    ring.parts.forEach(p => { if (p.kind === 'metal') p.mesh.visible = false; });
+    ring.group.add(over);
+    const sorted = Array.from(t).filter(x => x < 9).sort((a, b) => a - b), thin = sorted.filter(x => x < min).length;
+    return { min: sorted[Math.floor(sorted.length * 0.005)] ?? null, thinShare: sorted.length ? thin / sorted.length : 0, limit: min };
+  } catch (e) { return null; }
+}
+function metalSolid({ shrink = 0, sprue = false, only = null, seats = false } = {}) {
   const { Manifold, Mesh } = manifold, list = [];
   const add = geo => {
     const p = geo.attributes.position, tri = geo.index ? new Uint32Array(geo.index.array) : Uint32Array.from({ length: p.count }, (_, i) => i);
@@ -208,8 +231,10 @@ function metalSolid({ shrink = 0, sprue = false, only = null } = {}) {
   if (sprue) {                                       // tige de coulée Ø 2,5 mm sous le corps
     const y = -ring.G.rin - 0.4, c = new THREE.CylinderGeometry(1.25, 1.25, 8, 24); c.translate(0, y - 4, 0); add(c);
   }
-  let u = Manifold.union(list);
-  if (shrink) u = u.scale([1 + shrink, 1 + shrink, 1 + shrink]);
+  // chaque solide intermédiaire est libéré (mémoire WASM) ; l'appelant libère le résultat
+  let u = Manifold.union(list); free(...list);
+  if (seats) { const c = seatCutters(manifold, gemSeats(ring.parts)); if (c) { const v = u.subtract(c); free(u, c); u = v; } }   // sièges et trous de dégagement sous les pierres
+  if (shrink) { const v = u.scale([1 + shrink, 1 + shrink, 1 + shrink]); free(u); u = v; }
   return u;
 }
 function solidToStl(u) {
@@ -235,12 +260,12 @@ function solidToObj(u) {
 const b64 = buf => { const u8 = new Uint8Array(buf); let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
 
 // ---------- Images (rendu, vignettes, vues cotées) ----------
-function snapshot(w, h, cam, amb = view.ambiance) {
+function snapshot(w, h, cam, amb = view.ambiance, jpeg = false) {
   const old = v.r.getPixelRatio(); v.r.setPixelRatio(1); v.r.setSize(w, h, false);
   const c = cam || camera.clone(); c.aspect = w / h; c.updateProjectionMatrix();
   const giz = gizmo && gizmo.group.visible; if (gizmo) gizmo.group.visible = false;
   applyAmbiance(amb); v.r.render(v.scene, c);
-  const url = v.r.domElement.toDataURL('image/png');
+  const url = jpeg ? v.r.domElement.toDataURL('image/jpeg', 0.9) : v.r.domElement.toDataURL('image/png');
   if (gizmo) gizmo.group.visible = giz; v.r.setPixelRatio(old); dirty = true;
   return url.split(',')[1];
 }
@@ -288,7 +313,8 @@ function orthoViews() {
 
 // ---------- API appelée par l'app ----------
 window.cad = {
-  load(json) { const o = JSON.parse(json); cfg = { ...DEFAULT, ...o.cfg }; view = { ...view, ...(o.view || {}) }; rebuild(); if (!framed) { framed = true; this.camera('iso'); } },
+  // carte des épaisseurs : seulement quand l'app la demande (pas de reste d'un écran précédent)
+  load(json) { const o = JSON.parse(json); cfg = { ...DEFAULT, ...o.cfg }; view = { ...view, ...(o.view || {}), thickness: !!(o.view || {}).thickness }; rebuild(); if (!framed) { framed = true; this.camera('iso'); } },
   setView(json) { view = { ...view, ...JSON.parse(json) }; if (ring) { rebuild({ check: false }); } },
   camera(preset) {
     // Direction de la vue, puis cadrage sur ce qui est réellement construit (à l'étape Chaton, la tête seule).
@@ -303,31 +329,52 @@ window.cad = {
   report() { manifoldReady.then(() => this._report(), e => send('onError', 'rapport : ' + e)); },
   _report() {
     try {
-      const L = checkLinks(ring.parts), u = metalSolid(), vol = u.volume(), m = METALS[cfg.metal] || METALS.jaune;
+      const L = checkLinks(ring.parts), u = metalSolid({ seats: cfg.seats !== false }), vol = u.volume(), m = METALS[cfg.metal] || METALS.jaune;
       // plusieurs métaux : le volume fusionné est réparti selon le volume de chaque métal (les soudures se recouvrent un peu)
       const byMetal = {};
       for (const p of ring.parts) if (p.kind === 'metal') { const k = p.metal || cfg.metal; byMetal[k] = byMetal[k] || []; byMetal[k].push(p); }
-      const keys = Object.keys(byMetal), share = keys.length > 1 ? keys.map(k => { try { return metalSolid({ only: byMetal[k] }).volume(); } catch (e) { return 0; } }) : [vol];
+      const keys = Object.keys(byMetal), share = keys.length > 1 ? keys.map(k => { try { const x = metalSolid({ only: byMetal[k], seats: cfg.seats !== false }), vk = x.volume(); free(x); return vk; } catch (e) { return 0; } }) : [vol];
       if (!share.some(v => v > 0)) share.fill(1);   // repli : parts égales plutôt qu'un rapport en erreur
       const tot = share.reduce((a, b) => a + b, 0);
       const metals = keys.map((k, i) => { const M = METALS[k] || m, v2 = vol * share[i] / tot; return { key: k, label: M.label, volume: v2, grams: v2 / 1000 * M.density }; });
       const grams = metals.reduce((a, b) => a + b.grams, 0);
       const stones = {}; ring.parts.filter(p => p.kind === 'gem').forEach(p => { const k = p.name; stones[k] = (stones[k] || 0) + 1; });
-      send('onReport', { volume: vol, grams, density: m.density, metal: metals.length > 1 ? metals.map(x => x.label).join(' + ') : (METALS[keys[0]] || m).label, metals, watertight: true, triangles: u.numTri(),
+      const gg = gemGaps(gemSeats(ring.parts)); let pieces = 1; try { const parts = u.decompose(); pieces = parts.length; free(...parts); } catch (e) { /* ancienne version */ }
+      send('onReport', { gemGap: gg.min, gemCollisions: gg.pairs.length, pieces, seats: cfg.seats !== false, volume: vol, grams, density: m.density, metal: metals.length > 1 ? metals.map(x => x.label).join(' + ') : (METALS[keys[0]] || m).label, metals, watertight: true, triangles: u.numTri(),
         parts: L.total, floating: [...new Set(L.floating.map(p => p.name))], stones: ring.stones, topT: cfg.topT + (cfg.thick || 0), prongD: 2 * ((cfg.head?.prongR || 0.36) + (cfg.thick || 0) / 2) });
+      free(u);
     } catch (e) { send('onError', 'rapport : ' + e); }
   },
   exportStl(json) { manifoldReady.then(() => this._exportStl(json), e => send('onError', 'export : ' + e)); },
   _exportStl(json) {
     try {
-      const o = JSON.parse(json || '{}'), u = metalSolid({ shrink: o.shrink ? 0.015 : 0, sprue: !!o.sprue }), format = o.format || 'stl';
+      const o = JSON.parse(json || '{}'), u = metalSolid({ shrink: o.shrink ? 0.015 : 0, sprue: !!o.sprue, seats: cfg.seats !== false }), format = o.format || 'stl';
       // STL binaire, ou OBJ (texte) : l'app en fait aussi le 3MF (archive zip) attendu par les imprimantes résine récentes
       if (format === 'stl') send('onFile', { kind: 'stl', format, data: b64(solidToStl(u)), triangles: u.numTri(), volume: u.volume() });
       else send('onFile', { kind: 'mesh', format, data: b64(solidToObj(u)), triangles: u.numTri(), volume: u.volume() });
+      free(u);
     }
     catch (e) { send('onError', 'export : ' + e); }
   },
   render(json) { const o = JSON.parse(json || '{}'), w = o.w || 1080, h = o.h || 1350; send('onFile', { kind: 'png', purpose: o.purpose || 'rendu', data: snapshot(w, h, fitCamera(w / h), o.ambiance || view.ambiance) }); },
   views() { try { send('onViews', orthoViews()); } catch (e) { send('onError', 'vues : ' + e); } },
+  // Vidéo 360° (lot 5, d'après Drakon « Render & Animation ») : la bague tourne sur elle-même, une image par pas
+  // d'angle, envoyée à l'app au fur et à mesure (l'app assemble le MP4). Cadrage du rendu, un peu plus large pour que
+  // rien ne sorte de l'image en tournant.
+  turntable(json) {
+    try {
+      const o = JSON.parse(json || '{}'), w = o.w || 720, h = o.h || 720, n = o.frames || 120, amb = o.ambiance || view.ambiance;
+      const base = fitCamera(w / h, 0.72), box = new THREE.Box3().setFromObject(ring.group), c = box.getCenter(new THREE.Vector3());
+      const rel = base.position.clone().sub(c);
+      let i = 0;
+      const step = () => {
+        const a = i / n * 2 * Math.PI, cam = base.clone();
+        cam.position.copy(c).add(rel.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), a)); cam.lookAt(c); cam.updateProjectionMatrix();
+        send('onFile', { kind: 'frame', index: i, total: n, w, h, data: snapshot(w, h, cam, amb, true) });
+        if (++i < n) setTimeout(step, 0);
+      };
+      step();
+    } catch (e) { send('onError', 'vidéo : ' + e); }
+  },
 };
 send('onReady', { version: 1 });

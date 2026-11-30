@@ -11,6 +11,7 @@ on:
       - "android/cad/**"
       - ".github/workflows/cad-apk.yml"
       - ".github/scripts/cad-screens.sh"
+      - "android/gradle.properties"
   workflow_dispatch: {}
 
 permissions:

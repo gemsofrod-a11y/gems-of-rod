@@ -53,13 +53,15 @@ import kotlin.math.abs
 internal fun StagePanel(m: EditorModel, cat: Catalog, state: EngineState, onPicker: (String) -> Unit) {
     when (m.ring.mode to m.stage) {
         "chevaliere" to 1 -> PlateauPanel(m, cat)
-        "chevaliere" to 2 -> { SignetBody(m, cat); CorpsPanel(m, cat, onPicker, withSides = false) }
+        "chevaliere" to 2 -> { SignetBody(m, cat); CorpsPanel(m, cat, onPicker, withSides = false, state = state) }
         "chevaliere" to 3 -> { FacePanel(m, cat, onPicker); EngravePanel(m, cat, onPicker); OrnamentStones(m, cat, onPicker); ElementsPanel(m, cat, withChatons = false, onPicker) }
-        "libre" to 1 -> { Text("Commencez par l’anneau : style, profil, tour de doigt. Les éléments se posent dessus à l’étape suivante.", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp)); CorpsPanel(m, cat, onPicker, withSides = false) }
+        "libre" to 1 -> { Text("Commencez par l’anneau : style, profil, tour de doigt. Les éléments se posent dessus à l’étape suivante.", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp)); CorpsPanel(m, cat, onPicker, withSides = false, state = state) }
         "libre" to 2 -> ElementsPanel(m, cat, withChatons = true, onPicker)
         "libre" to 3 -> { OrnamentStones(m, cat, onPicker); EngravePanel(m, cat, onPicker); Label("Pavé automatique (facultatif)"); DecorPanel(m, cat, onPicker) }
         "bague" to 1 -> ChatonPanel(m, cat, state, onPicker)
-        "bague" to 2 -> CorpsPanel(m, cat, onPicker)
+        "bague" to 2 -> if (m.ring.jewel == "pendentif") BailPanel(m) else CorpsPanel(m, cat, onPicker, state = state)
+        "bague" to 3 -> if (m.ring.jewel == "pendentif") { Text("Pendentif : halo et pierre se règlent à l’étape Chaton ; gravures sur un plateau ou un anneau seulement.", color = C.text2, fontSize = 12.sp); Label("Métal"); Chips(cat.metals.map { it.id to it.label }, m.ring.str("metal", "jaune")) { m.edit(m.ring.with("metal", it)) } }
+            else { DecorPanel(m, cat, onPicker); OrnamentStones(m, cat, onPicker); EngravePanel(m, cat, onPicker); ElementsPanel(m, cat, withChatons = false, onPicker) }
         else -> { DecorPanel(m, cat, onPicker); OrnamentStones(m, cat, onPicker); EngravePanel(m, cat, onPicker); ElementsPanel(m, cat, withChatons = false, onPicker) }
     }
 }
@@ -108,7 +110,7 @@ internal fun SelectionPanel(m: EditorModel, cat: Catalog, state: EngineState, on
 // ---------------- Motifs ----------------
 
 /** Angle libre sur l'anneau pour un nouvel élément : sommet, puis de part et d'autre. */
-private fun freeAngle(r: Ring): Double {
+internal fun freeAngle(r: Ring): Double {
     val used = r.elements.map { it.optDouble("th", 0.0) } + r.sides.map { it.optDouble("th", 0.0) } + if (r.mode == "bague") listOf(0.0) else emptyList()
     val tries = listOf(0.0, 0.45, -0.45, 0.9, -0.9, 1.35, -1.35, 1.8, -1.8, 2.3, -2.3, PI)
     return tries.firstOrNull { t -> used.none { abs(it - t) < 0.3 } } ?: (used.maxOrNull() ?: 0.0) + 0.4
@@ -124,6 +126,7 @@ internal fun ElementsPanel(m: EditorModel, cat: Catalog, withChatons: Boolean, o
         Text("  Ajouter un élément (${cat.motifs.size} motifs)", color = Color(0xFF1A1408), fontSize = 14.sp)
     }
     if (withChatons) AddChatons(m)
+    LibraryRow(m, onPicker)
     val shown = r.elements.withIndex().filter { !isEngraving(it.value.optString("type")) }
     if (shown.isEmpty() && r.sides.isEmpty()) Text("Aucun élément posé. Touchez « Ajouter un élément », choisissez une feuille, une fleur… puis placez-la avec les flèches.", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
     else {
@@ -199,6 +202,23 @@ internal fun ElementEditor(m: EditorModel, cat: Catalog, onPicker: (String) -> U
         Label("Taille de la pierre")
         Chips(listOf("rond", "princesse", "ovale", "poire", "marquise", "coeur", "baguette", "emeraude").map { it to cat.cut(it).label }, e.optString("cut", "rond")) { m.edit(m.ring.withElement(k, "cut", it)) }
         if (mo.id == "rang-pierres") ValueSlider("Nombre de pierres", e.num("count", 5.0), 1.0..15.0, "", 0, step = 1.0) { m.edit(m.ring.withElement(k, "count", it.toInt())) }
+        // lot 3 (d'après Drakon) : rang qui suit un tracé, pavé de surface, micro-cluster
+        if (mo.id == "pierre-rang-onde") {
+            ValueSlider("Nombre de pierres", e.num("count", 9.0), 2.0..25.0, "", 0, step = 1.0) { m.edit(m.ring.withElement(k, "count", it.toInt())) }
+            ValueSlider("Largeur de la dernière pierre (dégradé)", e.num("sizeEnd", e.num("size", 1.4)), 0.8..6.0, "mm", step = 0.05) { m.edit(m.ring.withElement(k, "sizeEnd", it)) }
+            ValueSlider("Ondulation le long du doigt", e.num("wave", 0.8), 0.0..3.0, "mm", step = 0.05) { m.edit(m.ring.withElement(k, "wave", it)) }
+            ValueSlider("Nombre d’ondes", e.num("waves", 1.0), 0.5..4.0, "", 1, step = 0.5) { m.edit(m.ring.withElement(k, "waves", it)) }
+        }
+        if (mo.id == "pierre-pave") {
+            Label("Forme du pavé"); Chips(listOf("ovale" to "Ovale", "rectangle" to "Rectangle"), e.optString("shape", "ovale")) { m.edit(m.ring.withElement(k, "shape", it)) }
+            ValueSlider("Largeur couverte", e.num("width", 6.0), 2.0..18.0, "mm", 1, step = 0.1) { m.edit(m.ring.withElement(k, "width", it)) }
+            ValueSlider("Longueur couverte (le long du doigt)", e.num("length", 6.0), 2.0..20.0, "mm", 1, step = 0.1) { m.edit(m.ring.withElement(k, "length", it)) }
+            Text("Pierres en quinconce, au ras du métal, tenues par un grain entre trois pierres ; jamais deux pierres qui se touchent.", color = C.text2, fontSize = 11.5.sp)
+        }
+        if (mo.id == "pierre-cluster") {
+            ValueSlider("Pierres de la couronne", e.num("sizeRing", 1.0), 0.6..3.0, "mm", step = 0.05) { m.edit(m.ring.withElement(k, "sizeRing", it)) }
+            ValueSlider("Nombre (au plus)", e.num("count", 8.0), 5.0..16.0, "", 0, step = 1.0) { m.edit(m.ring.withElement(k, "count", it.toInt())) }
+        }
     }
     ElementPlacement(m, k)
     ElementSize(m, k)
@@ -220,6 +240,7 @@ internal fun ElementEditor(m: EditorModel, cat: Catalog, onPicker: (String) -> U
     }
     Row(Modifier.padding(top = 10.dp)) { Chip("+ Ajouter un élément", false) { onPicker("motif") } }
     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        KeepChip("element", e.optString("label").ifBlank { mo.label }, e)
         Chip("Dupliquer en symétrie", false) {
             // vraie symétrie : position et angle opposés, et motif retourné (une feuille qui penche à gauche penchera à droite)
             val c = JSONObject(e.toString()).put("th", -e.num("th", 0.0)).put("rot", 180 - e.num("rot", 0.0)).put("mirror", !e.optBoolean("mirror")).put("label", e.optString("label") + " (symétrie)")
@@ -247,7 +268,7 @@ internal fun ElementPlacement(m: EditorModel, k: Int) {
 internal fun ElementSize(m: EditorModel, k: Int) {
     val e = m.ring.elements.getOrNull(k) ?: return
     if (e.optString("type") == "texte") { ValueSlider("Hauteur des lettres", e.num("textSize", 1.6), 0.8..6.0, "mm", 1, step = 0.1) { m.edit(m.ring.withElement(k, "textSize", it)) }; return }
-    if (e.optString("type") == "gravure") { ValueSlider("Largeur du motif", e.num("size", 8.0), 1.5..20.0, "mm", 1, step = 0.1) { m.edit(m.ring.withElement(k, "size", it)) }; return }
+    if (e.optString("type") in listOf("gravure", "image")) { ValueSlider("Largeur du motif", e.num("size", 8.0), 1.5..20.0, "mm", 1, step = 0.1) { m.edit(m.ring.withElement(k, "size", it)) }; return }
     val size = e.num("size", defaultSize(e.optString("type")))
     if (isStoneMotif(e.optString("type"))) ValueSlider("Largeur de la pierre", size, 0.8..6.0, "mm", hint = "${fmt(carats(size), 3)} ct environ (diamant rond)") { m.edit(m.ring.withElement(k, "size", it)) }
     else ValueSlider("Taille", size, 1.0..14.0, "mm") { m.edit(m.ring.withElement(k, "size", it)) }
@@ -277,7 +298,10 @@ internal fun SideEditor(m: EditorModel, cat: Catalog, onPicker: (String) -> Unit
     ValueSlider("Position sur l’anneau", Math.toDegrees(s.optDouble("th", 0.0)), -150.0..150.0, "° du sommet", 0, step = 1.0) { m.hSet("th", Math.toRadians(it)) }
     SideStonePanel(m, cat, onPicker)
     ChatonParts(m, top = true, low = true)
-    Row(Modifier.padding(top = 8.dp)) { Chip("Retirer ce chaton", false) { val r = m.ring; m.pick("", ""); m.edit(r.withSides(r.sides.filterIndexed { i, _ -> i != k })) } }
+    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        KeepChip("chaton", s.optString("label").ifBlank { "Chaton" }, s)
+        Chip("Retirer ce chaton", false) { val r = m.ring; m.pick("", ""); m.edit(r.withSides(r.sides.filterIndexed { i, _ -> i != k })) }
+    }
 }
 
 /** Pierre d'un chaton ajouté : n'importe quelle pierre du catalogue, sa taille, son serti, ses griffes. */
@@ -291,7 +315,8 @@ internal fun SideStonePanel(m: EditorModel, cat: Catalog, onPicker: (String) -> 
     StoneSize(m)
     val set = s.optString("setting", "griffes")
     Label("Serti"); Chips(cat.settings.filter { it.id !in listOf("tension", "invisible", "illusion") }.map { it.id to it.label }, set) { m.hSet("setting", it) }
-    if (set.startsWith("griff") || set == "couronne") {
+    if (set == "clos" || set == "clos-ras") Toggle("Perlage (millegrain)", s.optBoolean("millegrain"), "Petites billes au bord du serti") { m.hSet("millegrain", it) }
+    if (set.startsWith("griff") || set == "couronne" || set == "tulipe") {
         // mêmes nombres que le moteur : sur une marquise, un nombre pair, pour une griffe en face de chaque griffe
         val ch = cut.prongChoices(set); val n = s.optInt("prongs", 4).let { p -> ch.minByOrNull { kotlin.math.abs(it - p) } ?: p }
         Label("Griffes"); Chips(ch.map { it.toString() to "$it" }, n.toString()) { m.hSet("prongs", it.toInt()) }
@@ -356,6 +381,7 @@ internal fun PlateauPanel(m: EditorModel, cat: Catalog) {
     SignetBody(m, cat)
     PlateauSize(m)
     ValueSlider("Arrondi du bord", r.numAt("signet.bevel", 0.7), 0.0..1.5, "mm") { m.edit(r.with("signet.bevel", it)) }
+    Toggle("Perlage (millegrain) autour du plateau", r.at("signet.millegrain") as? Boolean ?: false, "Rangée de petites billes au bord du plat") { m.edit(r.with("signet.millegrain", it)) }
     Label("Métal"); Chips(cat.metals.map { it.id to it.label }, r.str("metal", "jaune")) { m.edit(r.with("metal", it)) }
 }
 @Composable
@@ -390,5 +416,35 @@ internal fun FacePanel(m: EditorModel, cat: Catalog, onPicker: (String) -> Unit)
             ValueSlider("Largeur de la pierre", r.numAt("signet.stoneD", 7.0), 3.0..14.0, "mm", hint = "limitée au plateau, serti clos") { m.edit(r.with("signet.stoneD", it)) }
         }
         else -> Text("Plateau poli, prêt pour une gravure à la main.", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
+/** Bélière du pendentif : diamètre intérieur (passage de la chaîne) et épaisseur du fil. */
+@Composable
+internal fun BailPanel(m: EditorModel) {
+    val r = m.ring
+    Text("La bélière est soudée au cadre du chaton (halo, serti clos ou rail) ; la chaîne passe dedans.", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
+    ValueSlider("Diamètre de la bélière", r.numAt("bail.size", 4.4), 2.5..8.0, "mm", 1, "passage de la chaîne : ${fmt(r.numAt("bail.size", 4.4) - r.numAt("bail.thick", 1.2))} mm", step = 0.1) { m.edit(r.with("bail.size", it)) }
+    ValueSlider("Épaisseur du fil", r.numAt("bail.thick", 1.2), 0.7..2.2, "mm", step = 0.05) { m.edit(r.with("bail.thick", it)) }
+}
+
+// ---------------- Ma bibliothèque (lot 5) ----------------
+
+/** « Garder » : met l'élément, le chaton ou la composition dans la bibliothèque de l'app. */
+@Composable
+internal fun KeepChip(kind: String, name: String, data: JSONObject, label: String = "Garder dans ma bibliothèque") {
+    val ctx = LocalContext.current
+    Chip(label, false) { fr.gemsofrod.cad.Library.add(ctx, name, kind, data); android.widget.Toast.makeText(ctx, "« $name » gardé dans ma bibliothèque", android.widget.Toast.LENGTH_SHORT).show() }
+}
+
+/** Accès à la bibliothèque, et « garder toute la composition » quand il y a des éléments posés. */
+@Composable
+internal fun LibraryRow(m: EditorModel, onPicker: (String) -> Unit) {
+    val ctx = LocalContext.current; val r = m.ring
+    val n = remember(r) { fr.gemsofrod.cad.Library.all(ctx).size }
+    Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Chip("Ma bibliothèque ($n)", false) { onPicker("bibliotheque") }
+        if (r.elements.isNotEmpty() || r.sides.isNotEmpty())
+            KeepChip("composition", m.project.name.ifBlank { "Composition" }, JSONObject().put("elements", org.json.JSONArray(r.elements)).put("sides", org.json.JSONArray(r.sides)), "Garder toute la composition")
     }
 }
