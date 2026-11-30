@@ -27,6 +27,7 @@ import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material3.OutlinedTextField
@@ -156,6 +157,31 @@ class EditorModel(start: Project) {
         selTag = "chaton:$c"; prong = null
         if (c == "main") { selectTags = CHATON; selectName = "Chaton central (entier)"; moveTarget = "head" }
         else { selectTags = listOf("stone:$c", "low:$c", "top:$c", "prong:$c"); selectName = (ring.sides.getOrNull(c.removePrefix("side").toInt() - 1)?.optString("label") ?: "Chaton") + " (entier)"; moveTarget = c }
+    }
+    /**
+     * Ce que « Supprimer » retirerait pour la sélection en cours (libellé de confirmation), ou null si l'élément
+     * ne se supprime pas seul (pierre et griffes du chaton central, corps : ils se règlent, ils ne s'enlèvent pas).
+     */
+    val deleteLabel: String? get() = when {
+        selTag.startsWith("elem:") && ring.elements.getOrNull(elemIndex) != null -> "Supprimer « $selectName »"
+        sideIndex >= 0 && ring.sides.getOrNull(sideIndex) != null -> "Supprimer ce chaton ajouté"
+        selTag.startsWith("halo") -> "Supprimer le halo"
+        selTag.startsWith("pavestone") || selTag == "grain" -> "Supprimer le pavé"
+        (selTag == "gravure" || selTag.endsWith(":signet")) && ring.mode == "chevaliere" && (ring.at("signet.face") as? String ?: "gravure") != "lisse" -> "Effacer la face du plateau"
+        else -> null
+    }
+    /** Supprime la sélection (annulable comme toute modification), puis désélectionne. */
+    fun deleteSelection() {
+        val r = ring
+        val next = when {
+            selTag.startsWith("elem:") -> r.withElements(r.elements.filterIndexed { i, _ -> i != elemIndex })
+            sideIndex >= 0 -> r.withSides(r.sides.filterIndexed { i, _ -> i != sideIndex })
+            selTag.startsWith("halo") -> r.with("halo", 0)
+            selTag.startsWith("pavestone") || selTag == "grain" -> r.with("pave", false)
+            selTag == "gravure" || selTag.endsWith(":signet") -> r.with("signet.face", "lisse")
+            else -> return
+        }
+        pick("", ""); edit(next)
     }
     /** Famille de l'élément sélectionné : choisit le panneau de réglages. */
     val selKind: String get() = when {
@@ -470,6 +496,11 @@ internal fun SelBar(m: EditorModel, hint: String) {
         verticalAlignment = Alignment.CenterVertically) {
         Dot(C.sel); HGap(10)
         Column(Modifier.weight(1f)) { Text(m.selectName.ifEmpty { "Aucune sélection" }, color = C.text, fontWeight = FontWeight.SemiBold); Text(hint, color = C.text2, fontSize = 11.5.sp) }
+        m.deleteLabel?.let { label ->
+            Box(Modifier.size(34.dp).clip(CircleShape).clickable { m.deleteSelection() }, contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Delete, label, tint = C.err, modifier = Modifier.size(19.dp))
+            }
+        }
         if (m.selTag.isNotEmpty()) Box(Modifier.size(34.dp).clip(CircleShape).clickable { m.pick("", "") }, contentAlignment = Alignment.Center) {
             Icon(Icons.Filled.Close, "Désélectionner", tint = C.text2, modifier = Modifier.size(18.dp))
         }
