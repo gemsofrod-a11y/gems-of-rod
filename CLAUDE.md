@@ -482,8 +482,10 @@ Mesurer (rouge sous 0,60 mm), écart entre pierres et pavé sans chevauchement ;
 armoiries : élément `image`, niveaux de gris dans le projet, seuil/inverser/lissage) et photo ou croquis de référence
 en transparence sur la vue (`Images.kt`, fichier par projet) ; **lot 3** — rang ondulé ou dégradé (`pierre-rang-onde`),
 pavé de surface en quinconce (`pierre-pave`, plateau compris), micro-cluster (`pierre-cluster`), perlage millegrain
-(motif, bord du serti clos `head.millegrain`, tour du plateau `signet.millegrain`), serti tulipe (pétales) ; **à venir** : lot 4 nouveaux bijoux et corps
-(pendentifs, créoles, joncs, bélière ; bombé, tressé, infini, facetté, spirale, criss-cross ; ajourés), lot 5 vidéo 360°,
+(motif, bord du serti clos `head.millegrain`, tour du plateau `signet.millegrain`), serti tulipe (pétales) ; **lot 4** — corps bombé, tressé (3 brins), infini, criss-cross, facetté ; pendentif à
+bélière (`jewel: 'pendentif'`, pas de corps, `cfg.bail`), jonc et créole (création libre avec `innerD`, diamètre
+intérieur) ; ajourés (motifs voronoï, dentelle, quadrillage, écailles ; option `through` : percés de part en part) ;
+**à venir** : lot 5 vidéo 360°,
 bibliothèque d'éléments, copilote IA (clé API Anthropic, payant à l'usage).
 
 ---
