@@ -52,6 +52,8 @@ class MainActivity : ComponentActivity() {
         ClientRepository.init(this)
         SupplierRepository.init(this)
         refreshGemOfDayWidgets()
+        // signal d'âge demandé à Google Play au lancement (lois 2027, voir AgeSignalsCheck)
+        if (savedInstanceState == null) AgeSignalsCheck.requestOnLaunch(this)
         enableEdgeToEdge()
         setContent {
             GemsEncyclopedieTheme {
