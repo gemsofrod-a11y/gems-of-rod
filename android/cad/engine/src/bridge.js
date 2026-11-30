@@ -213,7 +213,8 @@ function thicknessOverlay() {
     const t = thicknessOf(g), col = new Float32Array(t.length * 3), min = view.minThick || 0.6;
     t.forEach((x, i) => { const c = thicknessColor(x, min); col[3 * i] = c.r; col[3 * i + 1] = c.g; col[3 * i + 2] = c.b; });
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    const over = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.15, roughness: 0.55 }));
+    // couleurs franches, sans reflets du studio
+    const over = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, toneMapped: false, emissive: 0x222222 }));
     ring.parts.forEach(p => { if (p.kind === 'metal') p.mesh.visible = false; });
     ring.group.add(over);
     const sorted = Array.from(t).filter(x => x < 9).sort((a, b) => a - b), thin = sorted.filter(x => x < min).length;
@@ -311,7 +312,8 @@ function orthoViews() {
 
 // ---------- API appelée par l'app ----------
 window.cad = {
-  load(json) { const o = JSON.parse(json); cfg = { ...DEFAULT, ...o.cfg }; view = { ...view, ...(o.view || {}), thickness: !!(o.view || {}).thickness };   // carte des épaisseurs : seulement quand l'app la demande rebuild(); if (!framed) { framed = true; this.camera('iso'); } },
+  // carte des épaisseurs : seulement quand l'app la demande (pas de reste d'un écran précédent)
+  load(json) { const o = JSON.parse(json); cfg = { ...DEFAULT, ...o.cfg }; view = { ...view, ...(o.view || {}), thickness: !!(o.view || {}).thickness }; rebuild(); if (!framed) { framed = true; this.camera('iso'); } },
   setView(json) { view = { ...view, ...JSON.parse(json) }; if (ring) { rebuild({ check: false }); } },
   camera(preset) {
     // Direction de la vue, puis cadrage sur ce qui est réellement construit (à l'étape Chaton, la tête seule).

@@ -72,9 +72,10 @@ export function thicknessOf(geo) {
   return out;
 }
 // couleur d'une épaisseur : rouge sous le minimum, orange jusqu'au confort, puis vert
-export function thicknessColor(t, min = 0.6, ok = 1.0) {
-  const c = new THREE.Color();
-  if (t < min) return c.setRGB(0.92, 0.16, 0.14);
-  if (t < ok) return c.setRGB(0.98, 0.62, 0.12);
-  return c.setRGB(0.25, 0.72, 0.38).lerp(new THREE.Color(0.22, 0.45, 0.85), Math.min(1, (t - ok) / 2.5));   // vert → bleu : métal massif
+export function thicknessColor(t, min = 0.6, ok = 0.8) {
+  // couleurs données en sRGB (sinon le rendu les éclaircit : l'orange devenait jaune pâle)
+  const S = THREE.SRGBColorSpace, c = new THREE.Color();
+  if (t < min) return c.setRGB(0.86, 0.12, 0.1, S);
+  if (t < ok) return c.setRGB(0.95, 0.5, 0.05, S);
+  return c.setRGB(0.18, 0.66, 0.3, S).lerp(new THREE.Color().setRGB(0.15, 0.35, 0.85, S), Math.min(1, (t - ok) / 2.5));   // vert → bleu : métal massif
 }
