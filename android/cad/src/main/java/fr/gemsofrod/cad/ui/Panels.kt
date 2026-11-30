@@ -419,26 +419,53 @@ internal fun FacePanel(m: EditorModel, cat: Catalog, onPicker: (String) -> Unit)
     }
 }
 
-/** Modèles de bélière (moteur : cfg.bail.type, ring.js). */
-internal val BAILS = listOf("anneau" to "Anneau", "double" to "Double anneau", "ruban" to "Ruban", "coulissante" to "Coulissante", "goutte" to "Goutte", "perlee" to "Perlée")
+/**
+ * Modèles de bélière (moteur : cfg.bail.type, engine/src/bail.js et ring.js) — demande de Sébastien : « ce qui se fait
+ * de mieux sur le marché ». Gamme des catalogues d'apprêts joaillerie : fils (anneau, double, perlée, goutte, cœur, en V)
+ * et bandes (effilée soudée, cannelée, pavée, ruban, coulissante), avec les réglages d'un « bail builder » de CAO.
+ */
+internal val BAILS = listOf("anneau" to "Anneau", "double" to "Double anneau", "perlee" to "Perlée", "goutte" to "Goutte", "coeur" to "Cœur", "v" to "En V",
+    "effilee" to "Effilée", "cannelee" to "Cannelée", "pavee" to "Pavée", "ruban" to "Ruban", "coulissante" to "Coulissante")
 private val BAIL_HINTS = mapOf(
-    "anneau" to "Anneau rond en travers, le classique.",
-    "double" to "Petit anneau de jonction à plat, puis la bélière en travers : le pendentif tourne face à la chaîne.",
-    "ruban" to "Bande de métal plate et large, allure plus moderne.",
-    "coulissante" to "Tube large posé sur le pendentif : il coulisse sur la chaîne, sans balancer.",
+    "anneau" to "Anneau rond en travers : le classique, discret.",
+    "double" to "Anneau de jonction à plat puis bélière en travers : le pendentif reste bien de face.",
+    "perlee" to "Anneau classique coiffé de trois grains.",
     "goutte" to "Boucle en goutte, pointe vers la pierre : élégante sur une poire ou un ovale.",
-    "perlee" to "Anneau classique coiffé de trois grains.")
+    "coeur" to "Cœur ajouré de face, anneau au creux du cœur : pendentif cadeau, fête des mères.",
+    "v" to "Deux bras en V saisissent la pointe : fait pour la poire et la marquise.",
+    "effilee" to "Bande effilée soudée, large en haut, fine au pendentif : la bélière de haute joaillerie.",
+    "cannelee" to "Bande effilée nervurée de cannelures : accroche la lumière.",
+    "pavee" to "Bande effilée sertie d’un rang de diamants sur la face avant (pierre d’accompagnement).",
+    "ruban" to "Bande droite plate et large, allure moderne.",
+    "coulissante" to "Tube large : le pendentif coulisse sur la chaîne sans balancer.")
+private val BAIL_BANDS = setOf("effilee", "cannelee", "pavee", "ruban", "coulissante")
 
-/** Bélière du pendentif : modèle, diamètre intérieur (passage de la chaîne) et épaisseur du fil. */
+/** Bélière du pendentif : modèle (vignettes), passage de chaîne, épaisseur, largeur, effilement, hauteur, diamants. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun BailPanel(m: EditorModel) {
-    val r = m.ring
-    Text("La bélière est soudée au cadre du chaton (halo, serti clos ou rail) ; la chaîne passe dedans.", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
+    val r = m.ring; val ctx = LocalContext.current
+    val type = (r.at("bail.type") as? String) ?: "anneau"
+    Text("La bélière est soudée au cadre du chaton (halo, serti clos ou rail) ; la chaîne passe dedans. Le métal sort en un seul morceau.", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
     Label("Modèle de bélière")
-    Chips(BAILS, ((r.at("bail.type") as? String) ?: "anneau")) { m.edit(r.with("bail.type", it)) }
-    Text(BAIL_HINTS[((r.at("bail.type") as? String) ?: "anneau")] ?: "", color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
-    ValueSlider("Diamètre de la bélière", r.numAt("bail.size", 4.4), 2.5..8.0, "mm", 1, "passage de la chaîne : ${fmt(r.numAt("bail.size", 4.4) - r.numAt("bail.thick", 1.2))} mm", step = 0.1) { m.edit(r.with("bail.size", it)) }
-    ValueSlider("Épaisseur du fil", r.numAt("bail.thick", 1.2), 0.7..2.2, "mm", step = 0.05) { m.edit(r.with("bail.thick", it)) }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        BAILS.forEach { (id, label) ->
+            val on = id == type
+            Column(Modifier.width(74.dp).clip(RoundedCornerShape(10.dp)).background(C.panel2).border(if (on) 2.dp else 1.dp, if (on) C.gold else C.line, RoundedCornerShape(10.dp))
+                .clickable { m.edit(r.with("bail.type", id)) }.padding(bottom = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Thumbs.get(ctx, "belieres", id)?.let { Image(it.asImageBitmap(), label, Modifier.fillMaxWidth().aspectRatio(it.width.toFloat() / it.height)) }
+                Text(label, color = if (on) C.gold2 else Color(0xFFCFCAC0), fontSize = 10.5.sp, maxLines = 1)
+            }
+        }
+    }
+    Text(BAIL_HINTS[type] ?: "", color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(top = 6.dp, bottom = 6.dp))
+    val size = r.numAt("bail.size", 4.4); val thick = r.numAt("bail.thick", 1.2)
+    ValueSlider(if (type in BAIL_BANDS) "Ouverture de la bélière" else "Diamètre de la bélière", size, 2.5..8.0, "mm", 1, "passage de la chaîne : ${fmt(size - thick)} mm", step = 0.1) { m.edit(r.with("bail.size", it)) }
+    ValueSlider(if (type in BAIL_BANDS) "Épaisseur de la bande" else "Épaisseur du fil", thick, 0.7..2.2, "mm", step = 0.05) { m.edit(r.with("bail.thick", it)) }
+    if (type in BAIL_BANDS) ValueSlider("Largeur", r.numAt("bail.width", if (type == "coulissante") size * 1.1 else if (type == "ruban") size * 0.4 else size * 0.55), 1.2..9.0, "mm", 1, step = 0.1) { m.edit(r.with("bail.width", it)) }
+    if (type in setOf("effilee", "cannelee", "pavee")) ValueSlider("Effilement", r.numAt("bail.taper", 0.45) * 100, 25.0..100.0, "% en bas", 0, "100 % = bande droite", step = 5.0) { m.edit(r.with("bail.taper", it / 100)) }
+    ValueSlider("Hauteur au-dessus du pendentif", r.numAt("bail.gap", 0.9), 0.3..3.0, "mm", 1, step = 0.1) { m.edit(r.with("bail.gap", it)) }
+    if (type == "pavee") ValueSlider("Ø des diamants", r.numAt("bail.stone", 1.1), 0.8..2.0, "mm", 2, "${fmt(carats(r.numAt("bail.stone", 1.1)), 3)} ct / pierre · plus la bélière est grande, plus elle en reçoit", step = 0.05) { m.edit(r.with("bail.stone", it)) }
 }
 
 // ---------------- Ma bibliothèque (lot 5) ----------------

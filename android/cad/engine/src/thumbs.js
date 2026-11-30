@@ -5,6 +5,7 @@ import { buildRing, makeView, DEFAULT, SHANKS, SETTINGS, ACCENTS } from './ring.
 import Module from 'manifold-3d';
 import { MOTIFS, PLATEAUX, SIGNET_BODIES, setCSG } from './motifs.js';
 import { ENGRAVINGS, FONT_STYLES, engraveSection } from './engrave.js';
+import { BAILS } from './bail.js';
 import { CUTS, cutById, gemGeometry } from './cuts.js';
 import { GEMS, gemById } from './gems.js';
 
@@ -73,6 +74,9 @@ Module({ locateFile: f => f }).then(m => {
   if (want('gravures')) for (const [id] of ENGRAVINGS) out.push(['gravures/' + id, flat({ type: 'gravure', pattern: id, size: 10 }, 120, 104)]);
   if (want('fonts')) for (const [id] of FONT_STYLES) out.push(['fonts/' + id, flat({ type: 'texte', text: 'Gems of Rod', font: id, textSize: 2 }, 200, 70, 6)]);
   const CH = { mode: 'chevaliere', shankStyle: 'chevaliere', halo: 0, pave: false, profile: 'plat' };
+  // bélières du pendentif : vue de trois quarts, la bélière au premier plan
+  if (want('belieres')) for (const [id] of BAILS) out.push(['belieres/' + id, ring({ jewel: 'pendentif', halo: id === 'v' || id === 'pavee' ? 1 : 0, cut: id === 'v' ? 'poire' : 'rond', center: 6, pave: false, bail: { type: id, size: 4.4 } },
+    r => { const b = new THREE.Box3().setFromObject(r.group), c = b.getCenter(new THREE.Vector3()); return { pos: [c.x + 10, c.y + 19, c.z + 5], look: [c.x, c.y, c.z - 0.5], fov: 34 }; })]);
   if (want('corps-chevaliere')) for (const [id] of SIGNET_BODIES) out.push(['corps-chevaliere/' + id, ring({ ...CH, profile: id === 'pose' || id === 'anglaise' ? 'confort' : 'plat', signet: { body: id, face: 'lisse', ...(id === 'tank' ? { shape: 'rectangle', w: 10, l: 14 } : id === 'ceinturon' ? { shape: 'tonneau' } : {}) } }, ISO)]);
   window.__thumbs = out; document.body.dataset.ready = '1';
 });

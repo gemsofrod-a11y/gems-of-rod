@@ -483,8 +483,11 @@ armoiries : élément `image`, niveaux de gris dans le projet, seuil/inverser/li
 en transparence sur la vue (`Images.kt`, fichier par projet) ; **lot 3** — rang ondulé ou dégradé (`pierre-rang-onde`),
 pavé de surface en quinconce (`pierre-pave`, plateau compris), micro-cluster (`pierre-cluster`), perlage millegrain
 (motif, bord du serti clos `head.millegrain`, tour du plateau `signet.millegrain`), serti tulipe (pétales) ; **lot 4** — corps bombé, tressé (3 brins), infini, criss-cross, facetté ; pendentif à
-bélière (`jewel: 'pendentif'`, pas de corps, `cfg.bail` ; 6 modèles `bail.type` : anneau, double, ruban,
-coulissante, goutte, perlée — 30/11/2026), jonc et créole (création libre avec `innerD`, diamètre
+bélière (`jewel: 'pendentif'`, pas de corps, `cfg.bail` ; demande de Sébastien du 30/11/2026, « ce qui se fait de mieux sur
+le marché » : 11 modèles `bail.type` dans `engine/src/bail.js` — fils : anneau, double, perlée, goutte, cœur de face, en V
+(bras sur la pointe d'une poire/marquise) ; bandes : effilée soudée, cannelée, pavée de diamants (rang sur la face avant,
+sans toucher la pierre centrale), ruban, coulissante — réglages ouverture, épaisseur, largeur, effilement, hauteur, Ø des
+diamants ; vignettes `thumbs/belieres` par `npm run thumbs belieres`), jonc et créole (création libre avec `innerD`, diamètre
 intérieur) ; ajourés (motifs voronoï, dentelle, quadrillage, écailles ; option `through` : percés de part en part) ;
 **lot 5** — vidéo 360° depuis l'écran Rendu (le moteur filme le tour, `cad.turntable`,
 l'app encode le MP4 par MediaCodec, `VideoEncoder.kt`), « Ma bibliothèque » (éléments, chatons, compositions gardés,

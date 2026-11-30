@@ -322,7 +322,7 @@ private fun demoProject(d: String): Project {
         "tulipe" -> Ring.default().with("setting", "tulipe").with("cut", "ovale").with("gem", "saphir").with("halo", 0).with("pave", false).with("shankStyle", "effile")
         // lot 4 (d'après Drakon) : pendentif à bélière, jonc ajouré, bague tressée
         "pendentif" -> Ring.pendant()
-        "belieres" -> Ring.pendant().with("bail.type", "goutte")
+        "belieres" -> Ring.pendant().with("bail.type", "pavee")
         "jonc" -> Ring.bangle().withElements(listOf(org.json.JSONObject().put("type", "gravure").put("pattern", "voronoi").put("label", "Voronoï").put("on", "anneau").put("th", 0.0).put("size", 7.0).put("stretch", 0.6).put("through", true).put("engraved", true)))
         "tresse" -> Ring.default().with("shankStyle", "tresse").with("pave", false)
         "chevaliere-corps" -> Ring.signet().with("profile", "plat").with("signet.body", "anglaise")

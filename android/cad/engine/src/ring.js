@@ -10,6 +10,7 @@ import { cutById, gemGeometry, byAngle, supportPoint, centered } from './cuts.js
 import { gemById, gemMaterial, gemObject } from './gems.js';
 import { motifParts, placeMotif, signet, signetOf, MOTIF_DEFAULTS } from './motifs.js';
 import { isEngraving, engraveSolid, carve, engraveReady, solidOf, free } from './engrave.js';
+import { bandLoop, dropLoop, heartLoop } from './bail.js';
 // réunion de solides manifold, chaque intermédiaire libéré (mémoire WASM)
 const CSGunion = list => list.reduce((a, b) => { const u = a.add(b); free(a, b); return u; });
 import { profilePt, sweep, rod, ball, tube, wall, offsetRing, along, smooth, solidify, loft, orient, beads } from './geom.js';
@@ -409,7 +410,10 @@ export function buildRing(cfg0, mats) {
     const A = new THREE.Vector3(0, yA, zA).add(G.off), cz = A.z - 0.9 - R - rb * 0.3, C = new THREE.Vector3(0, A.y, cz);
     target = head;
     const L = v => v.clone().sub(G.off), bail = (mesh, name = 'Bélière') => add(mesh, ST.shank, 'metal', name, 'shank:bail');
+    const gap = Math.max(0.3, Math.min(3, B.gap ?? 0.9));          // hauteur entre le cadre et la bélière
     const attach = z => bail(rod(L(A), L(new THREE.Vector3(0, A.y, z)), Math.max(0.45, rb * 0.8), metal), 'Attache de la bélière');
+    const torusX = (Rr, r, cz2) => new THREE.Mesh(new THREE.TorusGeometry(Rr, r, 16, 56).rotateY(Math.PI / 2).translate(0, A.y - G.off.y, cz2 - G.off.z), metal);
+    const ringC = A.z - gap - R - rb * 0.3;                         // centre d'un anneau posé à « gap » du cadre
     // bande (ruban, coulissante) : couronne d'épaisseur 2·rb, largeur W le long de la chaîne (axe X)
     const band = (Rm, W, cz2) => {
       const sh = new THREE.Shape(); sh.absarc(0, 0, Rm + rb * 0.75, 0, Math.PI * 2, false);
@@ -417,31 +421,75 @@ export function buildRing(cfg0, mats) {
       const g = new THREE.ExtrudeGeometry(sh, { depth: W, bevelEnabled: false, curveSegments: 48 }).translate(0, 0, -W / 2).rotateY(Math.PI / 2);
       return new THREE.Mesh(g.translate(0, A.y - G.off.y, cz2 - G.off.z), metal);
     };
+    // boucle balayée (fil ou bande effilée) dont la pointe se soude au cadre
+    const loopAt = (pts, opt) => { const tip = A.z - gap * 0.4; pts.forEach(p => { p.y += A.y - G.off.y; p.z += tip - G.off.z; }); attach(tip + 0.2); return { tip, opt }; };
+    const W = Math.max(1.2, Math.min(6, B.width ?? R * 1.1)), taper = Math.max(0.25, Math.min(1, B.taper ?? 0.45)), H = 2.4 * R;
+    const bandType = (flutes, label, dome = 0.3, minThick = 0.8) => {
+      const pts = dropLoop(R * 0.95, H, 0.55), thick = Math.max(minThick, (B.thick || 1.2)), { tip } = loopAt(pts);
+      const g = bandLoop(pts, { width: t => W * (taper + (1 - taper) * (1 - Math.cos(2 * Math.PI * t)) / 2), thick, flutes, dome });
+      bail(new THREE.Mesh(g, metal), label);
+      return { g, thick, tip, dome };
+    };
     switch (B.type || 'anneau') {
       case 'double': {                                   // anneau de jonction à plat + bélière en travers, soudés
         const rj = Math.max(1.1, R * 0.55), cj = A.z - rj * 0.55;
         bail(new THREE.Mesh(new THREE.TorusGeometry(rj, rb * 0.85, 14, 40).rotateX(Math.PI / 2).translate(0, A.y - G.off.y, cj - G.off.z), metal), 'Anneau de jonction');
-        const c2 = cj - rj - R + rb * 0.6;
-        bail(new THREE.Mesh(new THREE.TorusGeometry(R, rb, 16, 56).rotateY(Math.PI / 2).translate(0, A.y - G.off.y, c2 - G.off.z), metal));
+        bail(torusX(R, rb, cj - rj - R + rb * 0.6));
         break;
       }
-      case 'ruban': { attach(cz + R); bail(band(R, Math.max(2, R * 0.8), cz), 'Bélière ruban'); break; }
-      case 'coulissante': { const Rt = R * 0.8, c = A.z - 0.6 - Rt; attach(c + Rt); bail(band(Rt, Math.max(4, R * 2.2), c), 'Bélière coulissante'); break; }
-      case 'goutte': {                                   // boucle en goutte, pointe vers le pendentif
-        const tip = A.z - 0.7, H = 2.3 * R, pts = [];
-        for (let i = 0; i < 64; i++) { const t = i / 64 * Math.PI * 2; pts.push(new THREE.Vector3(0, A.y - G.off.y + R * 1.05 * Math.sin(t) * Math.pow(Math.abs(Math.sin(t / 2)), 1.4), tip - G.off.z - H * (1 - Math.cos(t)) / 2)); }
-        attach(tip + rb * 0.4); bail(tube(pts, rb, metal, true), 'Bélière goutte');
+      case 'ruban': { attach(ringC + R); bail(band(R, Math.max(2, B.width ?? R * 0.8), ringC), 'Bélière ruban'); break; }
+      case 'coulissante': { const Rt = R * 0.8, c = A.z - Math.min(gap, 0.6) - Rt; attach(c + Rt); bail(band(Rt, Math.max(4, B.width ?? R * 2.2), c), 'Bélière coulissante'); break; }
+      case 'goutte': { const pts = dropLoop(R * 1.05, 2.3 * R); loopAt(pts); bail(tube(pts, rb, metal, true), 'Bélière goutte'); break; }
+      case 'coeur': {                                    // cœur de face (dans le plan du pendentif), anneau en travers au creux du cœur
+        const pts = heartLoop(R * 1.1).map(p => new THREE.Vector3(p.y, 0, p.z)), tip = A.z - gap * 0.4;
+        pts.forEach(p => { p.y += A.y - G.off.y; p.z += tip - G.off.z; }); attach(tip + 0.2);
+        bail(tube(pts, rb, metal, true), 'Cœur de la bélière');
+        const top = Math.min(...pts.map(p => p.z)) + G.off.z, cleft = pts.filter(p => Math.abs(p.x) < R * 0.08).reduce((m, p) => Math.min(m, p.z + G.off.z), Infinity);
+        const rr = Math.max(1.2, R * 0.7); bail(torusX(rr, rb * 0.9, Math.min(cleft, top + R * 0.5) - rr + rb * 0.5));
         break;
       }
       case 'perlee': {                                   // anneau classique sous trois grains
-        attach(cz + R); bail(new THREE.Mesh(new THREE.TorusGeometry(R, rb, 16, 56).rotateY(Math.PI / 2).translate(0, A.y - G.off.y, cz - G.off.z), metal));
-        for (const a of [-0.55, 0, 0.55]) bail(ball(L(new THREE.Vector3(0, A.y + Math.sin(a) * R, cz - Math.cos(a) * R)), rb * 1.45, metal), 'Grain de bélière');
+        attach(ringC + R); bail(torusX(R, rb, ringC));
+        for (const a of [-0.55, 0, 0.55]) bail(ball(L(new THREE.Vector3(0, A.y + Math.sin(a) * R, ringC - Math.cos(a) * R)), rb * 1.45, metal), 'Grain de bélière');
         break;
       }
-      default: {                                         // anneau classique en travers
-        attach(cz + R);
-        bail(new THREE.Mesh(new THREE.TorusGeometry(R, rb, 16, 56).rotateY(Math.PI / 2).translate(C.x - G.off.x, C.y - G.off.y, C.z - G.off.z), metal));
+      case 'v': {                                        // bélière en V : deux bras saisissent la pointe (poire, marquise), anneau au sommet
+        const ring0 = G.halos.length ? G.halos[G.halos.length - 1].ring.map(p => p.clone().add(G.off).setY(A.y)) : G.outline.map(p => new THREE.Vector3(p.x * (G.bezel ? 1 : 0.82 * (cfg.head?.top || 1)), A.y, p.z * (G.bezel ? 1 : 0.82 * (cfg.head?.top || 1))).add(new THREE.Vector3(G.off.x, 0, G.off.z)));
+        const zArm = A.z + Math.min(2.2, 0.9 + R * 0.35), apex = new THREE.Vector3(G.off.x, A.y, A.z - gap - 0.4);
+        for (const sgn of [-1, 1]) {
+          const cand = ring0.filter(p => Math.sign(p.x - G.off.x) === sgn); if (!cand.length) continue;
+          const foot = cand.reduce((b, p) => Math.abs(p.z - zArm) < Math.abs(b.z - zArm) ? p : b, cand[0]);
+          bail(rod(L(foot), L(apex), Math.max(0.4, rb * 0.75), metal), 'Bras de la bélière');
+        }
+        bail(torusX(R, rb, apex.z - R + rb * 0.4));
+        break;
       }
+      case 'effilee': bandType(0, 'Bélière effilée'); break;
+      case 'cannelee': bandType(Math.max(3, Math.round(W / 0.8)), 'Bélière cannelée', 0.15, 1.1); break;
+      case 'pavee': {                                    // bande effilée, rang de diamants sur la face avant (côté +Y)
+        const { g, thick, dome } = bandType(0, 'Bélière pavée', 0.08, 1.4), d = Math.max(0.8, Math.min(2, B.stone ?? 1.1));
+        const geo = gemGeometry(cutById('rond'), d), gem = gemById(cfg.accentGem), fr = g.userData.frames;
+        const placed = []; let k = 0;
+        // pierres déjà posées (pierre centrale, halo) : une grande bélière se penche au-dessus, ses diamants ne doivent pas les toucher
+        head.updateMatrixWorld(true);
+        const others = parts.filter(p => p.kind === 'gem').map(p => { p.mesh.geometry.computeBoundingSphere(); const bs = p.mesh.geometry.boundingSphere.clone(); bs.applyMatrix4(p.mesh.matrixWorld); return bs; });
+        for (const f of fr) {
+          if (f.t < 0.06 || f.t > 0.46 || f.n.y < 0.25) continue;                 // face avant seulement, sans la pointe soudée
+          const w = W * (taper + (1 - taper) * (1 - Math.cos(2 * Math.PI * f.t)) / 2);
+          if (w < d + 0.45) continue;                                             // un bord de métal de chaque côté
+          const at = f.P.clone().addScaledVector(f.n, thick / 2 * (1 + dome) - 0.12 * d);   // table juste au-dessus du métal
+          if (placed.some(q => q.distanceTo(at) < d + 0.28)) continue;
+          const wAt = at.clone().applyMatrix4(head.matrixWorld);
+          if (others.some(bs => bs.center.distanceTo(wAt) < bs.radius + d / 2 + 0.2)) continue;   // la bande est courbe : les tables s'inclinent l'une vers l'autre
+          placed.push(at);
+          const s = mats.stone(geo, gem, d); s.position.copy(at); s.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), f.n);
+          add(s, ST.shank, 'gem', 'Diamant de bélière', `bailstone:${k}`); stones.push(d);
+          for (const sx of [-1, 1]) bail(ball(at.clone().addScaledVector(f.n, 0.12 * d + 0.02).add(new THREE.Vector3(sx * (d / 2 + 0.05), 0, 0)), 0.2, metal), 'Grain de bélière');
+          k++;
+        }
+        break;
+      }
+      default: { attach(ringC + R); bail(torusX(R, rb, ringC)); }   // anneau classique en travers
     }
     target = group;
   }

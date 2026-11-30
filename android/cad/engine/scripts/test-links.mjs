@@ -8,6 +8,7 @@ import { CUTS } from '../src/cuts.js';
 import { setCSG, MOTIFS, PLATEAUX, SIGNET_BODIES, SIGNET_DEFAULT } from '../src/motifs.js';
 import { ENGRAVINGS, FONT_STYLES } from '../src/engrave.js';
 import { gemSeats, gemGaps, seatCutters } from '../src/fab.js';
+import { BAILS } from '../src/bail.js';
 const wasm = await Module(); wasm.setup(); setCSG(wasm);   // gravure en creux de la chevalière
 const M = new THREE.MeshBasicMaterial(), mats = { metal: M, facetMetal: M, sel: M, selGem: M, gem: M, float: M, stone: g => new THREE.Mesh(g, M) };
 const bad = []; let n = 0;
@@ -182,8 +183,8 @@ for (const [label, cfg] of [['pendentif', { jewel: 'pendentif', halo: 0, pave: f
   ['dentelle ajourée', { mode: 'libre', shankStyle: 'bombe', halo: 0, pave: false, elements: [{ type: 'gravure', pattern: 'dentelle', on: 'anneau', th: 0, size: 8, stretch: 0.55, through: true, engraved: true }] }],
   ['voronoï ajouré', { mode: 'libre', shankStyle: 'bombe', halo: 0, pave: false, elements: [{ type: 'gravure', pattern: 'voronoi', on: 'anneau', th: 0, size: 7, stretch: 0.6, through: true, engraved: true }] }]]) { nFab++; run(`lot 4 · ${label}`, cfg, true, true, label.includes('ajour') ? engraved : noTouch); }
 // Bélières (demande de Sébastien, 30/11/2026) : chaque modèle soudé au chaton, métal en un seul morceau
-for (const type of ['anneau', 'double', 'ruban', 'coulissante', 'goutte', 'perlee']) for (const [lb, c] of [['griffes', { halo: 0 }], ['halo poire', { halo: 1, cut: 'poire', center: 8 }], ['serti clos', { setting: 'clos', cut: 'ovale', halo: 0 }]]) for (const size of [2.5, 8]) {
-  nFab++; run(`bélière ${type} · ${lb} · Ø ${size}`, { jewel: 'pendentif', pave: false, ...c, bail: { type, size } }, true, true);
+for (const type of BAILS.map(b => b[0])) for (const [lb, c] of [['griffes', { halo: 0 }], ['halo poire', { halo: 1, cut: 'poire', center: 8 }], ['serti clos', { setting: 'clos', cut: 'ovale', halo: 0 }], ['marquise', { cut: 'marquise', halo: 0 }]]) for (const size of [2.5, 8]) {
+  nFab++; run(`bélière ${type} · ${lb} · Ø ${size}`, { jewel: 'pendentif', pave: false, ...c, bail: { type, size } }, true, true, r => { const st = gemSeats(r.parts), g = gemGaps(st).pairs.filter(x => x[2] < 0.02); return g.length ? `pierres qui se touchent (${g.map(x => st[x[0]].part.name + ' / ' + st[x[1]].part.name).join(', ')})` : (type === 'pavee' && size >= 8 && !r.parts.some(p => p.tag.startsWith('bailstone')) ? 'bélière pavée sans diamant' : null); });
 }
 // Gravure déplacée au gizmo (demande de Sébastien) : flèche Y, anneau bleu (du plateau vers le corps), anneau rouge ;
 // le calque doit exister, rester collé au métal, et être réellement descendu sur le corps quand on le demande
