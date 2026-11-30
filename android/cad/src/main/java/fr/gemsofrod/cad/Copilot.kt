@@ -85,6 +85,22 @@ Règles :
         return runCatching { JSONObject(text.substring(s, e + 1)) }.getOrNull()
     }
 
+    /** Erreur de l'API traduite en une phrase claire (le message brut de l'API est en anglais et en JSON). */
+    private fun errorText(e: Exception): String {
+        val m = (e.message ?: "").lowercase()
+        return when {
+            "credit balance" in m || "billing" in m ->
+                "Crédit API épuisé : le compte Anthropic lié à la clé n’a plus de crédit. Rechargez-le sur console.anthropic.com (Billing), puis réessayez. (L’abonnement Claude ne couvre pas l’API.)"
+            "401" in m || "authentication" in m || "invalid x-api-key" in m || "invalid api key" in m ->
+                "Clé API refusée : vérifiez la clé saisie (bouton « Clé API »), elle commence par sk-ant-."
+            "429" in m || "rate limit" in m -> "Trop de demandes d’un coup : patientez une minute puis réessayez."
+            "529" in m || "overloaded" in m || "500" in m || "503" in m -> "Le service Anthropic est surchargé pour l’instant : réessayez dans quelques minutes."
+            e is java.net.UnknownHostException || "unable to resolve host" in m || "timeout" in m || "timed out" in m || "failed to connect" in m ->
+                "Pas de connexion internet : le copilote a besoin du réseau."
+            else -> "Copilote indisponible : ${(e.message ?: e.javaClass.simpleName).take(160)}"
+        }
+    }
+
     /** Une demande : renvoie la réponse à afficher et, si Claude a modifié la création, la nouvelle bague. */
     suspend fun ask(ctx: Context, cat: Catalog, ring: Ring, request: String): Answer = withContext(Dispatchers.IO) {
         val key = apiKey(ctx) ?: return@withContext Answer("Ajoutez d’abord votre clé API Anthropic (bouton « Clé API »).", null)
@@ -109,7 +125,7 @@ Règles :
             val newRing = o.optJSONObject("ring")?.let { Ring(restoreImages(it, images)) }
             Answer(reply, newRing)
         } catch (e: Exception) {
-            Answer("Copilote indisponible : ${e.message ?: e.javaClass.simpleName}. Vérifiez la connexion et la clé API.", null)
+            Answer(errorText(e), null)
         }
     }
 }
