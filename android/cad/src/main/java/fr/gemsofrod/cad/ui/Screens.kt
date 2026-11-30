@@ -171,6 +171,8 @@ fun PickerScreen(kind: String, catalog: Catalog, current: String, onBack: () -> 
         "cut" -> Triple("Taille de la pierre", "cuts", catalog.cuts.map { Entry(it.id, it.label, "", it.family) })
         "shank" -> Triple("Corps de bague", "shanks", catalog.shanks.map { Entry(it.id, it.label, "", "Style") })
         "motif" -> Triple("Ajouter un élément", "motifs", catalog.motifs.map { Entry(it.id, it.label, "", it.family) })
+        "gravure" -> Triple("Motif à graver", "gravures", catalog.engravings.map { Entry(it.id, it.label, "", it.family) })
+        "gravureType" -> Triple("Changer de motif", "gravures", catalog.engravings.map { Entry(it.id, it.label, "", it.family) })
         "pierre" -> Triple("Ajouter une pierre", "motifs", catalog.motifs.filter { it.family == "Pierres" }.map { Entry(it.id, it.label, "", "Pierres d’ornement") })
         else -> Triple("Serti de la pierre centrale", "settings", catalog.settings.map { Entry(it.id, it.label, "", "Serti") })
     }

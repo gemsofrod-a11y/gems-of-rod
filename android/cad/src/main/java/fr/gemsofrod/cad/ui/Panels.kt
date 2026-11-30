@@ -53,14 +53,14 @@ import kotlin.math.abs
 internal fun StagePanel(m: EditorModel, cat: Catalog, state: EngineState, onPicker: (String) -> Unit) {
     when (m.ring.mode to m.stage) {
         "chevaliere" to 1 -> PlateauPanel(m, cat)
-        "chevaliere" to 2 -> CorpsPanel(m, cat, onPicker, withSides = false)
-        "chevaliere" to 3 -> { FacePanel(m, cat, onPicker); ElementsPanel(m, cat, withChatons = false, onPicker) }
+        "chevaliere" to 2 -> { SignetBody(m, cat); CorpsPanel(m, cat, onPicker, withSides = false) }
+        "chevaliere" to 3 -> { FacePanel(m, cat, onPicker); EngravePanel(m, cat, onPicker); OrnamentStones(m, cat, onPicker); ElementsPanel(m, cat, withChatons = false, onPicker) }
         "libre" to 1 -> { Text("Commencez par l’anneau : style, profil, tour de doigt. Les éléments se posent dessus à l’étape suivante.", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp)); CorpsPanel(m, cat, onPicker, withSides = false) }
         "libre" to 2 -> ElementsPanel(m, cat, withChatons = true, onPicker)
-        "libre" to 3 -> { OrnamentStones(m, cat, onPicker); Label("Pavé automatique (facultatif)"); DecorPanel(m, cat, onPicker) }
+        "libre" to 3 -> { OrnamentStones(m, cat, onPicker); EngravePanel(m, cat, onPicker); Label("Pavé automatique (facultatif)"); DecorPanel(m, cat, onPicker) }
         "bague" to 1 -> ChatonPanel(m, cat, state, onPicker)
         "bague" to 2 -> CorpsPanel(m, cat, onPicker)
-        else -> { DecorPanel(m, cat, onPicker); ElementsPanel(m, cat, withChatons = false, onPicker) }
+        else -> { DecorPanel(m, cat, onPicker); OrnamentStones(m, cat, onPicker); EngravePanel(m, cat, onPicker); ElementsPanel(m, cat, withChatons = false, onPicker) }
     }
 }
 
@@ -70,7 +70,7 @@ internal fun SelectionPanel(m: EditorModel, cat: Catalog, state: EngineState, on
     val r = m.ring
     SelBar(m, when (m.selKind) {
         "prong", "top", "low", "stone", "halo" -> "Réglé seul · « Tout le chaton » pour l’ensemble"
-        "elem" -> "Motif posé sur le corps"
+        "elem" -> if (isEngraving(r.elements.getOrNull(m.elemIndex)?.optString("type") ?: "")) "Gravure : calque à placer, puis « Graver »" else "Motif posé sur le corps"
         "side" -> "Chaton ajouté sur le corps"
         else -> "Élément sélectionné"
     })
@@ -97,7 +97,7 @@ internal fun SelectionPanel(m: EditorModel, cat: Catalog, state: EngineState, on
             ValueSlider("Courbure du corps (en S)", r.num("shankBend", 0.0), -3.0..3.0, "mm") { m.edit(r.with("shankBend", it)) }
         }
         "pave" -> DecorPanel(m, cat, onPicker)
-        "elem" -> ElementEditor(m, cat, onPicker)
+        "elem" -> if (isEngraving(r.elements.getOrNull(m.elemIndex)?.optString("type") ?: "")) EngraveEditor(m, cat, onPicker) else ElementEditor(m, cat, onPicker)
         "side" -> SideEditor(m, cat, onPicker)
         "plateau" -> PlateauPanel(m, cat)
         "face" -> FacePanel(m, cat, onPicker)
@@ -124,10 +124,11 @@ internal fun ElementsPanel(m: EditorModel, cat: Catalog, withChatons: Boolean, o
         Text("  Ajouter un élément (${cat.motifs.size} motifs)", color = Color(0xFF1A1408), fontSize = 14.sp)
     }
     if (withChatons) AddChatons(m)
-    if (r.elements.isEmpty() && r.sides.isEmpty()) Text("Aucun élément posé. Touchez « Ajouter un élément », choisissez une feuille, une fleur… puis placez-la avec les flèches.", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+    val shown = r.elements.withIndex().filter { !isEngraving(it.value.optString("type")) }
+    if (shown.isEmpty() && r.sides.isEmpty()) Text("Aucun élément posé. Touchez « Ajouter un élément », choisissez une feuille, une fleur… puis placez-la avec les flèches.", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
     else {
         Label("Éléments posés · touchez pour régler")
-        r.elements.forEachIndexed { k, e ->
+        shown.forEach { (k, e) ->
             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(10.dp)).background(C.panel2).clickable { m.pick("elem:${k + 1}", e.optString("label")) }.padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Thumbs.get(ctx, "motifs", e.optString("type"))?.let { Image(it.asImageBitmap(), null, Modifier.size(34.dp).clip(RoundedCornerShape(6.dp))) }
@@ -148,7 +149,10 @@ internal fun addMotif(m: EditorModel, cat: Catalog, type: String) {
     val r = m.ring; val mo = cat.motif(type)
     val n = r.elements.count { it.optString("type") == type }
     val label = mo.label + if (n > 0) " ${n + 1}" else ""
-    m.edit(r.withElements(r.elements + Ring.element(type, freeAngle(r), label)))
+    val e = Ring.element(type, freeAngle(r), label)
+    // chevalière : une pierre au détail se pose d'abord sur le plateau, côte à côte avec les précédentes
+    if (r.mode == "chevaliere" && isStoneMotif(type)) { val c = r.elements.count { it.optString("on") == "plateau" }; e.put("on", "plateau").put("th", 0.0).put("px", (if (c % 2 == 0) 1 else -1) * ((c + 1) / 2) * 2.6) }
+    m.edit(r.withElements(r.elements + e))
     m.pick("elem:${r.elements.size + 1}", label)
     m.tool = "deplacer"
 }
@@ -188,6 +192,7 @@ internal fun ElementEditor(m: EditorModel, cat: Catalog, onPicker: (String) -> U
     val k = m.elemIndex; val e = m.ring.elements.getOrNull(k) ?: return
     val mo = cat.motif(e.optString("type"))
     ElementLook(m, cat, k)                               // miroir et métal en haut : visibles sans faire défiler
+    PlateOrRing(m, k)
     if (isStoneMotif(mo.id)) {                           // pierre d'ornement : la pierre d'abord
         val ctx = LocalContext.current; val g = cat.gem(e.optString("gem", "diamant"))
         PickRow("Pierre", g.name, Thumbs.get(ctx, "gems", g.id)) { onPicker("elemGem:$k") }
@@ -232,7 +237,8 @@ internal fun ElementEditor(m: EditorModel, cat: Catalog, onPicker: (String) -> U
 internal fun ElementPlacement(m: EditorModel, k: Int) {
     val e = m.ring.elements.getOrNull(k) ?: return
     fun set(key: String, v: Any) = m.edit(m.ring.withElement(k, key, v))
-    ValueSlider("Position sur l’anneau", Math.toDegrees(e.num("th", 0.0)), -180.0..180.0, "° du sommet", 0, step = 1.0) { set("th", Math.toRadians(it)) }
+    if (e.optString("on") == "plateau" && m.ring.mode == "chevaliere") ValueSlider("Position en largeur du plateau", e.num("px", 0.0), -8.0..8.0, "mm") { set("px", it) }
+    else ValueSlider("Position sur l’anneau", Math.toDegrees(e.num("th", 0.0)), -180.0..180.0, "° du sommet", 0, step = 1.0) { set("th", Math.toRadians(it)) }
     ValueSlider("Décalage le long du doigt", e.num("z", 0.0), -3.0..3.0, "mm") { set("z", it) }
     ValueSlider("Hauteur au-dessus du corps", e.num("h", 0.0), -0.5..2.0, "mm", hint = "0 = posé et soudé sur le corps") { set("h", it) }
     ValueSlider("Rotation", e.num("rot", 0.0), -180.0..180.0, "°", 0, step = 5.0) { set("rot", it) }
@@ -240,6 +246,8 @@ internal fun ElementPlacement(m: EditorModel, k: Int) {
 @Composable
 internal fun ElementSize(m: EditorModel, k: Int) {
     val e = m.ring.elements.getOrNull(k) ?: return
+    if (e.optString("type") == "texte") { ValueSlider("Hauteur des lettres", e.num("textSize", 1.6), 0.8..6.0, "mm", 1, step = 0.1) { m.edit(m.ring.withElement(k, "textSize", it)) }; return }
+    if (e.optString("type") == "gravure") { ValueSlider("Largeur du motif", e.num("size", 8.0), 1.5..20.0, "mm", 1, step = 0.1) { m.edit(m.ring.withElement(k, "size", it)) }; return }
     val size = e.num("size", defaultSize(e.optString("type")))
     if (isStoneMotif(e.optString("type"))) ValueSlider("Largeur de la pierre", size, 0.8..6.0, "mm", hint = "${fmt(carats(size), 3)} ct environ (diamant rond)") { m.edit(m.ring.withElement(k, "size", it)) }
     else ValueSlider("Taille", size, 1.0..14.0, "mm") { m.edit(m.ring.withElement(k, "size", it)) }
@@ -345,6 +353,7 @@ internal fun PlateauPanel(m: EditorModel, cat: Catalog) {
             }
         }
     }
+    SignetBody(m, cat)
     PlateauSize(m)
     ValueSlider("Arrondi du bord", r.numAt("signet.bevel", 0.7), 0.0..1.5, "mm") { m.edit(r.with("signet.bevel", it)) }
     Label("Métal"); Chips(cat.metals.map { it.id to it.label }, r.str("metal", "jaune")) { m.edit(r.with("metal", it)) }

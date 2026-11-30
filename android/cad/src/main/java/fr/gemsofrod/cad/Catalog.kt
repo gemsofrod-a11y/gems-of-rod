@@ -15,13 +15,17 @@ data class Gem(val id: String, val name: String, val group: String, val ri: Doub
 data class Item(val id: String, val label: String)
 data class Metal(val id: String, val label: String, val density: Double)
 /** Motif décoratif (moteur : engine/src/motifs.js) avec sa taille et son épaisseur par défaut (mm). */
+/** Motif à graver (moteur : engine/src/engrave.js). */
+data class Engraving(val id: String, val label: String, val family: String)
 data class Motif(val id: String, val label: String, val size: Double, val thick: Double, val petals: Int, val stoneD: Double, val family: String = "Motifs")
 
 class Catalog(
     val cuts: List<Cut>, val gems: List<Gem>, val groups: List<String>, val shanks: List<Item>, val profiles: List<Item>,
     val settings: List<Item>, val accents: List<Item>, val accentCuts: List<Item>, val metals: List<Metal>,
     val motifs: List<Motif> = emptyList(), val plateaux: List<Item> = emptyList(), val fonts: List<Item> = emptyList(),
+    val bodies: List<Item> = emptyList(), val engravings: List<Engraving> = emptyList(),
 ) {
+    fun engraving(id: String) = engravings.firstOrNull { it.id == id } ?: engravings.firstOrNull() ?: Engraving(id, id, "")
     fun motif(id: String) = motifs.firstOrNull { it.id == id } ?: motifs.firstOrNull() ?: Motif(id, id, 4.0, 0.7, 0, 0.0)
 
     /** Résumé de la pièce en une ligne (rendu, rapport, fiche PDF), selon le mode du projet. */
@@ -34,7 +38,9 @@ class Catalog(
                 "gravure" -> if (s.optString("text").isNotBlank()) "gravure « ${s.optString("text")} » ${if (s.optString("textMode") == "relief") "en relief" else "en creux"}" else "plateau lisse"
                 else -> "plateau lisse"
             }
-            "Chevalière, plateau $shape ${fmtMm(s.optDouble("w", 11.0))} × ${fmtMm(if (s.optString("shape") in listOf("rond", "carre")) s.optDouble("w", 11.0) else s.optDouble("l", 13.0))} mm · $face"
+            val n = r.elements.count { it.optString("type") in listOf("gravure", "texte") }
+            val body = s.optString("body", "pose").let { if (it == "pose") "" else " ${label(bodies, it).lowercase()}" }
+            "Chevalière$body, plateau $shape ${fmtMm(s.optDouble("w", 11.0))} × ${fmtMm(if (s.optString("shape") in listOf("rond", "carre")) s.optDouble("w", 11.0) else s.optDouble("l", 13.0))} mm · $face" + if (n > 0) " · $n gravure${if (n > 1) "s" else ""}" else ""
         }
         "libre" -> "Création libre · " + r.elements.groupBy { it.optString("type") }.entries.joinToString(", ") { (t, l) -> "${l.size} × ${motif(t).label.lowercase()}" }.ifEmpty { "anneau seul" }
         else -> "${gem(r.str("gem", "diamant")).name}, ${cut(r.str("cut", "rond")).label.lowercase()} ${fmtMm(r.num("center", 6.5))} mm · ${label(settings, r.str("setting", "griffes")).lowercase()}"
@@ -63,7 +69,8 @@ class Catalog(
             val motifs = o.optJSONArray("motifs")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).let { j ->
                 Motif(j.getString("id"), j.getString("label"), j.optDouble("size", 4.0), j.optDouble("thick", 0.7), j.optInt("petals", 0), j.optDouble("stoneD", 0.0), j.optString("family", "Motifs")) } } } ?: emptyList()
             fun opt(k: String) = if (o.has(k)) items(k) else emptyList()
-            return Catalog(cuts, gems, groups, items("shanks"), items("profiles"), items("settings"), items("accents"), items("accentCuts"), metals, motifs, opt("plateaux"), opt("fonts"))
+            val engr = o.optJSONArray("engravings")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).let { j -> Engraving(j.getString("id"), j.getString("label"), j.optString("family")) } } } ?: emptyList()
+            return Catalog(cuts, gems, groups, items("shanks"), items("profiles"), items("settings"), items("accents"), items("accentCuts"), metals, motifs, opt("plateaux"), opt("fonts"), opt("bodies"), engr)
         }
         fun load(ctx: Context) = parse(ctx.assets.open("engine/catalog.json").bufferedReader().readText())
     }

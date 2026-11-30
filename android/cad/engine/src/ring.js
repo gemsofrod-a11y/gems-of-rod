@@ -9,6 +9,7 @@ import { MeshBVH } from 'three-mesh-bvh';
 import { cutById, gemGeometry, byAngle, supportPoint, centered } from './cuts.js';
 import { gemById, gemMaterial, gemObject } from './gems.js';
 import { motifParts, placeMotif, signet, signetOf, MOTIF_DEFAULTS } from './motifs.js';
+import { isEngraving, engraveSolid, carve, engraveReady } from './engrave.js';
 import { profilePt, sweep, rod, ball, tube, wall, offsetRing, along, smooth, solidify, loft, orient } from './geom.js';
 
 export const METALS = {
@@ -54,9 +55,29 @@ export { profilePt };
 // Rotation libre (degrés autour de X, Y, Z du monde), réglée à la souris ou au doigt par les anneaux du gizmo.
 export const rotQ = r => new THREE.Quaternion().setFromEuler(new THREE.Euler(...(r || [0, 0, 0]).map(d => d * Math.PI / 180), 'XYZ'));
 const geoCache = new Map(), roundGeo = d => { if (!geoCache.has(d)) geoCache.set(d, gemGeometry(cutById('rond'), d)); return geoCache.get(d); };
-const styleOf = cfg => ({ ...cfg, topT: cfg.shankStyle === 'chevaliere' ? 2.4 : cfg.topT,
-  // chevalière : les épaules s'élargissent jusqu'à la largeur du plateau
-  chevA: cfg.mode === 'chevaliere' ? 0.42 * signetOf(cfg).l : cfg.chevA });
+const styleOf = cfg => {
+  const out = { ...cfg, topT: cfg.shankStyle === 'chevaliere' ? 2.4 : cfg.topT };
+  if (cfg.mode === 'chevaliere') {
+    // chevalière : les épaules s'élargissent jusqu'au plateau. Corps plein (monobloc, anglaise, tank,
+    // ceinturon) : le corps prend toute la longueur du plateau et monte jusque sous son bord arrondi,
+    // la tête est dans la masse (a : demi-largeur le long du doigt, b : demi-épaisseur, spread : angle des épaules).
+    const S = signetOf(cfg), body = cfg.shankStyle === 'chevaliere' ? S.body : 'pose';
+    const bev = Math.min(S.bevel, S.h * 0.8, Math.min(S.w, S.l) / 2 * 0.4), A = S.l / 2 - 0.04;
+    // corps plein : sous tout le plateau, le dessus du corps monte jusque sous le bord arrondi (yEdge),
+    // y compris aux coins de la largeur (angle te) : plus de flanc de plateau qui dépasse, la tête est dans la masse
+    const yEdge = cfg.size / Math.PI / 2 + 2.4 + (cfg.thick || 0) + S.h - bev - 0.1, te = Math.atan2(S.w / 2, yEdge);
+    const flush = { yEdge, te };
+    out.chev = {
+      pose: { a: 0.42 * S.l, b: 1.2, spread: 0.9 },
+      monobloc: { a: A, spread: 1.3, ...flush },
+      anglaise: { a: A, spread: 1.85, minA: 2.3, minB: 1.1, ...flush },
+      tank: { a: A, spread: 1.25, steps: true, ...flush },
+      ceinturon: { a: A, spread: 1.0, minA: Math.min(A, 0.38 * S.l), minB: 1.0, ...flush },
+    }[body] || { a: 0.42 * S.l, b: 1.2, spread: 0.9 };
+    out.chevA = out.chev.a;
+  }
+  return out;
+};
 // Étape d'affichage de chaque famille de pièces selon le mode du projet :
 //  bague : 1 chaton, 2 corps, 3 pierres de décoration ;
 //  chevalière : 1 plateau, 2 corps, 3 gravure et décor ;
@@ -312,7 +333,17 @@ export function buildRing(cfg0, mats) {
       const th = Math.atan2(Math.sin(th0), Math.cos(th0));   // angle ramené dans ]-π, π] (corps ouvert en tension)
       const u = 1 - Math.abs(th) / Math.PI, at = Math.abs(th);
       let a = (W[0] + (W[1] - W[0]) * u + t) / 2, b = (W[2] + (W[3] - W[2]) * u + t) / 2;
-      if (style === 'chevaliere') { const k = smooth(1 - at / 0.9); a += ((cfg.chevA || 4.6) - a) * k; b += (1.2 - b) * k; }
+      if (style === 'chevaliere') {
+        const C = cfg.chev || { a: cfg.chevA || 4.6, b: 1.2, spread: 0.9 };
+        if (C.minA) a = Math.max(a, C.minA); if (C.minB) b = Math.max(b, C.minB);
+        const stepped = k => C.steps ? 0.3 * k + 0.7 * [0.22, 0.5, 0.78].reduce((m, s0) => m + smooth((k - s0) / 0.05 + 0.5), 0) / 3 : k;   // tank : trois gradins par épaule
+        const k = stepped(smooth(1 - at / C.spread));
+        a += (C.a - a) * k;
+        if (C.yEdge) {                                   // dessus du corps au ras du bord du plateau, puis épaules qui redescendent
+          const Rt = C.yEdge / Math.cos(Math.min(at, C.te)), kb = at <= C.te ? 1 : stepped(smooth(1 - (at - C.te) / (C.spread - C.te * 0.4)));
+          b += ((Rt - G.rin) / 2 - b) * kb;
+        } else b += (C.b - b) * k;
+      }
       if (style === 'torsade' || style === 'double') { a = 0.72 + t / 2; b = 0.72 + t / 2; }
       if (style === 'epaule') { const inc = [0.32, 0.5, 0.68].reduce((m, s0) => m + smooth((s0 - at) / 0.035 + 0.5), 0); a += 0.16 * inc; b += 0.11 * inc; }   // trois marches de chaque côté
       const w = follow ? smooth(1 - at / 1.2) : 0;
@@ -353,23 +384,37 @@ export function buildRing(cfg0, mats) {
   });
 
   // ---------- Chevalière : plateau posé sur le corps (suit les déplacements de la tête) ----------
+  let sg = null;
   if (mode === 'chevaliere') {
-    target = head; const sg = signet(cfg, G, mats, add, ST); target = group;
+    target = head; sg = signet(cfg, G, mats, add, ST); target = group;
     stones.push(...sg.stones); headR = sg.outerR;
   }
+  head.updateMatrixWorld(true);
+  const engr = [];                                       // gravures : traitées à la fin, une fois tout le métal en place
 
   // ---------- Motifs et éléments ajoutés (feuilles, fleurs, volutes…) ----------
   (cfg.elements || []).forEach((E, k) => {
     if (ST.motif > cfg.stage) return;
-    const tops = shank.map(f => surf(f, E.th || 0)), top = tops.reduce((m, q) => m.add(q.top), new THREE.Vector3()).multiplyScalar(1 / tops.length);
+    if (isEngraving(E.type)) { engr.push([E, k]); return; }
+    // posé sur le plateau de la chevalière (pierres au détail, motifs) : à plat sur le dessus du plateau,
+    // au point (px, z) ; un cylindre de rayon immense enroule le motif sans le courber
+    const onPlate = E.on === 'plateau' && sg;
+    let tops = onPlate ? [] : shank.map(f => surf(f, E.th || 0));
+    // pierre d'ornement sur un corps à plusieurs branches : sertie dans le métal d'une seule branche (côté choisi
+    // par le décalage le long du doigt), sans pont jusqu'à l'autre — un pavé est fondu dans le métal, une tige ne sert à rien
+    const stoneOnly = /^pierre-|^rang-pierres$/.test(E.type || '');
+    // (double anneau : ses deux joncs ne tiennent que par ce pont, il reste)
+    if (stoneOnly && tops.length > 1 && style !== 'double') { const byZ = [...tops].sort((p, q) => p.top.z - q.top.z); tops = [(E.z || 0) < 0 ? byZ[0] : byZ[byZ.length - 1]]; }
+    const top = onPlate ? new THREE.Vector3(E.px || 0, sg.yTop, 0).applyMatrix4(head.matrixWorld) : tops.reduce((m, q) => m.add(q.top), new THREE.Vector3()).multiplyScalar(1 / tops.length);
     const p0 = shank[0](E.th || 0), c = new THREE.Vector3(p0.dx || 0, p0.dy || 0, 0);
-    const at = { R: Math.hypot(top.x - c.x, top.y - c.y), phi: E.th || 0, dx: c.x, dy: c.y, z0: top.z };
+    const at = onPlate ? { R: 1e4, phi: 0, dx: E.px || 0, dy: sg.yTop - 1e4, z0: 0 } : { R: Math.hypot(top.x - c.x, top.y - c.y), phi: E.th || 0, dx: c.x, dy: c.y, z0: top.z };
     const name = E.label || `Élément ${k + 1}`;
     // déplacement et rotation libres (flèches X, Y, Z et anneaux du gizmo), autour du point de pose
     const pivot = top.clone().add(new THREE.Vector3(0, 0, E.z || 0));
     const free = new THREE.Matrix4().makeTranslation(...pivot.clone().add(new THREE.Vector3(...(E.off || [0, 0, 0]))).toArray())
       .multiply(new THREE.Matrix4().makeRotationFromQuaternion(rotQ(E.rot3))).multiply(new THREE.Matrix4().makeTranslation(...pivot.clone().negate().toArray()));
     for (const p of placeMotif(motifParts(E, mats), E, at)) {
+      if (onPlate) p.obj.applyMatrix4(head.matrixWorld);
       p.obj.applyMatrix4(free);
       add(p.obj, ST.motif, p.kind, `${name} · ${p.name.split(' · ').pop()}`, `elem:${k + 1}`);
       if (p.stone) stones.push(p.stone);
@@ -449,6 +494,30 @@ export function buildRing(cfg0, mats) {
       }
     }
   }
+  // ---------- Gravures : calque d'aperçu, puis incrustation réelle (« Graver ») ----------
+  group.updateMatrixWorld(true);
+  for (const [E, k] of engr) {
+    if (!engraveReady()) break;                         // moteur booléen pas encore chargé : la vue sera reconstruite
+    const on = E.on || (sg ? 'plateau' : 'anneau'), tag = `elem:${k + 1}`, name = E.label || (E.type === 'texte' ? 'Texte gravé' : 'Gravure');
+    const S0 = on === 'plateau' && sg ? { kind: 'plateau', y: sg.yTop, M: head.matrixWorld, fit: [2 * (sg.W2 - sg.bev) * 0.9, 2 * (sg.L2 - sg.bev) * 0.9] } : { kind: on === 'interieur' ? 'interieur' : 'anneau', f: shank[0], profile: cfg.profile };
+    const frame = S0.kind === 'plateau' ? sg.frameOutline : null, picked = sel.some(s => tag === s || tag.startsWith(s + ':'));
+    const calque = () => { const c = engraveSolid(E, S0, 'calque', frame); if (c) add(new THREE.Mesh(c.geo(), mats.calque || mats.sel), ST.motif, 'calque', name, tag); };
+    try {
+      if (!E.engraved) { calque(); continue; }
+      if (E.relief) { const r = engraveSolid(E, S0, 'relief', frame); if (r) add(new THREE.Mesh(r.geo(), metal), ST.motif, 'metal', name, tag); continue; }
+      const cut = engraveSolid(E, S0, 'creux', frame); if (!cut) continue;
+      const bb = cut.man.boundingBox(), box = new THREE.Box3(new THREE.Vector3(...bb.min), new THREE.Vector3(...bb.max));
+      let done = 0;
+      for (const p of parts) {
+        if (p.kind !== 'metal' || !(p.tag === 'plateau' || p.tag.startsWith('shank:'))) continue;
+        p.mesh.updateWorldMatrix(true, false);
+        const mw = p.mesh.matrixWorld.clone(), g = p.mesh.geometry.clone().applyMatrix4(mw); g.computeBoundingBox();
+        if (!g.boundingBox.intersectsBox(box)) continue;
+        const out = carve(g, cut.man, JSON.stringify([E, S0.y, S0.M && S0.M.elements, cfg.profile])); if (out) { p.mesh.geometry = out.applyMatrix4(mw.invert()); done++; }
+      }
+      if (!done || picked) calque();                    // rien à creuser ici (gravure hors du métal) ou gravure sélectionnée : on la montre
+    } catch (e) { calque(); }
+  }
   group.updateMatrixWorld(true);
   return { group, parts, stones, G, head, headR, mode, splitGap: style === 'fendu' ? 2 * G.outline.reduce((m, q) => Math.max(m, Math.abs(q.z)), 0) * 0.82 : 0 };
 }
@@ -478,6 +547,7 @@ function touches(A, B, eps) {
 export function checkLinks(parts, eps = 0.02) {
   // Le métal doit former un seul bloc par lui-même ; une pierre ne soude rien : elle doit seulement
   // toucher ce bloc. (Avant, deux pièces qui ne se touchaient que par une pierre passaient pour reliées.)
+  parts = parts.filter(p => p.kind !== 'calque');      // calque de gravure : aperçu, pas une pièce
   const W = parts.map(p => worldBVH(p.mesh)), isMetal = i => parts[i].kind === 'metal';
   const parent = parts.map((_, i) => i), find = i => parent[i] === i ? i : (parent[i] = find(parent[i]));
   const near = (i, j) => W[i].box.clone().expandByScalar(eps).intersectsBox(W[j].box);
@@ -572,6 +642,8 @@ export function makeView(canvas, w, h, { metal = 'jaune', bg = null } = {}) {
     facetMetal: null,
     float: new THREE.MeshStandardMaterial({ color: 0xff3b3b, emissive: 0x801010, roughness: 0.4 }),
     engrave: new THREE.MeshStandardMaterial({ color: 0x2b2620, metalness: 0.5, roughness: 0.7 }),   // aperçu de gravure (sans moteur booléen)
+    // calque de gravure (avant « Graver ») : film translucide bleu nuit qui épouse la surface
+    calque: new THREE.MeshBasicMaterial({ color: 0x1d3f8a, transparent: true, opacity: 0.78, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
     sel: new THREE.MeshPhysicalMaterial({ color: 0x8cc4ff, emissive: 0x16406e, metalness: 0.7, roughness: 0.25, envMapIntensity: 1 }),
     selGem: new THREE.MeshPhysicalMaterial({ color: 0xa9d2ff, emissive: 0x1d4f85, metalness: 0.8, roughness: 0.05, flatShading: true }),
   };

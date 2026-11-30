@@ -317,7 +317,11 @@ private fun InfoLine(m: EditorModel, s: EngineState, modifier: Modifier) {
     val stones = s.stones.entries.sortedByDescending { it.key }.joinToString(" · ") { "${it.value} × ${fmt(it.key)} mm" }.ifEmpty { "aucune pierre" }
     val text = when (r.mode to m.stage) {
         "chevaliere" to 1 -> "Plateau ${fmt(r.numAt("signet.w", 11.0), 1)} × ${fmt(if ((r.at("signet.shape") as? String) in listOf("rond", "carre")) r.numAt("signet.w", 11.0) else r.numAt("signet.l", 13.0), 1)} mm · hauteur ${fmt(r.numAt("signet.h", 2.4), 1)} mm"
-        "chevaliere" to 3 -> (r.at("signet.face") as? String).let { if (it == "pierre") "Pierre du plateau · $stones" else "Monogramme « ${r.at("signet.text") as? String ?: ""} »" }
+        "chevaliere" to 3 -> {
+            val n = r.elements.count { isEngraving(it.optString("type")) }
+            val face = when (r.at("signet.face") as? String ?: "gravure") { "pierre" -> "Pierre du plateau · $stones"; "lisse" -> "Plateau lisse"; else -> "Monogramme « ${r.at("signet.text") as? String ?: ""} »" }
+            face + if (n > 0) " · $n gravure${if (n > 1) "s" else ""}" else ""
+        }
         "libre" to 1, "chevaliere" to 2, "bague" to 2 -> ring
         "libre" to 2 -> (r.elements.size + r.sides.size).let { n -> if (n == 0) "aucun élément posé" else if (n == 1) "1 élément posé" else "$n éléments posés" }
         "bague" to 1 -> "${r.stageNames[0]} · pierre ${fmt(r.num("center", 6.5))} mm"
@@ -457,8 +461,10 @@ private fun MovePanel(m: EditorModel, cat: Catalog, onPicker: (String) -> Unit) 
     SelBar(m, if (target == null) "Touchez un élément : motif, chaton, pierre, griffe…" else "Glissez une flèche pour déplacer, un anneau pour tourner")
     if (target == null) return
     if (target == "head" && m.selKind !in listOf("chaton", "")) Text(if (m.ring.mode == "chevaliere") "Le plateau se déplace en entier : le corps le suit." else "Cet élément se déplace avec tout son chaton.", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
-    if (target.startsWith("elem")) Row(Modifier.padding(bottom = 4.dp)) { Chip("+ Ajouter un élément", false) { onPicker("motif") } }   // en haut : visible sans faire défiler
-    if (target.startsWith("elem")) ElementLook(m, cat, m.elemIndex)          // miroir et métal aussi avec l'outil Déplacer
+    val engraving = target.startsWith("elem") && isEngraving(m.ring.elements.getOrNull(m.elemIndex)?.optString("type") ?: "")
+    if (engraving) { EngraveButton(m, m.elemIndex); Text("Le calque glisse sur la surface : flèches X et Z, rotation sur l’anneau vert (Y).", color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(bottom = 4.dp)) }
+    if (target.startsWith("elem") && !engraving) Row(Modifier.padding(bottom = 4.dp)) { Chip("+ Ajouter un élément", false) { onPicker("motif") } }   // en haut : visible sans faire défiler
+    if (target.startsWith("elem") && !engraving) ElementLook(m, cat, m.elemIndex)          // miroir et métal aussi avec l'outil Déplacer
     if (target.startsWith("side")) SideMetal(m, cat)
     val (off, rot) = m.transformOf(target)
     // une ligne par axe : position (mm) et, pour ce qui tourne, rotation (°) côte à côte — tout reste visible sans défiler
@@ -478,7 +484,7 @@ private fun MovePanel(m: EditorModel, cat: Catalog, onPicker: (String) -> Unit) 
         if (m.chatonOfSelection != null) Chip("Tout le chaton", false) { m.widen() }
     }
     if (target.startsWith("prong")) Text("Seule la pointe de la griffe se déplace ; son pied reste soudé au rail bas.", color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(top = 6.dp))
-    if (target.startsWith("elem")) Text("Pour le glisser le long de l’anneau en épousant le corps : outil Choisir → Position sur l’anneau.", color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(top = 6.dp))
+    if (target.startsWith("elem") && !engraving) Text("Pour le glisser le long de l’anneau en épousant le corps : outil Choisir → Position sur l’anneau.", color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(top = 6.dp))
     if (target == "head") Toggle("Le corps suit le chaton", m.ring.bool("follow", true), "Les épaules se déforment en douceur pour rester soudées") { m.edit(m.ring.with("follow", it)) }
 }
 

@@ -99,6 +99,16 @@ projets restent dans le téléphone (`filesDir/projets`).
   corps, bord arrondi) et monogramme (polices `fonts.json`, sous-ensemble des polices
   libres de three.js produit par `scripts/fonts.mjs`) gravé en creux par soustraction
   `manifold`, en relief, ou en miroir pour un cachet.
+- `motifs.js` (suite) — corps de chevalière (`SIGNET_BODIES`) : plateau posé (flancs creusés) ou corps
+  plein — monobloc, anglaise massive, tank à gradins, ceinturon — où le corps prend toute la longueur du
+  plateau et monte jusque sous son bord arrondi (la tête est prise dans la masse) ; 10 formes de plateau.
+- `engrave.js` — gravures : 41 motifs dessinés à plat (effets naturels, ornements, symboles) ou un texte
+  libre (15 polices, dont 12 Google Fonts sous licence OFL converties par `scripts/fonts.mjs` avec
+  opentype.js), réunis en une section 2D `manifold` (traits d'épaisseur fixe en mm), extrudés puis
+  enroulés sur le plateau, le dessus ou l'intérieur de l'anneau (le profil du corps est suivi). Avant
+  « Graver » : un calque bleu translucide (pièce `calque`, ignorée par le contrôle et la fusion) ; après :
+  le plateau et le corps sont creusés par soustraction booléenne (résultats gardés en mémoire), ou le
+  motif est ajouté en relief.
 - `geom.js` — briques communes (balayage du corps, tubes bouchés, murets, lofts) ; tout
   maillage fermé est remis à l'endroit (`orient`) avant la fusion.
 - `bridge.js` — API appelée par l'app (`window.cad.load / report / exportStl / render / views`)
@@ -107,13 +117,13 @@ projets restent dans le téléphone (`filesDir/projets`).
 
 ### Contrôle continu
 
-`npm test` (lancé par la CI à chaque compilation) construit 1 355 configurations et vérifie :
+`npm test` (lancé par la CI à chaque compilation) construit 1 549 configurations et vérifie :
 le métal forme un seul bloc par lui-même (une pierre ne soude rien : elle doit seulement
 toucher ce bloc ; sommets au 0,02 mm puis vraie intersection de triangles), chaque pièce
 de métal a un volume positif et l'ensemble se fusionne en **un seul morceau** étanche, le nombre de griffes posé est celui annoncé, le corps n'a
 aucune cassure (moins de 8° d'un pas de balayage au suivant, courbure en S comprise),
-toucher une griffe ne sélectionne qu'elle ; chevalière (7 plateaux × creux, relief miroir,
-pierre), chacun des 68 éléments sur 4 corps, motifs et chatons déplacés et tournés. Quatre cas
+toucher une griffe ne sélectionne qu'elle ; chevalière (10 plateaux × creux, relief miroir,
+pierre ; 5 corps × 10 plateaux), chaque motif de gravure réellement creusé, chaque police, pierres au détail sur le plateau, chacun des 68 éléments sur 4 corps, motifs et chatons déplacés et tournés. Quatre cas
 volontairement faux doivent être détectés.
 
 ## Commandes

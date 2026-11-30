@@ -9,14 +9,18 @@ import { TextGeometry } from 'three/examples/jsm/geometries/TextGeometry.js';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { cutById, gemGeometry, byAngle } from './cuts.js';
 import { gemById } from './gems.js';
-import { wall, solidify, loft } from './geom.js';
+import { wall, solidify, loft, offsetRing } from './geom.js';
+import { setEngraveCSG, FONT_STYLES } from './engrave.js';
 import { MOTIFS, MOTIF_DEFAULTS, MOTIF_FAMILIES, motifParts, deform } from './catalogue.js';
-export { MOTIFS, MOTIF_DEFAULTS, MOTIF_FAMILIES, motifParts };
+export { MOTIFS, MOTIF_DEFAULTS, MOTIF_FAMILIES, motifParts, FONT_STYLES };
 import FONTS from './fonts.json' with { type: 'json' };
 
-export const PLATEAUX = [['ovale', 'Ovale'], ['rond', 'Rond'], ['coussin', 'Coussin'], ['carre', 'Carré'], ['rectangle', 'Rectangle'], ['octogone', 'Octogone'], ['ecusson', 'Écusson']];
-export const FONT_STYLES = [['serif', 'Romaine'], ['classique', 'Classique'], ['baton', 'Bâton']];
-export const SIGNET_DEFAULT = { shape: 'ovale', w: 11, l: 13, h: 2.4, bevel: 0.7, face: 'gravure', text: 'GR', font: 'serif', textMode: 'creux', mirror: false, textSize: 0.85, depth: 0.45, gem: 'onyx', cut: 'cabochon-ovale', stoneD: 7 };
+export const PLATEAUX = [['ovale', 'Ovale'], ['rond', 'Rond'], ['coussin', 'Coussin'], ['carre', 'Carré'], ['rectangle', 'Rectangle'], ['tonneau', 'Tonneau'],
+  ['octogone', 'Octogone'], ['hexagone', 'Hexagone'], ['navette', 'Navette'], ['ecusson', 'Écusson']];
+// Corps de chevalière (recherche du 30/11/2026 sur les chevalières homme) : du plateau posé sur un anneau
+// classique à l'anneau plein dont la tête est prise dans la masse, flancs au ras du plateau.
+export const SIGNET_BODIES = [['pose', 'Plateau posé'], ['monobloc', 'Monobloc (tête dans la masse)'], ['anglaise', 'Anglaise massive'], ['tank', 'Tank à gradins'], ['ceinturon', 'Ceinturon (jonc large)']];
+export const SIGNET_DEFAULT = { body: 'pose', shape: 'ovale', w: 11, l: 13, h: 2.4, bevel: 0.7, face: 'gravure', text: 'GR', font: 'serif', textMode: 'creux', mirror: false, textSize: 0.85, depth: 0.45, gem: 'onyx', cut: 'cabochon-ovale', stoneD: 7 };
 
 /**
  * Pose un motif sur le corps. at : { R, phi, dx, dy, z0 } (rayon du dessus du corps, angle, décalages).
@@ -60,7 +64,14 @@ export function placeMotif(parts, E, at) {
 const superE = e => () => Array.from({ length: 96 }, (_, i) => { const a = -Math.PI / 2 + i / 96 * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a); return [Math.sign(c) * Math.abs(c) ** (2 / e), Math.sign(s) * Math.abs(s) ** (2 / e)]; });
 const PLATEAU_OUTLINE = {
   ovale: () => cutById('ovale').outline(), rond: () => cutById('rond').outline(), coussin: superE(3.2), carre: superE(7), rectangle: superE(7),
-  octogone: () => cutById('asscher').outline(), ecusson: () => cutById('bouclier').outline(),
+  octogone: () => cutById('asscher').outline(), ecusson: () => cutById('bouclier').outline(), navette: () => cutById('marquise').outline(),
+  hexagone: () => Array.from({ length: 6 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 3; return [Math.cos(a), Math.sin(a)]; }),
+  tonneau: () => {                                       // côtés le long du doigt bombés, bouts droits
+    const o = [];
+    for (let i = 0; i <= 16; i++) { const z = -1 + i / 8; o.push([0.8 + 0.2 * (1 - z * z), z * 0.999]); }
+    for (let i = 0; i <= 16; i++) { const z = 1 - i / 8; o.push([-(0.8 + 0.2 * (1 - z * z)), z * 0.999]); }
+    return o;
+  },
 };
 export const signetOf = cfg => {
   const S = { ...SIGNET_DEFAULT, ...(cfg.signet || {}) };
@@ -70,7 +81,7 @@ export const signetOf = cfg => {
 // Moteur de géométrie booléenne (manifold) : branché par l'app ou les tests ; sans lui, la gravure
 // en creux est montrée comme un émail sombre affleurant (la fonte, elle, passe toujours par manifold).
 let CSG = null;
-export function setCSG(wasm) { CSG = wasm; }
+export function setCSG(wasm) { CSG = wasm; setEngraveCSG(wasm); }
 const toSolid = geo => {
   const g = geo.index ? geo : solidify(geo), p = g.attributes.position;
   const m = new CSG.Mesh({ numProp: 3, vertProperties: new Float32Array(p.array), triVerts: new Uint32Array(g.index.array) }); m.merge(); return new CSG.Manifold(m);
@@ -104,8 +115,11 @@ export function signet(cfg, G, mats, add, ST) {
   const P = byAngle(PLATEAU_OUTLINE[S.shape] ? PLATEAU_OUTLINE[S.shape]() : PLATEAU_OUTLINE.ovale(), 128);
   const R0 = G.rin + 0.5, topT = cfg.shankStyle === 'chevaliere' ? 2.4 : cfg.topT;
   const yTop = G.rin + topT + t + S.h, bev = Math.min(S.bevel, S.h * 0.8, Math.min(W2, L2) * 0.4), yEdge = yTop - bev;
-  const bx = 0.6, bz = Math.min(0.85, ((cfg.chevA || 0.42 * S.l) * 0.95) / L2);
-  const base = P.map(([x, z]) => { const X = x * W2 * bx; return new THREE.Vector3(X, Math.sqrt(R0 * R0 - X * X), z * L2 * bz); });
+  // plateau posé : flancs creusés qui se resserrent sur l'anneau ; corps plein (monobloc…) : flancs droits,
+  // le corps s'élargit jusqu'au bord du plateau et la tête est prise dans la masse
+  const solid = S.body !== 'pose' && cfg.shankStyle === 'chevaliere';
+  const bx = solid ? 1 : 0.6, bz = solid ? 1 : Math.min(0.85, ((cfg.chevA || 0.42 * S.l) * 0.95) / L2);
+  const base = P.map(([x, z]) => { const X = x * W2 * bx; return new THREE.Vector3(X, Math.sqrt(Math.max(R0 * R0 - X * X, (0.55 * R0) ** 2)), z * L2 * bz); });
   const rings = [base];
   for (let k = 1; k <= 6; k++) {                     // flancs creusés, comme une chevalière tournée
     const u = k / 6, e = 1 - (1 - u) ** 2.4;
@@ -115,6 +129,9 @@ export function signet(cfg, G, mats, add, ST) {
     const a = j / 6 * Math.PI / 2, ins = bev * (1 - Math.cos(a));
     rings.push(P.map(([x, z]) => new THREE.Vector3(x * (W2 - ins), yEdge + bev * Math.sin(a), z * (L2 - ins))));
   }
+  // dessus plat en couronnes successives (pas un seul éventail) : après une gravure, l'ombrage du bord
+  // arrondi ne s'étire plus en rayons sur tout le plateau
+  for (const k of [0.96, 0.85, 0.65, 0.4, 0.15]) rings.push(P.map(([x, z]) => new THREE.Vector3(x * (W2 - bev) * k, yTop, z * (L2 - bev) * k)));
   let plate = loft(rings), engraved = false;
   const flatW = 2 * (W2 - bev) * 0.82, flatL = 2 * (L2 - bev) * 0.82;
   const engrave = cfg.stage >= ST.decor && S.face === 'gravure' && S.text;
@@ -140,5 +157,8 @@ export function signet(cfg, G, mats, add, ST) {
     const ring = byAngle(cut.outline(), 64).map(([x, z]) => new THREE.Vector3(x * L / 2, 0, z * L / 2 * cut.ratio));
     add(wall(ring, 0.45, yTop - 0.3, yG + (g2.userData.crown || crown) * 0.3, m, 0, 1, 0.3), ST.decor, 'metal', 'Serti clos du plateau', 'top:signet');
   }
-  return { outerR: W2 + 0.3, stones, yTop, engraved };
+  // filet d'encadrement : contours du plat du plateau, en retrait de chaque valeur (mm), dans le repère de gravure (u = x, v = −z)
+  const flat = P.map(([x, z]) => new THREE.Vector3(x * (W2 - bev), 0, z * (L2 - bev)));
+  const frameOutline = insets => insets.map(d => { const r = offsetRing(flat, -d, 0).map(p => [p.x, -p.z]); return r.concat([r[0]]); });
+  return { outerR: W2 + 0.3, stones, yTop, engraved, frameOutline, W2, L2, bev };
 }

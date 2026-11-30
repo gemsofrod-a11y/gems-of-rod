@@ -2,7 +2,9 @@
 // Lancé par scripts/thumbs.mjs (Playwright) ; les images sont versionnées dans assets/thumbs/.
 import * as THREE from 'three';
 import { buildRing, makeView, DEFAULT, SHANKS, SETTINGS, ACCENTS } from './ring.js';
-import { MOTIFS, PLATEAUX } from './motifs.js';
+import Module from 'manifold-3d';
+import { MOTIFS, PLATEAUX, SIGNET_BODIES, setCSG } from './motifs.js';
+import { ENGRAVINGS, FONT_STYLES, engraveSection } from './engrave.js';
 import { CUTS, cutById, gemGeometry } from './cuts.js';
 import { GEMS, gemById } from './gems.js';
 
@@ -51,4 +53,24 @@ const FIT = r => { const b = new THREE.Box3(); r.parts.filter(p => p.tag.startsW
 const ONLY_IDS = (location.hash.split('=')[1] || '').split('+').filter(Boolean);
 if (want('motifs')) for (const [id] of MOTIFS.filter(([i]) => !ONLY_IDS.length || ONLY_IDS.includes(i))) out.push(['motifs/' + id, ring({ mode: 'libre', shankStyle: 'droit', halo: 0, pave: false, elements: [{ type: id, th: 0 }] }, FIT, BW, BH)]);
 if (want('plateaux')) for (const [id] of PLATEAUX) out.push(['plateaux/' + id, ring({ mode: 'chevaliere', shankStyle: 'chevaliere', halo: 0, pave: false, signet: { shape: id, text: '', ...(id === 'rectangle' ? { w: 10, l: 14 } : {}) } }, { pos: [17, 40, 28], look: [0, 10, 0], fov: 32 }, BW, BH)]);
-window.__thumbs = out; document.body.dataset.ready = '1';
+// gravures et polices : dessin à plat, gravé sombre sur fond or (le moteur booléen est chargé d'abord)
+function flat(E, w, h, pad = 10) {
+  const c = document.createElement('canvas'); c.width = w * 2; c.height = h * 2; const g = c.getContext('2d');
+  const grd = g.createLinearGradient(0, 0, c.width, c.height); grd.addColorStop(0, '#f1d488'); grd.addColorStop(0.55, '#d4ab55'); grd.addColorStop(1, '#a87d32');
+  g.fillStyle = grd; g.fillRect(0, 0, c.width, c.height);
+  const sec = engraveSection(E); if (sec) {
+    const b = sec.cs.bounds(), k = Math.min((c.width - 4 * pad) / (b.max[0] - b.min[0]), (c.height - 4 * pad) / (b.max[1] - b.min[1]));
+    g.fillStyle = '#3b2a0e'; g.beginPath();
+    for (const poly of sec.cs.toPolygons()) poly.forEach(([x, y], j) => { const X = c.width / 2 + (x - (b.min[0] + b.max[0]) / 2) * k, Y = c.height / 2 - (y - (b.min[1] + b.max[1]) / 2) * k; j ? g.lineTo(X, Y) : g.moveTo(X, Y); });
+    g.fill('evenodd');
+  }
+  return c.toDataURL('image/jpeg', 0.86);
+}
+Module({ locateFile: f => f }).then(m => {
+  m.setup(); setCSG(m);
+  if (want('gravures')) for (const [id] of ENGRAVINGS) out.push(['gravures/' + id, flat({ type: 'gravure', pattern: id, size: 10 }, 120, 104)]);
+  if (want('fonts')) for (const [id] of FONT_STYLES) out.push(['fonts/' + id, flat({ type: 'texte', text: 'Gems of Rod', font: id, textSize: 2 }, 200, 70, 6)]);
+  const CH = { mode: 'chevaliere', shankStyle: 'chevaliere', halo: 0, pave: false, profile: 'plat' };
+  if (want('corps-chevaliere')) for (const [id] of SIGNET_BODIES) out.push(['corps-chevaliere/' + id, ring({ ...CH, profile: id === 'pose' || id === 'anglaise' ? 'confort' : 'plat', signet: { body: id, face: 'lisse', ...(id === 'tank' ? { shape: 'rectangle', w: 10, l: 14 } : id === 'ceinturon' ? { shape: 'tonneau' } : {}) } }, ISO)]);
+  window.__thumbs = out; document.body.dataset.ready = '1';
+});

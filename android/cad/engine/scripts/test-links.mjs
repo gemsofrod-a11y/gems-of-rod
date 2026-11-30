@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import Module from 'manifold-3d';
 import { buildRing, checkLinks, prongPlan, DEFAULT, SHANKS, PROFILES, SETTINGS, ACCENTS } from '../src/ring.js';
 import { CUTS } from '../src/cuts.js';
-import { setCSG, MOTIFS, PLATEAUX } from '../src/motifs.js';
+import { setCSG, MOTIFS, PLATEAUX, SIGNET_BODIES } from '../src/motifs.js';
+import { ENGRAVINGS, FONT_STYLES } from '../src/engrave.js';
 const wasm = await Module(); wasm.setup(); setCSG(wasm);   // gravure en creux de la chevalière
 const M = new THREE.MeshBasicMaterial(), mats = { metal: M, facetMetal: M, sel: M, selGem: M, gem: M, float: M, stone: g => new THREE.Mesh(g, M) };
 const bad = []; let n = 0;
@@ -91,6 +92,24 @@ for (const [shape] of PLATEAUX) {
   run(`chevalière ${shape} · relief miroir`, { ...CHEV, signet: { shape, text: 'ÉA', textMode: 'relief', mirror: true, font: 'baton' } }, true, true, r => r.parts.some(p => p.tag === 'gravure') ? null : 'monogramme absent');
   run(`chevalière ${shape} · pierre`, { ...CHEV, signet: { shape, face: 'pierre', gem: 'onyx', cut: 'cabochon-ovale', stoneD: 8 } }, true, true, r => r.stones.length === 1 ? null : 'pierre absente');
 }
+// Corps de chevalière (plateau posé, monobloc, anglaise, tank, ceinturon) × chaque forme de plateau : un seul bloc.
+for (const [body] of SIGNET_BODIES) for (const [shape] of PLATEAUX) run(`chevalière ${body} · ${shape}`, { ...CHEV, profile: 'plat', signet: { body, shape, text: 'R' } }, true, shape === 'ovale');
+// Gravures : chaque motif vraiment creusé dans le plateau (sinon le calque resterait affiché), sur l'anneau, à l'intérieur, en relief ;
+// chaque police ; pierres au détail posées sur le plateau.
+let nGrav = 0;
+const engraved = r => r.parts.some(p => p.kind === 'calque') ? 'gravure non creusée' : null;
+for (const [pattern] of ENGRAVINGS) {
+  nGrav++; run(`gravure ${pattern} · plateau`, { ...CHEV, signet: { body: 'monobloc', face: 'lisse' }, elements: [{ type: 'gravure', pattern, on: 'plateau', engraved: true, size: 8 }] }, true, false, engraved);
+}
+for (const on of ['anneau', 'interieur']) for (const pattern of ['ecorce', 'guilloche', 'fleur-de-lys']) {
+  nGrav++; run(`gravure ${pattern} · ${on}`, { shankStyle: 'droit', topW: 3, halo: 0, pave: false, elements: [{ type: 'gravure', pattern, on, th: on === 'interieur' ? Math.PI : 0.9, engraved: true, size: 2.5 }] }, true, on === 'anneau' && pattern === 'ecorce', engraved);
+}
+run('gravure en relief', { ...CHEV, signet: { face: 'lisse' }, elements: [{ type: 'gravure', pattern: 'etoile', on: 'plateau', engraved: true, relief: true, size: 6 }] }, true, true, r => r.parts.some(p => p.kind === 'metal' && p.tag === 'elem:1') ? null : 'relief absent');
+run('calque avant gravure', { ...CHEV, elements: [{ type: 'gravure', pattern: 'clous', on: 'plateau', size: 7 }] }, true, false, r => r.parts.some(p => p.kind === 'calque') ? null : 'calque absent');
+for (const [font] of FONT_STYLES) { nGrav++; run(`texte ${font}`, { ...CHEV, signet: { face: 'lisse' }, elements: [{ type: 'texte', text: 'Sébastien', font, on: 'plateau', engraved: true, textSize: 2.4 }] }, true, false, engraved); }
+run('inscription intérieure', { ...CHEV, elements: [{ type: 'texte', text: 'Pour toujours ♥ 30.11.2026', font: 'capitales', on: 'interieur', engraved: true, textSize: 1.3 }] }, true, true, engraved);
+run('pierres au détail sur le plateau', { ...CHEV, signet: { body: 'monobloc', face: 'lisse' }, elements: [{ type: 'pierre-clos', on: 'plateau', px: 0, size: 2.5 }, { type: 'pierre-grains', on: 'plateau', px: 2.6, size: 1.8 }, { type: 'pierre-etoile', on: 'plateau', px: -2.6, size: 1.8 }] }, true, true,
+  r => r.stones.length === 3 ? null : `${r.stones.length} pierres au lieu de 3`);
 run('chevalière pavée, corps droit', { ...CHEV, shankStyle: 'droit', pave: true, signet: { text: 'M' } }, true, true);
 // Création libre : chaque motif sur quatre corps, seul puis à plusieurs, tout relié et fusionnable.
 let nMotifs = 0;
@@ -114,7 +133,10 @@ run('métaux par partie', { mode: 'bague', metal: 'jaune', halo: 0, pave: false,
   const want = [['prong:main', 'gris'], ['top:side1', 'rose'], ['elem:1', 'argent'], ['shank', 'jaune']].filter(([t, m]) => { const s = of(t); return s.size !== 1 || !s.has(m); });
   return want.length ? 'métal inattendu : ' + want.map(([t, m]) => `${t} ≠ ${m} (${[...of(t)]})`).join(', ') : null;
 });
+// Pierre d'ornement sur un corps à deux branches : sertie dans une branche, sans tige jusqu'à l'autre (demande de Sébastien).
+for (const type of ['pierre-grains', 'pierre-clos', 'pierre-griffes', 'pierre-etoile', 'rang-pierres']) run(`${type} sans tige · fendu`, { mode: 'libre', shankStyle: 'fendu', halo: 0, pave: false, elements: [{ type, th: 0.6 }] }, true, false,
+  r => r.parts.some(p => p.name.includes('pont')) ? 'tige (pont) encore présente' : null);
 run('motif décollé', { mode: 'libre', shankStyle: 'droit', halo: 0, pave: false, elements: [{ type: 'coeur', th: 0, h: 1.5 }] }, false);
-console.log(`${n} cas testés (dont ${nProngs} sur le nombre de griffes, ${nSmooth} sur la courbure, ${nMotifs} sur les ${MOTIFS.length} motifs), ${bad.length} anomalie(s)`);
+console.log(`${n} cas testés (dont ${nProngs} sur le nombre de griffes, ${nSmooth} sur la courbure, ${nMotifs} sur les ${MOTIFS.length} motifs, ${nGrav} sur les gravures), ${bad.length} anomalie(s)`);
 bad.forEach(b => console.log('  ✗ ' + b));
 process.exit(bad.length ? 1 : 0);

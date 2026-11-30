@@ -467,7 +467,15 @@ coupé ; contrôlé par `npm test`) ; **métal au choix partie par partie** (cha
 chaton ajouté, chaque élément : « comme la bague » ou argent 925, or jaune/gris/rose/vert
 18 ct, or jaune 14 et 9 ct, platine, palladium), poids et chiffrage par métal dans le
 rapport ; **miroir** sur chaque élément (« Dupliquer en symétrie » retourne aussi le motif) ;
-la bague remplit l'image de l'écran Rendu.
+la bague remplit l'image de l'écran Rendu. Ajouts du 30/11/2026 (demandes de Sébastien, après une recherche sur les
+chevalières homme) : **corps de chevalière** (plateau posé, monobloc « tête dans la masse », anglaise massive, tank à
+gradins, ceinturon : le corps prend la longueur du plateau et monte sous son bord) et 3 plateaux de plus (tonneau,
+hexagone, navette) ; **gravures en calque** (`engine/src/engrave.js`) : 41 motifs (effets naturels — écorce, bois,
+martelé, sablé, craquelé… —, ornements, symboles et héraldique) ou un **texte libre** (15 polices : romaines,
+anglaise, calligraphie, gothique, Didot, Art déco… ; `scripts/fonts.mjs`, polices OFL), posés en calque bleu sur le
+plateau, le dessus ou l'intérieur de l'anneau, placés aux flèches, puis bouton **« Graver »** : le métal est
+réellement creusé (manifold) ou le motif sort en relief ; **pierres au détail** sur les chevalières (posées sur le
+plateau ou l'anneau) et sur les bagues.
 
 ---
 

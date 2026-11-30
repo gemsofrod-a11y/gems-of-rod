@@ -39,6 +39,7 @@ import fr.gemsofrod.cad.ui.RenderScreen
 import fr.gemsofrod.cad.ui.ReportScreen
 import fr.gemsofrod.cad.ui.ViewsScreen
 import fr.gemsofrod.cad.ui.addMotif
+import fr.gemsofrod.cad.ui.addEngraving
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
@@ -53,7 +54,7 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
     val ctx = LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("studio-cao", Context.MODE_PRIVATE) }
     var screen by remember { mutableStateOf(demo?.let { demoScreen(it) } ?: "projets") }
-    var picker by remember { mutableStateOf<String?>(if (demo == "libre-catalogue") "motif" else null) }
+    var picker by remember { mutableStateOf<String?>(when (demo) { "libre-catalogue" -> "motif"; "gravure-catalogue" -> "gravure"; else -> null }) }
     var editor by remember { mutableStateOf<EditorModel?>(demo?.let { EditorModel(demoProject(it)).also { m -> demoSetup(m, it) } }) }
     var refresh by remember { mutableIntStateOf(0) }
     var viewport by remember { mutableStateOf(IntRect(0, 0, 0, 0)) }
@@ -173,6 +174,10 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
             Modifier.zIndex(1.5f).offset { IntOffset(viewport.left - origin.x, viewport.top - origin.y) }.size(with(density) { viewport.width.toDp() }, with(density) { viewport.height.toDp() }))
         Box(Modifier.fillMaxSize().zIndex(if (inEditor) 0.5f else 2f)) {
             when {
+                picker == "gravure" && m != null -> PickerScreen("gravure", catalog, "", onBack = { picker = null }) { id -> addEngraving(m, catalog, id); picker = null }
+                picker?.startsWith("gravureType:") == true && m != null -> { val k = picker!!.removePrefix("gravureType:").toInt()
+                    PickerScreen("gravureType", catalog, m.ring.elements.getOrNull(k)?.optString("pattern") ?: "", onBack = { picker = null }) { id ->
+                        m.edit(m.ring.withElement(k, "pattern", id).withElement(k, "label", catalog.engraving(id).label)); picker = null } }
                 (picker == "motif" || picker == "pierre") && m != null -> PickerScreen(picker!!, catalog, "", onBack = { picker = null }) { id -> addMotif(m, catalog, id); picker = null }
                 picker?.startsWith("side") == true && m != null -> {
                     // pierre ou taille d'un chaton ajouté (« sideGem:k », « sideCut:k »)
@@ -251,6 +256,13 @@ private fun demoProject(d: String): Project {
         "chevaliere", "chevaliere-plateau" -> Ring.signet()
         "chevaliere-pierre" -> Ring.signet().with("metal", "rose").with("signet.shape", "coussin").with("signet.face", "pierre").with("signet.gem", "lapis").with("signet.cut", "cabochon-ovale")
         "libre", "libre-catalogue" -> Ring.free()
+        // demande de Sébastien (30/11/2026) : chevalière homme monobloc, gravure en calque puis gravée, texte, pierres au détail
+        "gravure", "gravure-catalogue", "gravure-texte" -> Ring.signet().with("profile", "plat").with("signet.body", "monobloc").with("signet.shape", "coussin").with("signet.w", 12.0).with("signet.face", "lisse")
+            .withElements(listOf(
+                org.json.JSONObject().put("type", "gravure").put("pattern", "fleur-de-lys").put("label", "Fleur de lys").put("on", "plateau").put("size", 7.5).put("engraved", true),
+                org.json.JSONObject().put("type", "gravure").put("pattern", "double-filet").put("label", "Double filet").put("on", "plateau").put("engraved", true),
+                org.json.JSONObject().put("type", "texte").put("text", "Pour toujours").put("label", "Texte").put("font", "anglaise").put("on", "anneau").put("th", 0.95).put("textSize", 1.5).put("engraved", false)))
+        "chevaliere-corps" -> Ring.signet().with("profile", "plat").with("signet.body", "anglaise")
         // cas signalé par Sébastien : chaton ajouté en création libre, pierre et rail bas à régler eux-mêmes
         "chaton-ajoute", "chaton-railbas" -> Ring.free().withSides(listOf(Ring.side(0.0, 6.0, "Chaton 2").put("gem", "rubis").put("cut", "ovale")))
         "pierres" -> Ring.free().withElements(listOf(Ring.element("fleur", 0.0, "Fleur"),
@@ -269,9 +281,9 @@ private fun demoProject(d: String): Project {
             .withElements(listOf(Ring.element("saule", 0.42, "Feuille").put("rot", 20).put("metal", "rose"), Ring.element("saule", -0.42, "Feuille (symétrie)").put("rot", 160).put("mirror", true).put("metal", "rose")))
         else -> Ring.default()
     }
-    val name = when { d.startsWith("chevaliere") -> "Chevalière Monogramme"; d.startsWith("libre") -> "Jardin d’or"; d == "marquise" || d == "metaux" -> "Création libre"; else -> "Halo Céleste" }
-    return Project(name = name, client = if (d.startsWith("chevaliere")) "M. R." else "Mme L.", ring = ring, stage = when (d) {
-        "chaton", "couronne", "interactions", "selection", "chevaliere-plateau" -> 1; "corps", "courbure", "libre", "libre-catalogue", "libre-motif", "chaton-ajoute", "chaton-railbas", "marquise", "metaux" -> 2; else -> 3 })
+    val name = when { d.startsWith("chevaliere") || d.startsWith("gravure") -> "Chevalière Monogramme"; d.startsWith("libre") -> "Jardin d’or"; d == "marquise" || d == "metaux" -> "Création libre"; else -> "Halo Céleste" }
+    return Project(name = name, client = if (d.startsWith("chevaliere") || d.startsWith("gravure")) "M. R." else "Mme L.", ring = ring, stage = when (d) {
+        "chaton", "couronne", "interactions", "selection", "chevaliere-plateau" -> 1; "corps", "courbure", "libre", "libre-catalogue", "libre-motif", "chaton-ajoute", "chaton-railbas", "marquise", "metaux", "chevaliere-corps" -> 2; else -> 3 })
 }
 private fun demoSetup(m: EditorModel, d: String) {
     when (d) {
@@ -285,6 +297,7 @@ private fun demoSetup(m: EditorModel, d: String) {
         "chaton-ajoute" -> m.pick("stone:side1", "Chaton 2 · pierre")
         "chaton-railbas" -> { m.tool = "echelle"; m.pick("low:side1", "Chaton 2 · rail bas") }
         "marquise" -> m.pick("stone:side1", "Chaton 2 · pierre")
+        "gravure-texte" -> m.pick("elem:3", "Texte")          // calque bleu sélectionné : bouton « Graver », champ texte et polices
         "metaux" -> { m.pick("elem:2", "Feuille (symétrie)"); m.tool = "deplacer" }   // cas de Sébastien : miroir et métal visibles avec l’outil Déplacer
     }
 }

@@ -7,6 +7,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import Module from 'manifold-3d';
 import { buildRing, makeView, checkLinks, DEFAULT, METALS, geometryOf, prongPlan, rotQ } from './ring.js';
 import { setCSG } from './motifs.js';
+import { isEngraving } from './engrave.js';
 import { gemById } from './gems.js';
 import { cutById } from './cuts.js';
 
@@ -18,7 +19,7 @@ let framed = false, v = null, ring = null, metalKey = null, camera, controls, gi
 let manifold = null;
 // La fusion (WASM) se charge en parallèle : le rapport et l'export l'attendent au lieu d'échouer.
 // Dès qu'elle est prête, elle sert aussi à graver la chevalière en creux (on reconstruit la vue).
-const manifoldReady = Module({ locateFile: f => f }).then(m => { m.setup(); manifold = m; setCSG(m); if (ring && cfg.mode === 'chevaliere') rebuild({ check: false }); return m; });
+const manifoldReady = Module({ locateFile: f => f }).then(m => { m.setup(); manifold = m; setCSG(m); if (ring && (cfg.mode === 'chevaliere' || (cfg.elements || []).some(e => isEngraving(e.type)))) rebuild({ check: false }); return m; });
 manifoldReady.catch(e => send('onError', 'fusion du métal indisponible : ' + e));
 
 const canvasHost = () => document.getElementById('view');
