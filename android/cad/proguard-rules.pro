@@ -15,3 +15,10 @@
 -dontwarn java.beans.**
 -dontwarn javax.annotation.**
 -dontwarn kotlin.reflect.jvm.internal.**
+
+# SDK Anthropic (copilote) : dépendances optionnelles non utilisées sur Android
+-dontwarn com.google.auto.value.**
+-dontwarn java.lang.reflect.AnnotatedType
+-dontwarn java.lang.reflect.AnnotatedParameterizedType
+-dontwarn io.opentelemetry.**
+-dontwarn com.github.victools.jsonschema.**
