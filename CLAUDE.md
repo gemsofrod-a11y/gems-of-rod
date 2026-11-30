@@ -485,8 +485,11 @@ pavé de surface en quinconce (`pierre-pave`, plateau compris), micro-cluster (`
 (motif, bord du serti clos `head.millegrain`, tour du plateau `signet.millegrain`), serti tulipe (pétales) ; **lot 4** — corps bombé, tressé (3 brins), infini, criss-cross, facetté ; pendentif à
 bélière (`jewel: 'pendentif'`, pas de corps, `cfg.bail`), jonc et créole (création libre avec `innerD`, diamètre
 intérieur) ; ajourés (motifs voronoï, dentelle, quadrillage, écailles ; option `through` : percés de part en part) ;
-**à venir** : lot 5 vidéo 360°,
-bibliothèque d'éléments, copilote IA (clé API Anthropic, payant à l'usage).
+**lot 5** — vidéo 360° depuis l'écran Rendu (le moteur filme le tour, `cad.turntable`,
+l'app encode le MP4 par MediaCodec, `VideoEncoder.kt`), « Ma bibliothèque » (éléments, chatons, compositions gardés,
+`Library.kt`), copilote IA (`Copilot.kt`, bouton ✦ : demande en français tapée ou dictée, Claude renvoie la création
+modifiée, annulable ; SDK Java officiel d'Anthropic, modèle `claude-opus-5-5`, clé API de Sébastien gardée hors
+sauvegardes ; **seule partie de l'app qui va sur internet** — permission INTERNET ajoutée pour elle seule).
 
 ---
 

@@ -259,12 +259,12 @@ function solidToObj(u) {
 const b64 = buf => { const u8 = new Uint8Array(buf); let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
 
 // ---------- Images (rendu, vignettes, vues cotées) ----------
-function snapshot(w, h, cam, amb = view.ambiance) {
+function snapshot(w, h, cam, amb = view.ambiance, jpeg = false) {
   const old = v.r.getPixelRatio(); v.r.setPixelRatio(1); v.r.setSize(w, h, false);
   const c = cam || camera.clone(); c.aspect = w / h; c.updateProjectionMatrix();
   const giz = gizmo && gizmo.group.visible; if (gizmo) gizmo.group.visible = false;
   applyAmbiance(amb); v.r.render(v.scene, c);
-  const url = v.r.domElement.toDataURL('image/png');
+  const url = jpeg ? v.r.domElement.toDataURL('image/jpeg', 0.9) : v.r.domElement.toDataURL('image/png');
   if (gizmo) gizmo.group.visible = giz; v.r.setPixelRatio(old); dirty = true;
   return url.split(',')[1];
 }
@@ -355,5 +355,23 @@ window.cad = {
   },
   render(json) { const o = JSON.parse(json || '{}'), w = o.w || 1080, h = o.h || 1350; send('onFile', { kind: 'png', purpose: o.purpose || 'rendu', data: snapshot(w, h, fitCamera(w / h), o.ambiance || view.ambiance) }); },
   views() { try { send('onViews', orthoViews()); } catch (e) { send('onError', 'vues : ' + e); } },
+  // Vidéo 360° (lot 5, d'après Drakon « Render & Animation ») : la bague tourne sur elle-même, une image par pas
+  // d'angle, envoyée à l'app au fur et à mesure (l'app assemble le MP4). Cadrage du rendu, un peu plus large pour que
+  // rien ne sorte de l'image en tournant.
+  turntable(json) {
+    try {
+      const o = JSON.parse(json || '{}'), w = o.w || 720, h = o.h || 720, n = o.frames || 120, amb = o.ambiance || view.ambiance;
+      const base = fitCamera(w / h, 0.72), box = new THREE.Box3().setFromObject(ring.group), c = box.getCenter(new THREE.Vector3());
+      const rel = base.position.clone().sub(c);
+      let i = 0;
+      const step = () => {
+        const a = i / n * 2 * Math.PI, cam = base.clone();
+        cam.position.copy(c).add(rel.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), a)); cam.lookAt(c); cam.updateProjectionMatrix();
+        send('onFile', { kind: 'frame', index: i, total: n, w, h, data: snapshot(w, h, cam, amb, true) });
+        if (++i < n) setTimeout(step, 0);
+      };
+      step();
+    } catch (e) { send('onError', 'vidéo : ' + e); }
+  },
 };
 send('onReady', { version: 1 });

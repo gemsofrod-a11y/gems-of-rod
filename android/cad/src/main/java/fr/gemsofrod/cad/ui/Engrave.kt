@@ -194,6 +194,7 @@ internal fun EngraveEditor(m: EditorModel, cat: Catalog, onPicker: (String) -> U
     if (!e.optBoolean("relief")) Toggle("Ajourer (percer de part en part)", e.optBoolean("through"), "Les creux traversent le métal : dentelle, voronoï, quadrillage… à vérifier : la bague doit rester d’un seul bloc") { set("through", it) }
     ValueSlider(if (e.optBoolean("relief")) "Hauteur du relief" else "Profondeur de gravure", e.d("depth", 0.3), 0.1..1.0, "mm", step = 0.05) { set("depth", it) }
     Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        KeepChip("element", e.optString("label").ifBlank { "Gravure" }, e, "Garder")
         Chip("Dupliquer", false) {
             val c = JSONObject(e.toString()).put("label", e.optString("label") + " (copie)").put("z", e.d("z", 0.0) + 1.5)
             m.edit(m.ring.withElements(m.ring.elements + c)); m.pick("elem:${m.ring.elements.size}", c.optString("label"))

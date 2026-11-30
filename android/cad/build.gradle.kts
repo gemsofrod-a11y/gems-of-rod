@@ -61,6 +61,11 @@ android {
     androidResources {
         noCompress += listOf("wasm")
     }
+
+    // SDK Anthropic (Jackson, OkHttp) : fichiers de licence en double dans META-INF
+    packaging {
+        resources.excludes += listOf("META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/*.kotlin_module", "META-INF/versions/9/previous-compilation-data.bin")
+    }
 }
 
 dependencies {
@@ -73,6 +78,8 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.webkit:webkit:1.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    // Copilote (lot 5) : SDK officiel d'Anthropic, seule partie de l'app qui va sur internet
+    implementation("com.anthropic:anthropic-java:3.3.0")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 

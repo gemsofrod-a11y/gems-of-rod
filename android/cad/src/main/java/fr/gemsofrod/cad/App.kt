@@ -41,6 +41,8 @@ import fr.gemsofrod.cad.ui.ViewsScreen
 import fr.gemsofrod.cad.ui.addMotif
 import fr.gemsofrod.cad.ui.addEngraving
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 
@@ -83,6 +85,10 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
     val saveObj = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("model/obj"), onSaved)
     val savePdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf"), onSaved)
     var pdfWanted by remember { mutableStateOf(false) }
+    // vidéo 360° (lot 5) : images reçues du moteur, puis assemblage MP4 et partage
+    var videoMsg by remember { mutableStateOf<String?>(null) }
+    val videoFrames = remember { mutableListOf<ByteArray>() }
+    val videoScope = rememberCoroutineScope()
     // images du téléphone : image à graver (nouvelle, ou remplaçant celle de l'élément imageTarget) et photo de référence
     var imageTarget by remember { mutableStateOf(-1) }
     val pickEngraveImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -115,6 +121,22 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
         delay(400); persist()
     }
     LaunchedEffect(engine) { engine.picks.collectLatest { (tag, name) -> editor?.pick(tag, name) } }
+    LaunchedEffect(engine) {
+        engine.frames.collect { f ->
+            if (f.index == 0) videoFrames.clear()
+            videoFrames.add(f.jpeg); videoMsg = "Tournage : image ${f.index + 1} sur ${f.total}…"
+            if (videoFrames.size == f.total) {
+                val frames = videoFrames.toList(); val name = editor?.project?.let { Exports.safeName(it, "mp4") } ?: "bague-360.mp4"
+                videoMsg = "Montage de la vidéo…"
+                videoScope.launch {
+                    val out = Exports.file(ctx, name)
+                    val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { VideoEncoder.encode(frames, f.w, f.h, 30, out) } }
+                    ok.onSuccess { videoMsg = "Vidéo prête (${frames.size * 2 / 30} s)"; Exports.share(ctx, out, "video/mp4", editor?.project?.name ?: "Bague") }
+                        .onFailure { videoMsg = "Vidéo impossible : ${it.message}" }
+                }
+            }
+        }
+    }
     LaunchedEffect(engine) {
         engine.moves.collectLatest { mv ->
             val mm = editor ?: return@collectLatest
@@ -194,6 +216,8 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
             Modifier.zIndex(1.5f).offset { IntOffset(viewport.left - origin.x, viewport.top - origin.y) }.size(with(density) { viewport.width.toDp() }, with(density) { viewport.height.toDp() }))
         Box(Modifier.fillMaxSize().zIndex(if (inEditor) 0.5f else 2f)) {
             when {
+                picker == "bibliotheque" && m != null -> fr.gemsofrod.cad.ui.LibraryScreen(onBack = { picker = null }) { e ->
+                    m.edit(Library.apply(m.ring, e) { fr.gemsofrod.cad.ui.freeAngle(it) }); picker = null; toast(ctx, "« ${e.name} » posé") }
                 picker == "gravure" && m != null -> PickerScreen("gravure", catalog, "", onBack = { picker = null }) { id -> addEngraving(m, catalog, id); picker = null }
                 picker?.startsWith("gravureType:") == true && m != null -> { val k = picker!!.removePrefix("gravureType:").toInt()
                     PickerScreen("gravureType", catalog, m.ring.elements.getOrNull(k)?.optString("pattern") ?: "", onBack = { picker = null }) { id ->
@@ -247,7 +271,8 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
                 screen == "atelier" -> EditorScreen(m, catalog, state, onViewport = { viewport = it }, onBack = { leaveEditor() }, onOpen = { open(it) }, onPicker = onPickerOrImage)
                 screen == "rapport" -> ReportScreen(m.project, catalog, report, reportError, goldPrice, onGoldPrice = { goldPrice = it; prefs.edit().putFloat("gold18", it.toFloat()).apply() },
                     onBack = { screen = "atelier" }, onCopy = { Exports.copy(ctx, it); toast(ctx, "Récapitulatif copié") })
-                screen == "rendu" -> RenderScreen(m.project, catalog, render, ambiance, onAmbiance = { ambiance = it; render = null; engine.render(1080, 1350, it, "rendu") }, onBack = { screen = "atelier" }) {
+                screen == "rendu" -> RenderScreen(m.project, catalog, render, ambiance, onAmbiance = { ambiance = it; render = null; engine.render(1080, 1350, it, "rendu") }, onBack = { screen = "atelier" },
+                    videoMsg = videoMsg, onVideo = { videoMsg = "Préparation…"; engine.turntable(720, 720, 120, ambiance) }) {
                     render?.let { val f = Exports.file(ctx, Exports.safeName(m.project, "png")); f.writeBytes(it); Exports.share(ctx, f, "image/png", m.project.name) }
                 }
                 screen == "vues" -> ViewsScreen(m.project, views, onBack = { screen = "atelier" }) { views?.let { Exports.share(ctx, Exports.sheetPdf(ctx, m.project, catalog, it), "application/pdf", m.project.name) } }
@@ -333,6 +358,7 @@ private fun demoSetup(m: EditorModel, d: String) {
         "epaisseurs" -> { m.tool = "mesurer"; m.thickness = true }
         "image-gravee" -> m.pick("elem:1", "Image gravée")
         "pave-plateau" -> m.pick("elem:1", "Pavé de surface")
+        "copilote" -> m.tool = "copilote"
         "gravure-texte" -> m.pick("elem:3", "Texte")          // calque bleu sélectionné : bouton « Graver », champ texte et polices
         "metaux" -> { m.pick("elem:2", "Feuille (symétrie)"); m.tool = "deplacer" }   // cas de Sébastien : miroir et métal visibles avec l’outil Déplacer
     }

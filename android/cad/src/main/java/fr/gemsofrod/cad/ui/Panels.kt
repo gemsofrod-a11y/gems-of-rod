@@ -110,7 +110,7 @@ internal fun SelectionPanel(m: EditorModel, cat: Catalog, state: EngineState, on
 // ---------------- Motifs ----------------
 
 /** Angle libre sur l'anneau pour un nouvel élément : sommet, puis de part et d'autre. */
-private fun freeAngle(r: Ring): Double {
+internal fun freeAngle(r: Ring): Double {
     val used = r.elements.map { it.optDouble("th", 0.0) } + r.sides.map { it.optDouble("th", 0.0) } + if (r.mode == "bague") listOf(0.0) else emptyList()
     val tries = listOf(0.0, 0.45, -0.45, 0.9, -0.9, 1.35, -1.35, 1.8, -1.8, 2.3, -2.3, PI)
     return tries.firstOrNull { t -> used.none { abs(it - t) < 0.3 } } ?: (used.maxOrNull() ?: 0.0) + 0.4
@@ -126,6 +126,7 @@ internal fun ElementsPanel(m: EditorModel, cat: Catalog, withChatons: Boolean, o
         Text("  Ajouter un élément (${cat.motifs.size} motifs)", color = Color(0xFF1A1408), fontSize = 14.sp)
     }
     if (withChatons) AddChatons(m)
+    LibraryRow(m, onPicker)
     val shown = r.elements.withIndex().filter { !isEngraving(it.value.optString("type")) }
     if (shown.isEmpty() && r.sides.isEmpty()) Text("Aucun élément posé. Touchez « Ajouter un élément », choisissez une feuille, une fleur… puis placez-la avec les flèches.", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
     else {
@@ -239,6 +240,7 @@ internal fun ElementEditor(m: EditorModel, cat: Catalog, onPicker: (String) -> U
     }
     Row(Modifier.padding(top = 10.dp)) { Chip("+ Ajouter un élément", false) { onPicker("motif") } }
     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        KeepChip("element", e.optString("label").ifBlank { mo.label }, e)
         Chip("Dupliquer en symétrie", false) {
             // vraie symétrie : position et angle opposés, et motif retourné (une feuille qui penche à gauche penchera à droite)
             val c = JSONObject(e.toString()).put("th", -e.num("th", 0.0)).put("rot", 180 - e.num("rot", 0.0)).put("mirror", !e.optBoolean("mirror")).put("label", e.optString("label") + " (symétrie)")
@@ -296,7 +298,10 @@ internal fun SideEditor(m: EditorModel, cat: Catalog, onPicker: (String) -> Unit
     ValueSlider("Position sur l’anneau", Math.toDegrees(s.optDouble("th", 0.0)), -150.0..150.0, "° du sommet", 0, step = 1.0) { m.hSet("th", Math.toRadians(it)) }
     SideStonePanel(m, cat, onPicker)
     ChatonParts(m, top = true, low = true)
-    Row(Modifier.padding(top = 8.dp)) { Chip("Retirer ce chaton", false) { val r = m.ring; m.pick("", ""); m.edit(r.withSides(r.sides.filterIndexed { i, _ -> i != k })) } }
+    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        KeepChip("chaton", s.optString("label").ifBlank { "Chaton" }, s)
+        Chip("Retirer ce chaton", false) { val r = m.ring; m.pick("", ""); m.edit(r.withSides(r.sides.filterIndexed { i, _ -> i != k })) }
+    }
 }
 
 /** Pierre d'un chaton ajouté : n'importe quelle pierre du catalogue, sa taille, son serti, ses griffes. */
@@ -421,4 +426,25 @@ internal fun BailPanel(m: EditorModel) {
     Text("La bélière est soudée au cadre du chaton (halo, serti clos ou rail) ; la chaîne passe dedans.", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
     ValueSlider("Diamètre de la bélière", r.numAt("bail.size", 4.4), 2.5..8.0, "mm", 1, "passage de la chaîne : ${fmt(r.numAt("bail.size", 4.4) - r.numAt("bail.thick", 1.2))} mm", step = 0.1) { m.edit(r.with("bail.size", it)) }
     ValueSlider("Épaisseur du fil", r.numAt("bail.thick", 1.2), 0.7..2.2, "mm", step = 0.05) { m.edit(r.with("bail.thick", it)) }
+}
+
+// ---------------- Ma bibliothèque (lot 5) ----------------
+
+/** « Garder » : met l'élément, le chaton ou la composition dans la bibliothèque de l'app. */
+@Composable
+internal fun KeepChip(kind: String, name: String, data: JSONObject, label: String = "Garder dans ma bibliothèque") {
+    val ctx = LocalContext.current
+    Chip(label, false) { fr.gemsofrod.cad.Library.add(ctx, name, kind, data); android.widget.Toast.makeText(ctx, "« $name » gardé dans ma bibliothèque", android.widget.Toast.LENGTH_SHORT).show() }
+}
+
+/** Accès à la bibliothèque, et « garder toute la composition » quand il y a des éléments posés. */
+@Composable
+internal fun LibraryRow(m: EditorModel, onPicker: (String) -> Unit) {
+    val ctx = LocalContext.current; val r = m.ring
+    val n = remember(r) { fr.gemsofrod.cad.Library.all(ctx).size }
+    Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Chip("Ma bibliothèque ($n)", false) { onPicker("bibliotheque") }
+        if (r.elements.isNotEmpty() || r.sides.isNotEmpty())
+            KeepChip("composition", m.project.name.ifBlank { "Composition" }, JSONObject().put("elements", org.json.JSONArray(r.elements)).put("sides", org.json.JSONArray(r.sides)), "Garder toute la composition")
+    }
 }
