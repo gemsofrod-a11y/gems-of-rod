@@ -493,7 +493,9 @@ export function buildRing(cfg0, mats) {
       const q0 = pts[(i + 1) % pts.length]; hs.rotation.y = -Math.atan2(q0.z - p.z, q0.x - p.x);   // princesses / baguettes alignées sur le halo
       add(hs, 3, 'gem', 'Pierre de halo', `halostone:${i}`); stones.push(d);
       const q = pts[(i + 1) % pts.length];
-      add(ball(p.clone().lerp(q, 0.5).setY(h.stoneY + 0.1), 0.22, metal), 3, 'metal', 'Grain de halo', 'halograin');
+      // grain entre deux pierres, ramené sur le contour du halo (une pierre retirée dans un coin éloigne les voisines)
+      const mid = p.clone().lerp(q, 0.5), on = h.ring.reduce((b, r) => (r.distanceToSquared(mid.clone().setY(r.y)) < b.distanceToSquared(mid.clone().setY(b.y)) ? r : b), h.ring[0]);
+      add(ball(on.clone().setY(h.stoneY + 0.1), 0.22, metal), 3, 'metal', 'Grain de halo', 'halograin');
     });
     target = group;
   }
