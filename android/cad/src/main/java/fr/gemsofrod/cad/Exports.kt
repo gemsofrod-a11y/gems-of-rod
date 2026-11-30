@@ -1,0 +1,146 @@
+package fr.gemsofrod.cad
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.graphics.pdf.PdfDocument
+import androidx.core.content.FileProvider
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** Fichiers produits par l'app : écrits dans le cache puis partagés (FileProvider) ou enregistrés (Storage Access Framework). */
+object Exports {
+    fun file(ctx: Context, name: String): File = File(ctx.cacheDir, "exports").apply { mkdirs() }.let { File(it, name) }
+
+    fun safeName(p: Project, ext: String): String =
+        (listOf(p.name, p.client).filter { it.isNotBlank() }.joinToString("-").lowercase(Locale.FRANCE)
+            .replace(Regex("[^a-z0-9àâäéèêëîïôöùûüç]+"), "-").trim('-').ifEmpty { "bague" }) + ".$ext"
+
+    fun share(ctx: Context, f: File, mime: String, title: String) {
+        val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
+        val send = Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri).putExtra(Intent.EXTRA_SUBJECT, title).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        ctx.startActivity(Intent.createChooser(send, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    fun copy(ctx: Context, text: String) {
+        (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Studio CAO", text))
+    }
+
+    /**
+     * Fiche atelier A4 paysage : les trois vues orthogonales cotées et un cartouche
+     * (projet, cliente, pierre, métal, tour de doigt, date).
+     */
+    fun sheetPdf(ctx: Context, p: Project, catalog: Catalog, views: List<OrthoView>, stones: Map<Double, Int> = emptyMap()): File {
+        val doc = PdfDocument(); val page = doc.startPage(PdfDocument.PageInfo.Builder(842, 595, 1).create()); val c = page.canvas
+        val ink = Paint().apply { color = Color.rgb(27, 29, 33); isAntiAlias = true; textSize = 11f }
+        val gold = Paint(ink).apply { color = Color.rgb(143, 106, 36) }
+        val dim = Paint().apply { color = Color.rgb(155, 111, 34); strokeWidth = 1f; isAntiAlias = true }
+        val dimText = Paint(ink).apply { color = Color.rgb(122, 84, 20); textSize = 9.5f; typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER }
+        c.drawColor(Color.WHITE)
+        gold.textSize = 9f; gold.letterSpacing = 0.2f; c.drawText("GEMS OF ROD · STUDIO CAO", 36f, 40f, gold)
+        ink.textSize = 20f; ink.typeface = Typeface.SERIF; c.drawText(p.name + if (p.client.isNotBlank()) " — ${p.client}" else "", 36f, 64f, ink)
+        val r = p.ring; ink.textSize = 10.5f; ink.typeface = Typeface.DEFAULT
+        val info = listOf(
+            (if (r.mode == "bague") "Pierre" to "${catalog.gem(r.str("gem", "diamant")).name}, ${catalog.cut(r.str("cut", "rond")).label.lowercase()} ${fmtFr(r.num("center", 6.5))} mm"
+            else "Pièce" to catalog.summary(r)),
+            (if (r.mode == "bague") "Serti" to catalog.label(catalog.settings, r.str("setting", "griffes")) else "Éléments" to "${r.elements.size} motif(s) · ${r.sides.size} chaton(s) ajouté(s)"), "Corps" to "${catalog.label(catalog.shanks, r.str("shankStyle", "fendu"))} · ${catalog.label(catalog.profiles, r.str("profile", "confort")).lowercase()}",
+            "Métal" to catalog.metal(r.str("metal", "jaune")).label, "Tour de doigt" to "${fmtFr(r.num("size", 54.0), 1)} (Ø ${fmtFr(RingSizes.diameterMm(r.num("size", 54.0)))} mm · US ${RingSizes.usLabel(r.num("size", 54.0))})",
+            "Date" to SimpleDateFormat("d MMMM yyyy", Locale.FRANCE).format(Date()),
+        )
+        info.forEachIndexed { i, (a, b) -> val x = 36f + (i % 3) * 260f; val y = 88f + (i / 3) * 16f; gold.textSize = 8.5f; gold.letterSpacing = 0.05f; c.drawText(a.uppercase(), x, y, gold); c.drawText(b, x + 74f, y, ink) }
+        val top = 130f; val w = 250f; val gap = 20f
+        views.take(3).forEachIndexed { i, v ->
+            val bmp = BitmapFactory.decodeByteArray(v.png, 0, v.png.size); val x = 36f + i * (w + gap); val h = w * v.h / v.w; val k = w / v.w
+            c.drawBitmap(bmp, null, RectF(x, top, x + w, top + h), null)
+            v.dims.forEach { d ->
+                val ax = x + d.ax * k; val ay = top + d.ay * k; val bx = x + d.bx * k; val by = top + d.by * k
+                c.drawLine(ax, ay, bx, by, dim)
+                if (d.vertical) { c.drawLine(ax - 4, ay, ax + 4, ay, dim); c.drawLine(bx - 4, by, bx + 4, by, dim); c.save(); c.rotate(-90f, ax + 11, (ay + by) / 2); c.drawText(d.text, ax + 11, (ay + by) / 2, dimText); c.restore() }
+                else { c.drawLine(ax, ay - 4, ax, ay + 4, dim); c.drawLine(bx, by - 4, bx, by + 4, dim); c.drawText(d.text, (ax + bx) / 2, ay - 5, dimText) }
+            }
+            gold.textSize = 8.5f; c.drawText(v.name, x + 6, top + 14, gold)
+        }
+        ink.textSize = 8.5f; ink.color = Color.rgb(93, 97, 105)
+        c.drawText("Cotes en millimètres, mesurées sur le modèle 3D. Document de travail interne — à vérifier sur pièce avant fabrication.", 36f, 572f, ink)
+        doc.finishPage(page)
+        bomPage(doc, p, catalog, stones)
+        val f = file(ctx, safeName(p, "pdf")); f.outputStream().use { doc.writeTo(it) }; doc.close()
+        return f
+    }
+
+    /** Page 2 des plans : nomenclature de la bague (corps, métal, pierres une à une, motifs, plateau). */
+    private fun bomPage(doc: PdfDocument, p: Project, catalog: Catalog, stones: Map<Double, Int>) {
+        val page = doc.startPage(PdfDocument.PageInfo.Builder(842, 595, 2).create()); val c = page.canvas; val r = p.ring
+        val ink = Paint().apply { color = Color.rgb(27, 29, 33); isAntiAlias = true; textSize = 10.5f }
+        val gold = Paint(ink).apply { color = Color.rgb(143, 106, 36); textSize = 9f; letterSpacing = 0.15f }
+        val line = Paint().apply { color = Color.rgb(222, 214, 196); strokeWidth = 0.7f }
+        c.drawColor(Color.WHITE)
+        c.drawText("GEMS OF ROD · STUDIO CAO · NOMENCLATURE", 36f, 40f, gold)
+        ink.textSize = 18f; ink.typeface = Typeface.SERIF; c.drawText(p.name + if (p.client.isNotBlank()) " — ${p.client}" else "", 36f, 64f, ink)
+        ink.textSize = 10.5f; ink.typeface = Typeface.DEFAULT
+        val rows = mutableListOf<Triple<String, String, String>>()   // élément, description, quantité
+        val size = r.num("size", 54.0)
+        rows += Triple("Métal", catalog.metal(r.str("metal", "jaune")).label + if (catalog.otherMetals(r)) " (corps) · autres métaux indiqués ci-dessous" else "", "")
+        fun own(m: String?) = m?.takeIf { it.isNotBlank() && it != r.str("metal", "jaune") }?.let { " · ${catalog.metal(it).label}" } ?: ""
+        rows += Triple("Corps", "${catalog.label(catalog.shanks, r.str("shankStyle", "fendu"))}, profil ${catalog.label(catalog.profiles, r.str("profile", "confort")).lowercase()} · largeur ${fmtFr(r.num("topW", 1.7))} → ${fmtFr(r.num("bottomW", 2.2))} mm · épaisseur ${fmtFr(r.num("topT", 1.5))} → ${fmtFr(r.num("bottomT", 1.8))} mm", "1")
+        rows += Triple("Tour de doigt", "${fmtFr(size, 1)} (Ø intérieur ${fmtFr(RingSizes.diameterMm(size))} mm · US ${RingSizes.usLabel(size)} · UK ${RingSizes.uk(size)})", "")
+        if (r.mode == "bague") rows += Triple("Pierre centrale", "${catalog.gem(r.str("gem", "diamant")).name}, ${catalog.cut(r.str("cut", "rond")).label.lowercase()} ${fmtFr(r.num("center", 6.5))} mm · ${catalog.label(catalog.settings, r.str("setting", "griffes")).lowercase()}${own(r.at("head.metal") as? String)}", "1")
+        if (r.mode == "chevaliere") rows += Triple("Plateau", catalog.summary(r).removePrefix("Chevalière, "), "1")
+        r.sides.forEachIndexed { i, s ->
+            rows += Triple(s.optString("label").ifBlank { "Chaton ${i + 2}" }, "${catalog.gem(s.optString("gem").ifBlank { r.str("gem", "diamant") }).name}, ${catalog.cut(s.optString("cut", "rond")).label.lowercase()} ${fmtFr(s.optDouble("d", 3.5))} mm · ${catalog.label(catalog.settings, s.optString("setting", "griffes")).lowercase()}${own(s.optString("metal"))}", "1")
+        }
+        r.elements.forEach { e ->
+            val mo = catalog.motif(e.optString("type")); val sz = if (e.has("size")) e.optDouble("size") else mo.size
+            val stone = e.optString("type").startsWith("pierre-") || e.optString("type") == "rang-pierres"
+            rows += Triple(e.optString("label").ifBlank { mo.label }, if (stone) "${catalog.gem(e.optString("gem", "diamant")).name}, ${catalog.cut(e.optString("cut", "rond")).label.lowercase()} ${fmtFr(sz)} mm · ${mo.label.lowercase()}" else "${mo.label} · ${fmtFr(sz)} mm · métal ${fmtFr(if (e.has("thick")) e.optDouble("thick") else mo.thick)} mm${own(e.optString("metal"))}",
+                if (e.optString("type") == "rang-pierres") "${e.optInt("count", 5)}" else "1")
+        }
+        if (stones.isNotEmpty()) rows += Triple("Total des pierres", stones.entries.sortedByDescending { it.key }.joinToString(" · ") { "${it.value} × Ø ${fmtFr(it.key)} mm" }, "${stones.values.sum()}")
+        gold.textSize = 8.5f; var y = 96f
+        c.drawText("ÉLÉMENT", 36f, y, gold); c.drawText("DESCRIPTION", 200f, y, gold); c.drawText("QTÉ", 770f, y, gold); y += 8f
+        for ((a, b, q) in rows) {
+            if (y > 560f) break
+            c.drawLine(36f, y, 806f, y, line); y += 15f
+            ink.typeface = Typeface.DEFAULT_BOLD; c.drawText(a.take(28), 36f, y, ink); ink.typeface = Typeface.DEFAULT
+            c.drawText(b.take(105), 200f, y, ink); c.drawText(q, 770f, y, ink); y += 4f
+        }
+        ink.textSize = 8.5f; ink.color = Color.rgb(93, 97, 105)
+        c.drawText("Dimensions en millimètres, issues du modèle 3D. Document de travail interne — à vérifier sur pièce avant fabrication.", 36f, 572f, ink)
+        doc.finishPage(page)
+    }
+
+    /**
+     * 3MF (format des imprimantes résine récentes) à partir de l'OBJ du moteur : une archive zip
+     * contenant le maillage en XML, unité millimètre.
+     */
+    fun objTo3mf(obj: ByteArray, name: String): ByteArray {
+        val v = StringBuilder(); val t = StringBuilder(); var nv = 0; var nt = 0
+        obj.inputStream().bufferedReader().forEachLine { l ->
+            if (l.startsWith("v ")) { val p = l.split(' '); v.append("<vertex x=\"${p[1]}\" y=\"${p[2]}\" z=\"${p[3]}\"/>"); nv++ }
+            else if (l.startsWith("f ")) { val p = l.split(' '); t.append("<triangle v1=\"${p[1].toInt() - 1}\" v2=\"${p[2].toInt() - 1}\" v3=\"${p[3].toInt() - 1}\"/>"); nt++ }
+        }
+        val model = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<model unit=\"millimeter\" xml:lang=\"fr-FR\" xmlns=\"http://schemas.microsoft.com/3dmanufacturing/core/2015/02\">" +
+            "<metadata name=\"Title\">${name.replace("&", "&amp;").replace("<", "&lt;")}</metadata><metadata name=\"Designer\">Gems of Rod · Studio CAO</metadata>" +
+            "<resources><object id=\"1\" type=\"model\"><mesh><vertices>$v</vertices><triangles>$t</triangles></mesh></object></resources><build><item objectid=\"1\"/></build></model>"
+        val types = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"model\" ContentType=\"application/vnd.ms-package.3dmanufacturing-3dmodel+xml\"/></Types>"
+        val rels = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Target=\"/3D/3dmodel.model\" Id=\"rel0\" Type=\"http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel\"/></Relationships>"
+        val out = java.io.ByteArrayOutputStream()
+        java.util.zip.ZipOutputStream(out).use { z ->
+            for ((path, text) in listOf("[Content_Types].xml" to types, "_rels/.rels" to rels, "3D/3dmodel.model" to model)) {
+                z.putNextEntry(java.util.zip.ZipEntry(path)); z.write(text.toByteArray(Charsets.UTF_8)); z.closeEntry()
+            }
+        }
+        check(nv > 0 && nt > 0) { "maillage vide" }
+        return out.toByteArray()
+    }
+
+    private fun fmtFr(v: Double, d: Int = 2) = String.format(Locale.FRANCE, "%.${d}f", v)
+}

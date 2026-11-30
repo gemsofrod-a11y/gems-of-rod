@@ -1,0 +1,149 @@
+# Studio CAO — conception de bagues en 3D (module `:cad`)
+
+Application Android distincte de l'encyclopédie (`:app`), de l'assistant (`:assistant`)
+et de la gestion (`:gestion`). Usage atelier de Gems of Rod : dessiner une bague au
+millimètre, la contrôler, chiffrer, montrer un rendu réaliste à la cliente et produire
+le fichier STL pour la fonte. Distribuée en APK direct, jamais sur le Play Store
+(`android-release.yml` reste scopé à `:app`).
+
+Télécharger la dernière version (publiée par le workflow `cad-apk.yml`) :
+https://github.com/gemsofrod-a11y/gems-of-rod/releases/download/cad-latest/gems-of-rod-studio-cao.apk
+
+## Architecture
+
+| Partie | Où | Rôle |
+|---|---|---|
+| Moteur 3D | `engine/src` (three.js) | Construit la bague, contrôle les liaisons, rend les pierres, fusionne le métal, exporte le STL |
+| Moteur empaqueté | `src/main/assets/engine/` | `engine.js` + `manifold.wasm` + `catalog.json`, produits par `npm run build` — à recommiter après toute modification de `engine/src` |
+| Vignettes | `src/main/assets/thumbs/` | Rendus pré-calculés des catalogues (`npm run thumbs`, poste avec Playwright) |
+| App | `src/main/java/fr/gemsofrod/cad` | Kotlin / Compose : projets, atelier en 3 étapes, outils, rapport, rendu, export |
+
+Trois sortes de projets (champ `mode` de la configuration, `stagesOf` dans `ring.js`) :
+
+| Mode | Étape 1 | Étape 2 | Étape 3 |
+|---|---|---|---|
+| `bague` (modèles) | Chaton | Corps (+ chatons ajoutés) | Pierres de décoration (+ motifs) |
+| `chevaliere` | Plateau (7 formes) | Corps | Gravure en creux ou en relief, pierre sertie, motifs |
+| `libre` (« Créer de A à Z ») | Corps | Éléments : motifs et chatons posés un à un | Pierres de décoration |
+
+**Création libre** : rien n'est posé d'office ; « Ajouter un élément » ouvre le catalogue
+(par familles), chaque ajout est un élément indépendant (deux fleurs = deux éléments),
+sélectionné aussitôt avec son gizmo.
+
+**Chatons ajoutés** : chaque partie se règle elle-même comme celles du chaton central —
+la pierre (n'importe quelle pierre du catalogue, sa taille, son serti, ses griffes), le
+rail haut, le rail bas (taille et épaisseur), chaque griffe.
+
+**Pierres d'ornement** : posées une à une (« Ajouter une pierre » à l'étape Pierres de
+décoration de la création libre, ou dans le catalogue d'éléments) : pierre sertie à grains,
+en serti clos, à griffes, en serti étoilé, ou rang de pierres ; chacune avec sa pierre,
+sa taille et sa forme. Le pavé automatique reste disponible en option.
+
+**Export** (bouton « Exporter » à la dernière étape, ou ⬇ en haut) : plans PDF (2 pages :
+vues cotées puis nomenclature), et fichiers d'impression 3D en STL, 3MF (archive avec le
+maillage en millimètres, produite par l'app à partir de l'OBJ du moteur) ou OBJ.
+
+**Métal par partie** : la bague a son métal (corps, plateau, pavé) ; le chaton central, chaque
+chaton ajouté et chaque élément peuvent en prendre un autre (argent 925, ors 18, 14 et 9 ct,
+platine, palladium). Le rapport donne le poids et le prix de chaque métal (volume fusionné
+réparti selon le volume de chaque métal) ; la nomenclature PDF indique le métal des parties
+qui diffèrent. Chaque métal se fond à part puis s'assemble par soudure.
+
+**Griffes** : toujours symétriques. Sur une forme à pointes, une griffe en V sur chaque pointe,
+les autres réparties en miroir entre elles ; seuls les nombres qui restent symétriques sont
+proposés (marquise : 4, 6 ou 8). `npm test` vérifie que chaque griffe a sa jumelle.
+
+**Miroir** : chaque élément (feuille, volute…) peut être retourné ; « Dupliquer en symétrie »
+le retourne aussi, pour une vraie paire gauche/droite.
+
+**Gizmo** (outil Déplacer) : flèches X, Y, Z pour déplacer, trois anneaux pour tourner autour
+de chaque axe, sur un motif, un chaton (central ou ajouté), la pierre ; une griffe se déplace
+seule. Réglage fin au pas (0,01 à 0,5 mm ; 1°, 5° ou 15°) dans le panneau.
+
+**Sélection** : un toucher sélectionne exactement l'élément touché (une griffe, le rail haut,
+le rail bas, la pierre, une branche du corps, une pierre de pavé, un motif) et les outils
+(Déplacer, Échelle, Épaisseur, Courber) agissent sur lui seul ; « Sélectionner tout le
+chaton » élargit au besoin.
+
+La WebView du moteur est servie par `WebViewAssetLoader` (adresse https locale, pour
+que le moteur charge son WASM). **Aucune permission réseau** : tout est dans l'APK, les
+projets restent dans le téléphone (`filesDir/projets`).
+
+### Moteur (`engine/src`)
+
+- `cuts.js` — 32 tailles du marché, facettées en vraie géométrie (brillants, à degrés,
+  mixtes, anciennes, rose, briolette, cabochons, perle). Contours alignés sur ceux du
+  compositeur de l'encyclopédie (`android/ring3d`, `RingStoneGeometry.kt`).
+- `gems.js` — 78 pierres. Indice, densité et dispersion repris de `FacetMaterial`
+  (`FacetDesign.kt`) quand elles y figurent. Pierres transparentes rendues par lancer
+  de rayons dans la pierre (Snell, Fresnel, réflexion totale, jusqu'à 7 rebonds,
+  dispersion RVB, absorption de Beer-Lambert) ; astérie et chatoyance en shader.
+- `ring.js` — construction en 3 étapes (chaton → corps → pierres de décoration),
+  14 styles de corps × 6 profils, 11 sertis de centrale, 5 sertis d'accompagnement,
+  chatons ajoutés (trilogie, toi et moi), outils d'édition (déplacer, échelle,
+  épaisseur, courbure), contrôle des liaisons au 0,02 mm sur les maillages réels.
+- `catalogue.js` — 68 éléments : 63 motifs décoratifs en 5 familles, inspirés des classiques de la
+  bijouterie (motifs génériques, aucun modèle de maison reproduit) : feuillages (feuilles
+  pointue, ronde, de saule, dentelée, de chêne, en cœur, lierre, vigne, ginkgo, trèfles à
+  trois et quatre feuilles, fougère, branche, laurier, olivier, épi de blé, baies), fleurs
+  (sertie, marguerite, rose, myosotis, cerisier, lotus, lys, tulipe, coquelicot, camélia,
+  pivoine, jasmin, tournesol, hortensia, fleur pavée, fleur de lys), animaux (papillon,
+  libellule, abeille, coccinelle, serpent), ornements (volute, arabesque, nœud, cœurs,
+  étoiles, lune, soleil, croix, infini, goutte, boule, granulation, perle, torsade,
+  couronne, grecque, éclair) et géométrie (anneau, losange, hexagone, triangle, chevron,
+  barrette) ; plus 5 pierres d'ornement à poser une à une (grains, clos, griffes, étoilé,
+  rang de pierres).
+- `motifs.js` — pose des motifs : dessinés à plat puis « enroulés » sur le dessus du
+  corps (les pierres restent rigides), puis déplacés et tournés librement (`off`, `rot3`) ;
+  plateau de chevalière (lissé sur le
+  corps, bord arrondi) et monogramme (polices `fonts.json`, sous-ensemble des polices
+  libres de three.js produit par `scripts/fonts.mjs`) gravé en creux par soustraction
+  `manifold`, en relief, ou en miroir pour un cachet.
+- `geom.js` — briques communes (balayage du corps, tubes bouchés, murets, lofts) ; tout
+  maillage fermé est remis à l'endroit (`orient`) avant la fusion.
+- `bridge.js` — API appelée par l'app (`window.cad.load / report / exportStl / render / views`)
+  et réponses via l'interface Java `Android`. Fusion du métal en un seul solide
+  étanche par `manifold-3d` : poids exact et STL imprimable.
+
+### Contrôle continu
+
+`npm test` (lancé par la CI à chaque compilation) construit 1 355 configurations et vérifie :
+le métal forme un seul bloc par lui-même (une pierre ne soude rien : elle doit seulement
+toucher ce bloc ; sommets au 0,02 mm puis vraie intersection de triangles), chaque pièce
+de métal a un volume positif et l'ensemble se fusionne en **un seul morceau** étanche, le nombre de griffes posé est celui annoncé, le corps n'a
+aucune cassure (moins de 8° d'un pas de balayage au suivant, courbure en S comprise),
+toucher une griffe ne sélectionne qu'elle ; chevalière (7 plateaux × creux, relief miroir,
+pierre), chacun des 68 éléments sur 4 corps, motifs et chatons déplacés et tournés. Quatre cas
+volontairement faux doivent être détectés.
+
+## Commandes
+
+```bash
+cd android/cad/engine
+npm ci            # dépendances du moteur
+npm test          # contrôle de fabrication sur tout le catalogue
+npm run build     # moteur → src/main/assets/engine (à commiter)
+NODE_PATH=$(npm root -g) npm run thumbs   # vignettes (Playwright + Chromium)
+node scripts/thumbs.mjs motifs,plateaux     # seulement certains catalogues
+node scripts/fonts.mjs                      # polices de gravure (src/fonts.json)
+
+cd android
+./gradlew :cad:testDebugUnitTest :cad:assembleRelease
+```
+
+## Captures de l'app
+
+Le workflow `cad-apk.yml` installe l'APK dans un émulateur (Pixel 6, API 34) et capture
+chaque écran de démonstration : `adb shell am start -n fr.gemsofrod.cad/.MainActivity --es demo <nom>`
+avec `<nom>` parmi `projets libre libre-catalogue libre-motif libre-composition chaton-ajoute chaton-railbas pierres selection courbure chevaliere-plateau chevaliere chevaliere-pierre chaton couronne corps decoration deplacer echelle trilogie mesurer rapport vues rendu export`
+(voir `.github/scripts/cad-screens.sh`). Les images sont poussées sur la branche `cad-screenshots`.
+
+## Limites connues
+
+- Le chiffrage reprend la grille tarifaire (cours du 13/09/2026, cours de l'or modifiable
+  dans le Rapport) ; le pavé, l'impression et la fonte restent « à chiffrer ».
+- Un chaton ajouté sur un corps à deux branches se pose à cheval sur les deux ; un motif y
+  reçoit un petit pont sous lui qui relie les deux branches.
+- La gravure en creux s'affiche dès que le moteur booléen (WASM) est chargé ; avant, elle
+  apparaît comme un émail sombre affleurant. Le STL, lui, est toujours gravé.
+- La briolette se monte en pendentif : dans une bague, elle est remplacée par la poire.

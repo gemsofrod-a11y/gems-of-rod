@@ -1,0 +1,18 @@
+// Écrit assets/engine/catalog.json : la même liste de pierres, tailles, corps et sertis que le moteur,
+// lue par l'app Kotlin (une seule source de vérité).
+import { writeFileSync } from 'node:fs';
+import { CUTS } from '../src/cuts.js';
+import { GEMS, GROUPS } from '../src/gems.js';
+import { SHANKS, PROFILES, SETTINGS, ACCENTS, ACCENT_CUTS, METALS, prongPlan } from '../src/ring.js';
+import { MOTIFS, MOTIF_DEFAULTS, PLATEAUX, FONT_STYLES, SIGNET_DEFAULT } from '../src/motifs.js';
+const pair = l => l.map(([id, label]) => ({ id, label }));
+const out = {
+  cuts: CUTS.map(({ id, label, family, ratio, style, points }) => ({ id, label, family, ratio, style, pointed: !!(points || []).length,
+    prongs: { griffes: prongPlan(id, 'griffes', 4).choices, couronne: prongPlan(id, 'couronne', 6).choices } })),
+  gems: GEMS.map(({ id, name, group, ri, sg, disp, mohs, look, cut }) => ({ id, name, group, ri, sg, disp, mohs, look, cut })),
+  groups: GROUPS, shanks: pair(SHANKS), profiles: pair(PROFILES), settings: pair(SETTINGS), accents: pair(ACCENTS), accentCuts: pair(ACCENT_CUTS),
+  metals: Object.entries(METALS).map(([id, m]) => ({ id, label: m.label, density: m.density })),
+  motifs: MOTIFS.map(([id, label, family]) => ({ id, label, family, ...MOTIF_DEFAULTS[id] })), plateaux: pair(PLATEAUX), fonts: pair(FONT_STYLES), signet: SIGNET_DEFAULT,
+};
+writeFileSync(new URL('../../src/main/assets/engine/catalog.json', import.meta.url), JSON.stringify(out));
+console.log(`catalog.json : ${out.cuts.length} tailles, ${out.gems.length} pierres, ${out.shanks.length} corps, ${out.settings.length} sertis, ${out.motifs.length} motifs, ${out.plateaux.length} plateaux`);

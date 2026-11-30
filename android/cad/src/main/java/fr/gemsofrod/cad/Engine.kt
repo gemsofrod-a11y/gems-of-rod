@@ -1,0 +1,170 @@
+package fr.gemsofrod.cad
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.view.ViewGroup
+import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.webkit.WebViewAssetLoader
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** État de la bague renvoyé par le moteur après chaque construction. */
+data class EngineState(
+    val parts: Int = 0,
+    val checking: Boolean = true,
+    val floating: List<String> = emptyList(),
+    val stones: Map<Double, Int> = emptyMap(),
+    val rin: Double = 0.0,
+    val splitGap: Double = 0.0,
+    val size: List<Double> = listOf(0.0, 0.0, 0.0),
+    val headWidth: Double = 0.0,
+    val headHeight: Double = 0.0,
+    /** Griffes réellement posées et choix possibles pour cette taille et ce serti (moteur : prongPlan). */
+    val prongCount: Int = 0,
+    val prongChoices: List<Int> = emptyList(),
+)
+
+/** Un déplacement au gizmo : décalage X/Y/Z (mm) et, pour ce qui tourne, rotation X/Y/Z (degrés). */
+data class Move(val path: String, val off: List<Double>, val rot: List<Double>?, val final: Boolean)
+
+data class Report(
+    val volume: Double, val grams: Double, val metal: String, val triangles: Int, val parts: Int,
+    val floating: List<String>, val stones: List<Double>, val topT: Double, val prongD: Double,
+    /** Poids par métal quand la bague en mélange plusieurs (une seule ligne sinon). */
+    val metals: List<MetalWeight> = emptyList(),
+)
+data class MetalWeight(val key: String, val label: String, val grams: Double)
+
+data class Dim(val ax: Float, val ay: Float, val bx: Float, val by: Float, val text: String, val vertical: Boolean)
+data class OrthoView(val name: String, val png: ByteArray, val w: Int, val h: Int, val dims: List<Dim>)
+
+sealed class EngineFile {
+    /** Métal fusionné pour l'impression 3D : format « stl », « obj » ou « 3mf » (l'OBJ reçu du moteur, converti par l'app). */
+    class Mesh(val bytes: ByteArray, val format: String, val triangles: Int, val volume: Double) : EngineFile()
+    class Png(val bytes: ByteArray, val purpose: String) : EngineFile()
+}
+
+/** Messages venant du moteur (interface « Android » côté JavaScript). Appelés hors du fil principal. */
+class EngineBridge(private val engine: Engine) {
+    @JavascriptInterface fun onReady(json: String) = engine.post { engine.ready.value = true; engine.flush() }
+    @JavascriptInterface fun onState(json: String) = engine.post { engine.state.value = parseState(JSONObject(json)) }
+    @JavascriptInterface fun onPick(json: String) = engine.post { JSONObject(json).let { engine.picks.tryEmit(it.optString("tag") to it.optString("name")) } }
+    @JavascriptInterface fun onMove(json: String) = engine.post { JSONObject(json).let { o ->
+        fun vec(k: String) = o.optJSONArray(k)?.let { a -> listOf(a.getDouble(0), a.getDouble(1), a.getDouble(2)) }
+        engine.moves.tryEmit(Move(o.getString("path"), vec("value") ?: listOf(0.0, 0.0, 0.0), vec("rot"), o.optBoolean("final"))) } }
+    @JavascriptInterface fun onReport(json: String) = engine.post { engine.reports.tryEmit(parseReport(JSONObject(json))) }
+    @JavascriptInterface fun onFile(json: String) = engine.post {
+        val o = JSONObject(json); val bytes = android.util.Base64.decode(o.getString("data"), android.util.Base64.DEFAULT)
+        engine.files.tryEmit(if (o.getString("kind") in listOf("stl", "mesh")) EngineFile.Mesh(bytes, o.optString("format", "stl"), o.optInt("triangles"), o.optDouble("volume")) else EngineFile.Png(bytes, o.optString("purpose")))
+    }
+    @JavascriptInterface fun onViews(json: String) = engine.post {
+        val a = JSONArray(json)
+        engine.views.tryEmit((0 until a.length()).map { i -> a.getJSONObject(i).let { v ->
+            val dims = v.getJSONArray("dims").let { d -> (0 until d.length()).map { k -> d.getJSONObject(k).let { x ->
+                val p = x.getJSONArray("a"); val q = x.getJSONArray("b")
+                Dim(p.getDouble(0).toFloat(), p.getDouble(1).toFloat(), q.getDouble(0).toFloat(), q.getDouble(1).toFloat(), x.getString("t").replace('.', ','), x.optBoolean("v")) } } }
+            OrthoView(v.getString("name"), android.util.Base64.decode(v.getString("png"), android.util.Base64.DEFAULT), v.getInt("w"), v.getInt("h"), dims) } })
+    }
+    @JavascriptInterface fun onError(msg: String) = engine.post { engine.errors.tryEmit(msg) }
+
+    companion object {
+        fun parseState(o: JSONObject): EngineState {
+            val st = o.optJSONObject("stones") ?: JSONObject()
+            return EngineState(
+                parts = o.optInt("total", o.optInt("parts")), checking = o.optBoolean("checking"),
+                floating = o.optJSONArray("floating")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
+                stones = st.keys().asSequence().associate { it.toDouble() to st.getInt(it) },
+                rin = o.optDouble("rin"), splitGap = o.optDouble("splitGap", 0.0),
+                size = o.optJSONArray("size")?.let { a -> (0 until a.length()).map { a.getDouble(it) } } ?: listOf(0.0, 0.0, 0.0),
+                headWidth = o.optDouble("headWidth", 0.0), headHeight = o.optDouble("headHeight", 0.0),
+                prongCount = o.optJSONObject("prongs")?.optInt("count") ?: 0,
+                prongChoices = o.optJSONObject("prongs")?.optJSONArray("choices")?.let { a -> (0 until a.length()).map { a.getInt(it) } } ?: emptyList(),
+            )
+        }
+        fun parseReport(o: JSONObject) = Report(
+            volume = o.getDouble("volume"), grams = o.getDouble("grams"), metal = o.getString("metal"), triangles = o.optInt("triangles"),
+            parts = o.optInt("parts"), floating = o.optJSONArray("floating")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
+            stones = o.getJSONArray("stones").let { a -> (0 until a.length()).map { a.getDouble(it) } }, topT = o.optDouble("topT"), prongD = o.optDouble("prongD"),
+            metals = o.optJSONArray("metals")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).let { j -> MetalWeight(j.getString("key"), j.getString("label"), j.getDouble("grams")) } } } ?: emptyList(),
+        )
+    }
+}
+
+/**
+ * Le moteur 3D : une seule WebView pour toute l'app (la vue 3D de l'atelier, les rendus,
+ * les vues cotées, l'export). Servie par WebViewAssetLoader depuis les assets : https local,
+ * ce qui permet au moteur de charger son WASM ; aucun accès réseau.
+ */
+class Engine(context: Context) {
+    private val main = Handler(Looper.getMainLooper())
+    val ready = MutableStateFlow(false)
+    val state = MutableStateFlow(EngineState())
+    val picks = MutableSharedFlow<Pair<String, String>>(extraBufferCapacity = 8)
+    val moves = MutableSharedFlow<Move>(extraBufferCapacity = 64)
+    val reports = MutableSharedFlow<Report>(replay = 1, extraBufferCapacity = 2)
+    val files = MutableSharedFlow<EngineFile>(extraBufferCapacity = 4)
+    val views = MutableSharedFlow<List<OrthoView>>(replay = 1, extraBufferCapacity = 2)
+    val errors = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    private val pending = ArrayList<String>()
+
+    /**
+     * La WebView du moteur. Si son processus de rendu s'arrête (mémoire du téléphone, pilote
+     * graphique), Android fermerait toute l'app : on la remplace par une neuve et la bague se
+     * reconstruit d'elle-même (ready repasse à vrai, l'écran recharge la configuration).
+     */
+    val view = MutableStateFlow(create(context.applicationContext))
+    val webView: WebView get() = view.value
+    val restarts = MutableStateFlow(0)
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun create(ctx: Context): WebView = WebView(ctx).apply {
+        layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        setBackgroundColor(0)
+        settings.javaScriptEnabled = true
+        settings.allowFileAccess = false
+        settings.allowContentAccess = false
+        val loader = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(ctx)).build()
+        webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? = loader.shouldInterceptRequest(request.url)
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                post {
+                    ready.value = false; pending.clear()
+                    (view.parent as? ViewGroup)?.removeView(view); view.destroy()
+                    this@Engine.view.value = create(ctx); restarts.value++
+                }
+                return true
+            }
+        }
+        addJavascriptInterface(EngineBridge(this@Engine), "Android")
+        loadUrl("https://appassets.androidplatform.net/assets/engine/index.html")
+    }
+
+    fun post(block: () -> Unit) { main.post(block) }
+
+    private fun js(code: String) {
+        if (!ready.value) { pending += code; return }
+        webView.evaluateJavascript(code, null)
+    }
+    internal fun flush() { pending.forEach { webView.evaluateJavascript(it, null) }; pending.clear() }
+    private fun q(s: String) = JSONObject.quote(s)
+
+    fun load(ring: Ring, stage: Int, view: JSONObject = JSONObject()) =
+        js("cad.load(${q(JSONObject().put("cfg", ring.json().put("stage", stage)).put("view", view).toString())})")
+    fun setView(view: JSONObject) = js("cad.setView(${q(view.toString())})")
+    fun camera(preset: String) = js("cad.camera(${q(preset)})")
+    fun report() = js("cad.report()")
+    fun exportMesh(format: String, shrink: Boolean, sprue: Boolean) = js("cad.exportStl(${q(JSONObject().put("format", format).put("shrink", shrink).put("sprue", sprue).toString())})")
+    fun render(w: Int, h: Int, ambiance: String, purpose: String) =
+        js("cad.render(${q(JSONObject().put("w", w).put("h", h).put("ambiance", ambiance).put("purpose", purpose).toString())})")
+    fun views() = js("cad.views()")
+}
+

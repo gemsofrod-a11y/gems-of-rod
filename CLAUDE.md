@@ -423,6 +423,50 @@ tout de suite par réimport de l'export d'articles. Voir
 
 ---
 
+## Studio CAO — conception de bagues en 3D (module `android/cad`, usage atelier)
+
+App Android séparée (`:cad`, APK direct par `cad-apk.yml`, release `cad-latest`, jamais dans
+`android-release.yml`), créée le 29/11/2026 à la demande de Sébastien sur le modèle d'un
+logiciel de CAO joaillerie, « beaucoup plus professionnelle » que le compositeur de
+l'encyclopédie. Construction en 3 étapes demandée par Sébastien : **chaton d'abord, puis
+corps, puis pierres de décoration**, sans aucune pièce flottante (contrôle des liaisons au
+0,02 mm sur les maillages réels, pièce flottante en rouge). Outils demandés : déplacer
+chatons et pierres en X/Y/Z, échelle d'un élément (griffe, partie haute/basse du chaton),
+épaisseur du métal, courbure. Catalogue : 32 tailles, 78 pierres (constantes de
+`FacetMaterial`), 14 corps × 6 profils, 11 sertis + 5 sertis d'accompagnement ; pierres
+rendues par lancer de rayons (Snell, Fresnel, réflexion totale, dispersion, absorption),
+métal réaliste. Moteur three.js dans `android/cad/engine` (à reconstruire et recommiter :
+`npm run build`) ; `npm test` contrôle 446 configurations (liaisons + métal fusionné en un
+solide étanche par manifold-3d pour le STL de fonte). Chiffrage d'après la grille de
+`backend/app/pricing.py`. Sébastien veut des captures et une relecture du code à chaque
+étape : captures de l'app réelle dans un émulateur par `cad-apk.yml` (branche
+`cad-screenshots`). Guide de prise en main : artifact « Guide Studio CAO ». Voir
+`android/cad/README.md`. Ajouts du 29/11/2026 (demandes de Sébastien) : courbure en S
+lisse (plus de cassure sur les flancs) ; sélection d'un seul élément (une griffe, un rail,
+la pierre, un motif — plus tout le chaton) sur lequel agissent les outils ; section
+« Créer de A à Z » : **Création libre** (corps, puis motifs posés un à un : feuilles,
+fleurs, laurier, volutes…, puis décor) et **Chevalière** (plateau 7 formes, monogramme
+gravé en creux/relief/miroir cachet, ou pierre sertie). Ajouts du 29/11/2026 (suite,
+demandes de Sébastien) : la création libre démarre **vide** — chaque élément s'ajoute à la
+demande (« Ajouter un élément »), indépendant des autres ; catalogue de **63 motifs** en 5
+familles (feuillages, fleurs, animaux, ornements, géométrie ; `engine/src/catalogue.js`) ;
+gizmo **flèches X/Y/Z + anneaux de rotation** sur motifs, chatons et pierres. Contrôle
+renforcé : le métal doit former un seul bloc sans passer par une pierre, et fusionner en un
+seul morceau. Ajouts du 29/11/2026 (soir, demandes de Sébastien) : chaque partie d'un chaton
+ajouté se règle elle-même (pierre au choix dans tout le catalogue, taille, serti, griffes,
+rail haut, rail bas) ; pierres d'ornement posées une à une (grains, clos, griffes, étoilé,
+rang) ; bouton « Exporter » : plans PDF (vues cotées + nomenclature) et impression 3D en
+STL, 3MF ou OBJ. Ajouts du 29/11/2026 (nuit, demandes de Sébastien) : griffes toujours
+symétriques (formes à pointes : une griffe en V par pointe, les autres réparties en miroir,
+seuls les nombres symétriques proposés — marquise 4/6/8 ; octogone : griffe au milieu du pan
+coupé ; contrôlé par `npm test`) ; **métal au choix partie par partie** (chaton central,
+chaton ajouté, chaque élément : « comme la bague » ou argent 925, or jaune/gris/rose/vert
+18 ct, or jaune 14 et 9 ct, platine, palladium), poids et chiffrage par métal dans le
+rapport ; **miroir** sur chaque élément (« Dupliquer en symétrie » retourne aussi le motif) ;
+la bague remplit l'image de l'écran Rendu.
+
+---
+
 ## Budget Clair — analyse de finances personnelles (usage personnel de Sébastien)
 
 Outil distinct du reste du dépôt, sans lien avec Gems of Rod : page web

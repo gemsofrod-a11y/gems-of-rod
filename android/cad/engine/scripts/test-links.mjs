@@ -1,0 +1,120 @@
+// Contrôle de fabrication sur tout le catalogue (lancé par la CI à chaque compilation) :
+//  - aucune pièce flottante (contrôle au 0,02 mm sur les maillages réels) ;
+//  - métal fusionnable en un seul solide étanche (export STL pour la fonte).
+import * as THREE from 'three';
+import Module from 'manifold-3d';
+import { buildRing, checkLinks, prongPlan, DEFAULT, SHANKS, PROFILES, SETTINGS, ACCENTS } from '../src/ring.js';
+import { CUTS } from '../src/cuts.js';
+import { setCSG, MOTIFS, PLATEAUX } from '../src/motifs.js';
+const wasm = await Module(); wasm.setup(); setCSG(wasm);   // gravure en creux de la chevalière
+const M = new THREE.MeshBasicMaterial(), mats = { metal: M, facetMetal: M, sel: M, selGem: M, gem: M, float: M, stone: g => new THREE.Mesh(g, M) };
+const bad = []; let n = 0;
+function solid(ring) {
+  const list = [];
+  for (const p of ring.parts) if (p.kind === 'metal') {
+    p.mesh.updateWorldMatrix(true, false);
+    const g = p.mesh.geometry.clone().applyMatrix4(p.mesh.matrixWorld), q = g.attributes.position;
+    const m = new wasm.Mesh({ numProp: 3, vertProperties: new Float32Array(q.array), triVerts: g.index ? new Uint32Array(g.index.array) : Uint32Array.from({ length: q.count }, (_, i) => i) });
+    m.merge(); const part = new wasm.Manifold(m);
+    if (part.volume() <= 0) throw new Error(`« ${p.name} » retourné (volume ${part.volume().toFixed(2)} mm³)`);   // un solide retourné serait soustrait
+    list.push(part);
+  }
+  return wasm.Manifold.union(list);
+}
+// métal fusionné : un seul morceau (les miettes de volume nul laissées par la fusion ne comptent pas)
+function run(label, cfg, expectOK = true, stl = false, check) {
+  n++;
+  const ring = buildRing({ ...DEFAULT, ...cfg }, mats), L = checkLinks(ring.parts), ok = !L.floating.length;
+  if (ok !== expectOK) bad.push(`${label} : ${ok ? 'relié (attendu flottant)' : [...new Set(L.floating.map(p => p.name))].join(', ')}`);
+  if (stl) { try { const u = solid(ring); if (u.isEmpty()) throw new Error('solide vide'); const k = u.decompose().filter(c => c.volume() > 0.01).length; if (k !== 1) throw new Error(`${k} morceaux après fusion`); } catch (e) { bad.push(`${label} : métal non étanche (${e.message || e})`); } }
+  if (check) { const why = check(ring); if (why) bad.push(`${label} : ${why}`); }
+}
+const cuts = ['rond', 'ovale', 'coussin', 'princesse', 'radiant', 'emeraude', 'asscher', 'poire', 'marquise', 'coeur', 'trillion', 'baguette', 'ancienne', 'rose', 'cabochon-ovale'];
+for (const [set] of SETTINGS) for (const cut of cuts) for (const halo of set === 'tension' ? [0] : [0, 1])
+  run(`serti ${set} · ${cut} · halo ${halo}`, { setting: set, cut, halo, shankStyle: set === 'tension' ? 'tension' : 'effile', pave: false }, true, cut === 'ovale');
+run('perle', { cut: 'perle', gem: 'perle-akoya', center: 8, halo: 0, pave: false, shankStyle: 'effile' }, true, true);
+for (const [st] of SHANKS) for (const [pr] of PROFILES)
+  run(`corps ${st} · ${pr}`, { shankStyle: st, profile: pr, halo: st === 'tension' ? 0 : 1, pave: true, setting: st === 'chevaliere' ? 'clos-ras' : 'griffes', cut: st === 'chevaliere' ? 'cabochon-ovale' : 'rond', center: st === 'chevaliere' || st === 'tension' ? 5 : 6.5 }, true, pr === 'confort');
+for (const [ac] of ACCENTS) for (const st of ['effile', 'fendu', 'cathedrale', 'droit', 'eternite']) run(`accent ${ac} · ${st}`, { accent: ac, shankStyle: st, pave: true }, true, st === 'fendu');
+for (const ac of ['rond', 'princesse', 'baguette']) for (const accent of ['grains', 'rail', 'etoile']) run(`accent ${accent} · ${ac}`, { accentCut: ac, accent, pave: true, halo: 1 }, true, true);
+for (const off of [[2, 0, 0], [0, 1.5, 0], [0, 0, 1.2]]) run(`déplacement ${off}`, { head: { off } }, true, true);
+run('le corps ne suit pas', { follow: false, head: { off: [0, 1.5, 0] } }, false);
+for (const thick of [-0.3, 0.5]) run(`épaisseur ${thick}`, { thick }, true, true);
+run('courbure', { shankStyle: 'effile', shankBend: 2.5, head: { bend: 0.6 } }, true, true);
+run('toi et moi', { shankStyle: 'toi-et-moi', gem2: 'saphir', cut: 'poire', pave: true }, true, true);
+for (const st of ['effile', 'fendu', 'double']) run(`trilogie ${st}`, { shankStyle: st, halo: 0, pave: true, sides: [{ th: -0.7, d: 3 }, { th: 0.7, d: 3 }] }, true, true);
+run('chaton ajouté décollé', { shankStyle: 'effile', halo: 0, pave: false, sides: [{ th: 0.5, d: 4, off: [0, 1.0, 0] }] }, false);
+// Nombre de griffes : le moteur pose exactement le nombre que l'interface affiche, pour chaque taille et serti à griffes.
+let nProngs = 0;
+for (const cut of CUTS.filter(c => !['cabochon', 'pearl', 'briolette'].includes(c.style))) for (const set of ['griffes', 'griffes-doubles', 'griffes-v', 'griffe-aigle', 'couronne']) for (const asked of [3, 4, 6, 8]) {
+  const plan = prongPlan(cut.id, set, asked), ring = buildRing({ ...DEFAULT, cut: cut.id, setting: set, prongs: asked, halo: 0, pave: false, stage: 1 }, mats);
+  const made = new Set(ring.parts.filter(p => p.tag.startsWith('prong:main:')).map(p => p.tag)).size;
+  nProngs++;
+  if (made !== plan.count) bad.push(`griffes ${cut.id} · ${set} · demandé ${asked} : ${made} posées, ${plan.count} annoncées`);
+  if (!plan.choices.includes(plan.count)) bad.push(`griffes ${cut.id} · ${set} : ${plan.count} hors des choix ${plan.choices}`);
+  // symétrie gauche/droite : chaque griffe a sa jumelle de l'autre côté de la pierre (marquise : il en manquait une)
+  const tips = {}; for (const p of ring.parts.filter(p => p.tag.startsWith('prong:main:'))) {
+    const b = new THREE.Box3().setFromObject(p.mesh), c = b.getCenter(new THREE.Vector3()); (tips[p.tag] = tips[p.tag] || []).push(c);
+  }
+  const cs = Object.values(tips).map(l => l.reduce((a, v) => a.add(v), new THREE.Vector3()).multiplyScalar(1 / l.length));
+  const lone = cs.filter(c => !cs.some(o => Math.abs(o.x + c.x) < 0.05 && Math.abs(o.z - c.z) < 0.05));
+  if (lone.length) bad.push(`griffes ${cut.id} · ${set} · ${plan.count} : ${lone.length} griffe(s) sans jumelle de l'autre côté`);
+}
+n += nProngs;
+// Corps sans cassure : d'un pas de balayage au suivant, l'axe du corps tourne de moins de 8°
+// (1,4° pour un anneau rond) ; l'épaulé à degrés a des marches voulues et n'est pas contrôlé.
+let nSmooth = 0;
+const kink = ring => {
+  let worst = 0;
+  for (const p of ring.parts.filter(p => p.tag.startsWith('shank'))) {
+    const a = p.mesh.geometry.attributes.position, M = 32, rows = Math.floor((a.count - 2) / M), c = [];
+    for (let i = 0; i < rows; i++) { const v = new THREE.Vector3(); for (let j = 0; j < M; j++) v.add(new THREE.Vector3().fromBufferAttribute(a, i * M + j)); c.push(v.multiplyScalar(1 / M)); }
+    for (let i = 1; i < rows - 1; i++) worst = Math.max(worst, c[i].clone().sub(c[i - 1]).angleTo(c[i + 1].clone().sub(c[i])) * 180 / Math.PI);
+  }
+  return worst;
+};
+for (const [st] of SHANKS.filter(([id]) => id !== 'epaule')) for (const bend of [-3, -1.5, 0, 2, 3]) {
+  nSmooth++;
+  const w = kink(buildRing({ ...DEFAULT, shankStyle: st, shankBend: bend, halo: 0, pave: false, stage: 2 }, mats));
+  if (w > 8) bad.push(`courbure ${st} ${bend} mm : cassure de ${w.toFixed(1)}° dans le corps`);
+}
+n += nSmooth;
+// Sélection d'un seul élément : toucher la griffe 1 ne surligne qu'elle (pas la griffe 10).
+run('sélection griffe 1 sur 10', { setting: 'couronne', prongs: 10, halo: 0, pave: false, select: ['prong:main:1'] }, true, false,
+  r => { const tags = new Set(r.parts.filter(p => p.picked).map(p => p.tag)); return tags.size === 1 && tags.has('prong:main:1') ? null : `surligné : ${[...tags].join(', ')}`; });
+run('griffe déplacée seule', { setting: 'griffes', halo: 0, pave: false, head: { prong: { 2: { off: [0.4, 0.3, -0.2] } } } }, true, true);
+run('rails et griffes épaissis un par un', { head: { railR: 0.45, lowRailR: 0.5, prong: { 1: { r: 0.5, bend: 0.3 } } } }, true, true);
+// Chevalière : chaque forme de plateau, gravure en creux (vraiment creusée), en relief, en miroir, ou pierre sertie.
+const CHEV = { mode: 'chevaliere', shankStyle: 'chevaliere', halo: 0, pave: false };
+for (const [shape] of PLATEAUX) {
+  run(`chevalière ${shape} · creux`, { ...CHEV, signet: { shape, text: 'GR' } }, true, true, r => r.parts.some(p => p.kind === 'mark') ? 'gravure non creusée' : null);
+  run(`chevalière ${shape} · relief miroir`, { ...CHEV, signet: { shape, text: 'ÉA', textMode: 'relief', mirror: true, font: 'baton' } }, true, true, r => r.parts.some(p => p.tag === 'gravure') ? null : 'monogramme absent');
+  run(`chevalière ${shape} · pierre`, { ...CHEV, signet: { shape, face: 'pierre', gem: 'onyx', cut: 'cabochon-ovale', stoneD: 8 } }, true, true, r => r.stones.length === 1 ? null : 'pierre absente');
+}
+run('chevalière pavée, corps droit', { ...CHEV, shankStyle: 'droit', pave: true, signet: { text: 'M' } }, true, true);
+// Création libre : chaque motif sur quatre corps, seul puis à plusieurs, tout relié et fusionnable.
+let nMotifs = 0;
+for (const [type] of MOTIFS) for (const st of ['droit', 'effile', 'fendu', 'chevaliere']) {
+  nMotifs++; run(`motif ${type} · ${st}`, { mode: 'libre', shankStyle: st, halo: 0, pave: false, elements: [{ type, th: 0.1, rot: 30 }] }, true, st === 'effile');
+}
+// Miroir : chaque motif retourné reste soudé et fusionnable (faces remises dans le bon sens)
+for (const [type] of MOTIFS) { nMotifs++; run(`motif ${type} en miroir`, { mode: 'libre', shankStyle: 'effile', halo: 0, pave: false, elements: [{ type, th: 0.1, rot: 30, mirror: true }] }, true, true); }
+// Déplacement et rotation libres (flèches et anneaux du gizmo) : un petit déplacement garde tout soudé,
+// un motif tourné reste fusionnable ; soulevé de 3 mm, il doit être signalé flottant.
+run('motif déplacé et tourné', { mode: 'libre', shankStyle: 'effile', halo: 0, pave: false, elements: [{ type: 'papillon', th: 0.3, off: [0.4, 0, 0.6], rot3: [0, 35, 8] }] }, true, true);
+run('deux fleurs indépendantes', { mode: 'libre', shankStyle: 'effile', halo: 0, pave: false, elements: [{ type: 'fleur', th: 0, rot3: [0, 20, 0] }, { type: 'fleur', th: 0.6, off: [0, 0, 0.8] }] }, true, true, r => r.stones.length === 2 ? null : 'deux pierres attendues');
+run('motif soulevé', { mode: 'libre', shankStyle: 'effile', halo: 0, pave: false, elements: [{ type: 'feuille', th: 0, off: [0, 3, 0] }] }, false);
+run('chaton tourné', { halo: 0, pave: false, head: { rot: [0, 45, 0], stoneRot: [0, 20, 0] } }, true, true);
+run('chaton ajouté tourné', { shankStyle: 'effile', halo: 0, pave: false, sides: [{ th: 0.6, d: 3.5, rot: [0, 30, 6] }] }, true, true);
+run('composition libre', { mode: 'libre', shankStyle: 'effile', pave: true, elements: [{ type: 'fleur', th: 0 }, { type: 'feuille', th: 0.45, rot: -20 }, { type: 'feuille', th: -0.45, rot: 200 }, { type: 'volute', th: 0.9 }],
+  sides: [{ th: -1, d: 3 }] }, true, true, r => r.stones.length >= 2 ? null : 'pierres manquantes');   // fleur sertie + chaton ajouté (les motifs laissent peu de place au pavé)
+// Métal propre à une partie : chaton central, chaton ajouté et élément gardent leur métal, le reste suit la bague.
+run('métaux par partie', { mode: 'bague', metal: 'jaune', halo: 0, pave: false, head: { metal: 'gris' }, sides: [{ th: 0.6, d: 3, metal: 'rose' }], elements: [{ type: 'feuille', th: -0.6, metal: 'argent' }], stage: 3 }, true, true, r => {
+  const of = t => new Set(r.parts.filter(p => p.kind === 'metal' && p.tag.startsWith(t)).map(p => p.metal));
+  const want = [['prong:main', 'gris'], ['top:side1', 'rose'], ['elem:1', 'argent'], ['shank', 'jaune']].filter(([t, m]) => { const s = of(t); return s.size !== 1 || !s.has(m); });
+  return want.length ? 'métal inattendu : ' + want.map(([t, m]) => `${t} ≠ ${m} (${[...of(t)]})`).join(', ') : null;
+});
+run('motif décollé', { mode: 'libre', shankStyle: 'droit', halo: 0, pave: false, elements: [{ type: 'coeur', th: 0, h: 1.5 }] }, false);
+console.log(`${n} cas testés (dont ${nProngs} sur le nombre de griffes, ${nSmooth} sur la courbure, ${nMotifs} sur les ${MOTIFS.length} motifs), ${bad.length} anomalie(s)`);
+bad.forEach(b => console.log('  ✗ ' + b));
+process.exit(bad.length ? 1 : 0);

@@ -17,3 +17,4 @@ rootProject.name = "GemsOfRodEncyclopedie"
 include(":app")
 include(":assistant")
 include(":gestion")
+include(":cad")

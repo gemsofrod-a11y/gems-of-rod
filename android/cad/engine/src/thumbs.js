@@ -1,0 +1,54 @@
+// Vignettes des catalogues (pierres, tailles, corps, sertis, modèles), rendues par le moteur lui-même.
+// Lancé par scripts/thumbs.mjs (Playwright) ; les images sont versionnées dans assets/thumbs/.
+import * as THREE from 'three';
+import { buildRing, makeView, DEFAULT, SHANKS, SETTINGS, ACCENTS } from './ring.js';
+import { MOTIFS, PLATEAUX } from './motifs.js';
+import { CUTS, cutById, gemGeometry } from './cuts.js';
+import { GEMS, gemById } from './gems.js';
+
+const out = [];
+function frame(canvas, w, h) {     // fond graphite en dégradé, comme dans l'app
+  const c = document.createElement('canvas'); c.width = w * 2; c.height = h * 2; const g = c.getContext('2d');
+  const grd = g.createRadialGradient(w, h * 0.7, 10, w, h * 0.8, w * 1.4); grd.addColorStop(0, '#2a2e36'); grd.addColorStop(1, '#121418');
+  g.fillStyle = grd; g.fillRect(0, 0, c.width, c.height); g.drawImage(canvas, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.86);
+}
+function stone(gem, cutId, w = 120, h = 104) {
+  const c = document.createElement('canvas'), v = makeView(c, w, h, {}), cut = cutById(cutId);
+  v.scene.add(v.mats.stone(gemGeometry(cut, 6), gem, 6));
+  const side = cut.style === 'briolette' || cut.style === 'pearl', span = Math.max(6, 6 * cut.ratio);
+  const cam = new THREE.PerspectiveCamera(30, w / h, 1, 200);
+  if (side) { cam.position.set(0, 2, 22); cam.lookAt(0, 0, 0); } else { cam.position.set(0, 12.6, 7.5); cam.lookAt(0, -0.4, 0); }
+  cam.zoom = 6.6 / span; cam.updateProjectionMatrix(); v.draw(cam); return frame(c, w, h);
+}
+function ring(cfg, cam, w = 120, h = 104) {
+  const c = document.createElement('canvas'), v = makeView(c, w, h, { metal: cfg.metal || 'jaune' }), r = buildRing({ ...DEFAULT, ...cfg }, v.mats);
+  v.scene.add(r.group); if (typeof cam === 'function') cam = cam(r);
+  const k = new THREE.PerspectiveCamera(cam.fov || 32, w / h, 1, 500); k.position.set(...cam.pos); k.lookAt(...cam.look); v.draw(k); return frame(c, w, h);
+}
+const ISO = { pos: [36, 24, 32], look: [0, 1.6, 0], fov: 34 }, HEAD = r => ({ pos: [11, 13, 15], look: [0, r.G.headY - 1.2, 0], fov: 36 }), SIDE = { pos: [26, 20, 12], look: [3.2, 7, 0], fov: 26 };
+const only = location.hash.slice(1);                 // #motifs,plateaux : ne refaire que ces catalogues
+const want = k => !only || only.split('=')[0].split(',').includes(k);
+if (want('cuts')) for (const cut of CUTS) out.push(['cuts/' + cut.id, stone(gemById(cut.style === 'pearl' ? 'perle-akoya' : cut.style === 'cabochon' ? 'saphir-etoile' : 'diamant'), cut.id)]);
+if (want('gems')) for (const gem of GEMS) out.push(['gems/' + gem.id, stone(gem, gem.cut, 96, 84)]);
+if (want('shanks')) for (const [id] of SHANKS) out.push(['shanks/' + id, ring({ shankStyle: id, gem2: 'saphir', halo: 0, pave: id === 'eternite', accent: id === 'eternite' ? 'rail' : 'grains', setting: id === 'chevaliere' ? 'clos-ras' : 'griffes', center: id === 'chevaliere' ? 5 : 5.5, gem: id === 'chevaliere' ? 'onyx' : 'diamant', cut: id === 'chevaliere' ? 'cabochon-ovale' : 'rond' }, ISO)]);
+const demo = { griffes: {}, 'griffes-doubles': { cut: 'coussin' }, 'griffes-v': { cut: 'princesse' }, 'griffe-aigle': { cut: 'ovale', gem: 'saphir' }, couronne: { prongs: 6, gem: 'rubis' }, clos: { cut: 'ovale', gem: 'emeraude' },
+  'demi-clos': { cut: 'emeraude', gem: 'aigue-marine' }, 'clos-ras': { cut: 'cabochon', gem: 'saphir-etoile', shankStyle: 'chevaliere', center: 5 }, tension: { center: 5, shankStyle: 'tension' }, invisible: { cut: 'princesse', center: 6, gem: 'saphir' }, illusion: { center: 3 } };
+if (want('settings')) for (const [id] of SETTINGS) out.push(['settings/' + id, ring({ shankStyle: 'effile', halo: 0, pave: false, setting: id, ...demo[id] }, HEAD)]);
+if (want('accents')) for (const [id] of ACCENTS) out.push(['accents/' + id, ring({ shankStyle: 'effile', halo: 0, pave: true, accent: id }, SIDE, 180, 110)]);
+const T = [['solitaire', { halo: 0, pave: false, shankStyle: 'effile' }], ['halo', { shankStyle: 'effile', pave: false }], ['halo-pave', { shankStyle: 'effile' }], ['corps-fendu', {}],
+  ['double-halo', { halo: 2, metal: 'gris' }], ['trilogie', { shankStyle: 'effile', halo: 0, pave: false, sides: [{ th: -0.5, d: 4 }, { th: 0.5, d: 4 }] }], ['toi-et-moi', { shankStyle: 'toi-et-moi', gem2: 'saphir', cut: 'poire' }],
+  ['libre', { mode: 'libre', shankStyle: 'effile', halo: 0, pave: false, elements: [{ type: 'fleur', th: 0 }, { type: 'feuille', th: 0.45, rot: -20 }, { type: 'feuille', th: -0.45, rot: 200 }] }],
+  ['chevaliere', { mode: 'chevaliere', shankStyle: 'chevaliere', halo: 0, pave: false, signet: { text: 'GR' } }],
+  ['saphir-cathedrale', { metal: 'platine', gem: 'saphir', cut: 'coussin', center: 7, shankStyle: 'cathedrale' }], ['emeraude', { gem: 'emeraude', cut: 'emeraude', halo: 0, setting: 'griffes-doubles', shankStyle: 'effile', accent: 'rail' }]];
+if (want('templates')) for (const [id, cfg] of T) out.push(['templates/' + id, ring(cfg, { pos: [36, 26, 30], look: [0, 3, 0], fov: 30 }, 120, 104)]);
+// motifs posés sur un anneau fin, vus de près ; plateaux de chevalière vus de dessus en biais
+const [BW, BH] = location.search.includes('big') ? [480, 416] : [120, 104];   // ?big : gros plans de contrôle
+const CLOSE = { pos: [5.5, 21, 9.5], look: [0, 10.4, 0], fov: 30 };
+// cadrage sur le motif lui-même (une branche de 10 mm et une boule de 1,6 mm doivent remplir la vignette)
+const FIT = r => { const b = new THREE.Box3(); r.parts.filter(p => p.tag.startsWith('elem:')).forEach(p => b.expandByObject(p.mesh)); const c = b.getCenter(new THREE.Vector3()), k = Math.max(3.2, b.getSize(new THREE.Vector3()).length());
+  return { pos: [c.x + k * 0.55, c.y + k * 1.45, c.z + k * 1.0], look: c.toArray(), fov: 30 }; };
+const ONLY_IDS = (location.hash.split('=')[1] || '').split('+').filter(Boolean);
+if (want('motifs')) for (const [id] of MOTIFS.filter(([i]) => !ONLY_IDS.length || ONLY_IDS.includes(i))) out.push(['motifs/' + id, ring({ mode: 'libre', shankStyle: 'droit', halo: 0, pave: false, elements: [{ type: id, th: 0 }] }, FIT, BW, BH)]);
+if (want('plateaux')) for (const [id] of PLATEAUX) out.push(['plateaux/' + id, ring({ mode: 'chevaliere', shankStyle: 'chevaliere', halo: 0, pave: false, signet: { shape: id, text: '', ...(id === 'rectangle' ? { w: 10, l: 14 } : {}) } }, { pos: [17, 40, 28], look: [0, 10, 0], fov: 32 }, BW, BH)]);
+window.__thumbs = out; document.body.dataset.ready = '1';
