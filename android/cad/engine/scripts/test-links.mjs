@@ -7,6 +7,7 @@ import { buildRing, checkLinks, prongPlan, DEFAULT, SHANKS, PROFILES, SETTINGS, 
 import { CUTS } from '../src/cuts.js';
 import { setCSG, MOTIFS, PLATEAUX, SIGNET_BODIES } from '../src/motifs.js';
 import { ENGRAVINGS, FONT_STYLES } from '../src/engrave.js';
+import { gemSeats, gemGaps, seatCutters } from '../src/fab.js';
 const wasm = await Module(); wasm.setup(); setCSG(wasm);   // gravure en creux de la chevalière
 const M = new THREE.MeshBasicMaterial(), mats = { metal: M, facetMetal: M, sel: M, selGem: M, gem: M, float: M, stone: g => new THREE.Mesh(g, M) };
 const bad = []; let n = 0;
@@ -136,7 +137,23 @@ run('métaux par partie', { mode: 'bague', metal: 'jaune', halo: 0, pave: false,
 // Pierre d'ornement sur un corps à deux branches : sertie dans une branche, sans tige jusqu'à l'autre (demande de Sébastien).
 for (const type of ['pierre-grains', 'pierre-clos', 'pierre-griffes', 'pierre-etoile', 'rang-pierres']) run(`${type} sans tige · fendu`, { mode: 'libre', shankStyle: 'fendu', halo: 0, pave: false, elements: [{ type, th: 0.6 }] }, true, false,
   r => r.parts.some(p => p.name.includes('pont')) ? 'tige (pont) encore présente' : null);
+// Fabrication (d'après Drakon) : sièges et trous sous les pierres sans couper le métal en morceaux,
+// aucune pierre qui en touche une autre dans les modèles, évidement qui allège en gardant un seul bloc.
+let nFab = 0;
+const seated = r => { const u = solid(r), c = seatCutters(wasm, gemSeats(r.parts)), v = c ? u.subtract(c) : u, k = v.decompose().filter(x => x.volume() > 0.01).length;
+  return k !== 1 ? `${k} morceaux une fois les sièges creusés` : v.volume() >= u.volume() - 1e-6 && gemSeats(r.parts).length ? 'sièges non creusés' : null; };
+for (const [label, cfg] of [['solitaire halo pavé', {}], ['trilogie', { shankStyle: 'effile', halo: 0, pave: false, sides: [{ th: -0.5, d: 4 }, { th: 0.5, d: 4 }] }], ['micro-pavé', { accent: 'micro' }], ['serti étoilé', { accent: 'etoile' }],
+  ['éternité', { shankStyle: 'eternite', accent: 'rail' }], ['chevalière pierre', { ...CHEV, signet: { face: 'pierre' } }], ['pierres posées', { mode: 'libre', shankStyle: 'droit', halo: 0, pave: false, elements: [{ type: 'pierre-clos', th: 0.3 }, { type: 'rang-pierres', th: -0.4 }, { type: 'pierre-griffes', th: 0.8 }] }]]) {
+  nFab++; run(`sièges · ${label}`, cfg, true, false, seated);
+  nFab++; run(`écart entre pierres · ${label}`, cfg, true, false, r => { const g = gemGaps(gemSeats(r.parts)); return g.pairs.length ? `${g.pairs.length} paire(s) de pierres se touchent (${g.min.toFixed(2)} mm)` : null; });
+}
+for (const [label, cfg] of [['bague large', { shankStyle: 'effile', bottomW: 3.2, bottomT: 2.2, topW: 3, halo: 0, pave: false, hollow: { on: true, wall: 0.8 } }],
+  ['chevalière anglaise', { ...CHEV, signet: { body: 'anglaise', face: 'lisse' }, hollow: { on: true, wall: 0.8 } }], ['chevalière monobloc gravée', { ...CHEV, profile: 'plat', signet: { body: 'monobloc', text: 'GR' }, hollow: { on: true, wall: 1 } }]]) {
+  nFab++; run(`évidée · ${label}`, cfg, true, true, r => {
+    if (!r.hollowed) return 'rien d’évidé'; const full = solid(buildRing({ ...DEFAULT, ...cfg, hollow: null }, mats)).volume(), v = solid(r).volume();
+    return v < full * 0.97 ? null : `poids presque inchangé (${v.toFixed(0)} / ${full.toFixed(0)} mm³)`; });
+}
 run('motif décollé', { mode: 'libre', shankStyle: 'droit', halo: 0, pave: false, elements: [{ type: 'coeur', th: 0, h: 1.5 }] }, false);
-console.log(`${n} cas testés (dont ${nProngs} sur le nombre de griffes, ${nSmooth} sur la courbure, ${nMotifs} sur les ${MOTIFS.length} motifs, ${nGrav} sur les gravures), ${bad.length} anomalie(s)`);
+console.log(`${n} cas testés (dont ${nProngs} sur le nombre de griffes, ${nSmooth} sur la courbure, ${nMotifs} sur les ${MOTIFS.length} motifs, ${nGrav} sur les gravures, ${nFab} de fabrication), ${bad.length} anomalie(s)`);
 bad.forEach(b => console.log('  ✗ ' + b));
 process.exit(bad.length ? 1 : 0);

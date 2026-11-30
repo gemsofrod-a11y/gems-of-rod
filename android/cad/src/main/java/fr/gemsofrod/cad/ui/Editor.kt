@@ -93,6 +93,8 @@ class EditorModel(start: Project) {
     /** Élément exactement touché (« prong:main:2 », « top:main », « elem:3 »…), « chaton:main » une fois élargi. */
     var selTag by mutableStateOf("")
     var step by mutableStateOf(0.1)
+    /** Outil Mesurer : métal coloré selon son épaisseur (rouge sous le minimum de fonte). */
+    var thickness by mutableStateOf(false)
 
     val canUndo get() = index > 0
     val canRedo get() = index < history.size - 1
@@ -101,7 +103,7 @@ class EditorModel(start: Project) {
     fun redo() { if (canRedo) { index++; project = project.copy(ring = ring) } }
 
     /** Ce que le moteur doit savoir de l'interface (outil, sélection, flèches). */
-    fun view(): JSONObject = JSONObject().put("tool", tool).put("select", JSONArray(selectTags)).put("moveTarget", moveTarget ?: JSONObject.NULL).put("step", step)
+    fun view(): JSONObject = JSONObject().put("thickness", tool == "mesurer" && thickness).put("tool", tool).put("select", JSONArray(selectTags)).put("moveTarget", moveTarget ?: JSONObject.NULL).put("step", step)
 
     /**
      * Un toucher dans la vue 3D sélectionne exactement l'élément touché : une griffe, le rail haut,
@@ -390,7 +392,7 @@ internal fun ChatonPanel(m: EditorModel, cat: Catalog, state: EngineState, onPic
 }
 
 @Composable
-internal fun CorpsPanel(m: EditorModel, cat: Catalog, onPicker: (String) -> Unit, withSides: Boolean = true) {
+internal fun CorpsPanel(m: EditorModel, cat: Catalog, onPicker: (String) -> Unit, withSides: Boolean = true, state: EngineState? = null) {
     val ctx = LocalContext.current; val r = m.ring; val size = r.num("size", 54.0)
     PickRow("Style du corps", cat.label(cat.shanks, r.str("shankStyle", "fendu")), Thumbs.get(ctx, "shanks", r.str("shankStyle", "fendu"))) { onPicker("shank") }
     Label("Profil"); Chips(cat.profiles.map { it.id to it.label }, r.str("profile", "confort")) { m.edit(r.with("profile", it)) }
@@ -400,6 +402,13 @@ internal fun CorpsPanel(m: EditorModel, cat: Catalog, onPicker: (String) -> Unit
     ValueSlider("Épaisseur dessous", r.num("bottomT", 1.8), 1.0..3.0, "mm", hint = if (r.num("bottomT", 1.8) < 1.2) "sous le minimum conseillé de 1,20 mm" else null) { m.edit(r.with("bottomT", it)) }
     ValueSlider("Épaisseur sous la tête", r.num("topT", 1.5), 1.0..3.0, "mm") { m.edit(r.with("topT", it)) }
     Label("Métal"); Chips(cat.metals.map { it.id to it.label }, r.str("metal", "jaune")) { m.edit(r.with("metal", it)) }
+    // évidement intérieur (Drakon « Hollow Ring ») : moins d'or, même allure de l'extérieur
+    val hollow = r.at("hollow.on") as? Boolean ?: false
+    Toggle("Évider l’intérieur", hollow, "Canal creusé côté doigt, parois gardées partout : bague plus légère, moins de métal") { m.edit(r.with("hollow.on", it)) }
+    if (hollow) {
+        ValueSlider("Épaisseur des parois", r.numAt("hollow.wall", 0.8), 0.5..1.5, "mm", hint = if (r.numAt("hollow.wall", 0.8) < 0.7) "fin : à valider avec le fondeur" else null) { m.edit(r.with("hollow.wall", it)) }
+        if (state != null && !state.checking && state.hollowed == 0) Text("Corps trop fin pour être évidé avec ces parois : élargissez ou épaississez le dessous, ou réduisez les parois.", color = C.warn, fontSize = 12.sp)
+    }
     if (withSides) AddChatons(m)
 }
 
@@ -576,4 +585,14 @@ private fun MeasurePanel(m: EditorModel, s: EngineState) {
     rows.forEach { (a, b) ->
         Row(Modifier.fillMaxWidth().padding(vertical = 7.dp)) { Text(a, color = Color(0xFFCFCAC0), fontSize = 13.5.sp, modifier = Modifier.weight(1f)); Text(b, color = C.text, fontSize = 13.5.sp) }
     }
+    // fabrication (d'après Drakon) : écart entre pierres, carte des épaisseurs
+    s.gemGap?.let { g ->
+        Row(Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
+            Text("Écart mini entre pierres", color = Color(0xFFCFCAC0), fontSize = 13.5.sp, modifier = Modifier.weight(1f))
+            Text(if (g < 0) "chevauchement ${fmt(-g)} mm" else "${fmt(g)} mm", color = if (s.gemCollisions > 0) C.err else C.text, fontSize = 13.5.sp)
+        }
+        if (s.gemCollisions > 0) Text("${s.gemCollisions} paire${if (s.gemCollisions > 1) "s" else ""} de pierres se touchent (moins de 0,08 mm) : elles sont en rouge. Écartez-les ou réduisez leur taille.", color = C.err, fontSize = 12.sp)
+    }
+    Toggle("Carte des épaisseurs", m.thickness, "Rouge : moins de 0,60 mm (risque à la fonte) · orange : moins de 1 mm · vert : confortable") { m.thickness = it }
+    if (m.thickness) Text(s.thickMin?.let { "Épaisseur mini ${fmt(it)} mm · ${fmt(s.thickShare * 100, 1)} % de la surface sous 0,60 mm" } ?: "Calcul de la carte…", color = if ((s.thickMin ?: 1.0) < 0.6) C.warn else C.text2, fontSize = 12.sp)
 }

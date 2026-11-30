@@ -243,6 +243,8 @@ fun ReportScreen(project: Project, catalog: Catalog, report: Report?, error: Str
                 Check(true, "Maillage étanche pour l’impression", "Métal fusionné en un seul solide · ${report.triangles} triangles")
                 Check(report.topT >= 1.2, "Épaisseur du corps sous la tête", "${fmt(report.topT)} mm (minimum conseillé 1,20)")
                 Check(report.prongD >= 0.7, "Diamètre des griffes", "${fmt(report.prongD)} mm (minimum conseillé 0,70)")
+                report.gemGap?.let { g -> Check(report.gemCollisions == 0, "Écart entre pierres", if (report.gemCollisions == 0) "${fmt(g)} mm au plus serré" else "${report.gemCollisions} paire(s) de pierres se touchent (${fmt(g)} mm)") }
+                if (report.seats && report.stones.isNotEmpty()) Check(report.pieces <= 1, "Sièges et trous sous les pierres", if (report.pieces <= 1) "Creusés dans le métal (poids et fichier d’impression)" else "Le métal se coupe en ${report.pieces} morceaux une fois les sièges creusés : à revoir")
             }
             Card("Chiffrage indicatif") {
                 if (lines.any { it.key in Pricing.goldFineness }) {
@@ -359,7 +361,7 @@ fun RenderScreen(project: Project, catalog: Catalog, image: ByteArray?, ambiance
 // ---------------- Export ----------------
 
 @Composable
-fun ExportScreen(project: Project, busy: Boolean, last: String?, shrink: Boolean, sprue: Boolean, onShrink: (Boolean) -> Unit, onSprue: (Boolean) -> Unit,
+fun ExportScreen(project: Project, busy: Boolean, last: String?, shrink: Boolean, sprue: Boolean, onShrink: (Boolean) -> Unit, onSprue: (Boolean) -> Unit, seats: Boolean, onSeats: (Boolean) -> Unit,
                  onBack: () -> Unit, onMesh: (String) -> Unit, onPdf: () -> Unit, onViews: () -> Unit) {
     Column(Modifier.fillMaxSize().background(C.bg)) {
         TopBar("Exporter", project.name, onBack)
@@ -371,7 +373,8 @@ fun ExportScreen(project: Project, busy: Boolean, last: String?, shrink: Boolean
             Gap(6)
             Text("Voir les vues cotées à l’écran", color = C.gold2, fontSize = 13.sp, modifier = Modifier.clickable(onClick = onViews).padding(vertical = 6.dp))
             Label("Impression 3D (cire ou résine)")
-            Text("Métal seul, fusionné en un seul solide étanche, en millimètres. Les sièges des pierres restent dans le métal.", color = C.text2, fontSize = 13.sp)
+            Text("Métal seul, fusionné en un seul solide étanche, en millimètres.", color = C.text2, fontSize = 13.sp)
+            Toggle("Sièges et trous de dégagement sous les pierres", seats, "Le métal est creusé au rondiste de chaque pierre, puis percé dessous (lumière, nettoyage) — compté aussi dans le poids", onSeats)
             Toggle("Compensation du retrait de fonte", shrink, "+1,5 % sur toutes les cotes (à confirmer avec le fondeur selon l’alliage)", onShrink)
             Toggle("Ajouter une tige de coulée", sprue, "Sous le corps, Ø 2,5 mm × 8 mm", onSprue)
             Gap(8)

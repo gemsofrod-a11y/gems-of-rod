@@ -9,7 +9,8 @@ import { MeshBVH } from 'three-mesh-bvh';
 import { cutById, gemGeometry, byAngle, supportPoint, centered } from './cuts.js';
 import { gemById, gemMaterial, gemObject } from './gems.js';
 import { motifParts, placeMotif, signet, signetOf, MOTIF_DEFAULTS } from './motifs.js';
-import { isEngraving, engraveSolid, carve, engraveReady } from './engrave.js';
+import { isEngraving, engraveSolid, carve, engraveReady, solidOf } from './engrave.js';
+const CSGunion = list => list.reduce((a, b) => a.add(b));
 import { profilePt, sweep, rod, ball, tube, wall, offsetRing, along, smooth, solidify, loft, orient } from './geom.js';
 
 export const METALS = {
@@ -442,6 +443,7 @@ export function buildRing(cfg0, mats) {
     });
     target = group;
   }
+  const paved = [];                                   // centres des pierres de pavé déjà posées
   const full = style === 'eternite';                  // alliance : tout le tour
   if (cfg.pave || full) {
     const micro = cfg.accent === 'micro', star = cfg.accent === 'etoile', d = micro ? 0.8 : acCut.id === 'baguette' ? cfg.paveStone * 0.6 : cfg.paveStone;
@@ -458,9 +460,14 @@ export function buildRing(cfg0, mats) {
       list.forEach((th, i) => {
         const { n, top } = surf(f, th);
         for (const zr of rows) {
+          // anti-collision (Drakon « Gems Collisions ») : une pierre qui toucherait une pierre déjà posée
+          // (branches d'un corps fendu qui se rejoignent, deux rangs du micro-pavé) n'est pas posée
+          const at = top.clone().add(new THREE.Vector3(0, 0, zr)).addScaledVector(n, star ? -accentGeo(d).userData.crown - 0.02 : -0.12 * d);
+          if (paved.some(q => q.distanceTo(at) < d + 0.08)) continue;
+          paved.push(at);
           const s = accentObj(d);
           // serti étoilé : pierre affleurante, table au niveau du métal
-          s.position.copy(top).add(new THREE.Vector3(0, 0, zr)).addScaledVector(n, star ? -accentGeo(d).userData.crown - 0.02 : -0.12 * d); s.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n);
+          s.position.copy(at); s.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n);
           add(s, 3, 'gem', 'Pierre d’accompagnement', `pavestone:${stones.length}`); stones.push(d);
           if (star) {                                     // métal rabattu autour de la pierre + 6 rayons gravés
             const half = surf(f, th).p.a;                 // demi-largeur du corps ici : les rayons restent dans le métal
@@ -494,6 +501,43 @@ export function buildRing(cfg0, mats) {
       }
     }
   }
+  // ---------- Évidement intérieur (Drakon « Hollow Ring ») : moins de métal, parois d'épaisseur choisie ----------
+  // Un canal ouvert côté doigt est creusé dans le corps (et sous le plateau d'une chevalière), en gardant la paroi
+  // e sur le dessus et les côtés ; pas sous le chaton d'une bague (il y prend appui), seulement là où le corps est assez épais.
+  let hollowed = 0;
+  if (cfg.hollow?.on && engraveReady() && cfg.stage >= ST.shank) {
+    const e = Math.max(0.5, cfg.hollow.wall || 0.8), lim = mode === 'chevaliere' ? 0.04 : 0.55;
+    group.updateMatrixWorld(true);
+    shank.forEach((f, bi) => {
+      const ok = th => { const p = f(th); return p.b - e >= 0.25 && p.a - e >= 0.25; };
+      // toutes les plages d'angles où le corps est assez épais et large (dessous d'une bague, épaules d'une chevalière…)
+      const segs = []; let cur = null;
+      for (let th = lim; th <= 2 * Math.PI - lim + 1e-9; th += 0.02) {
+        if (ok(th)) { if (!cur) cur = [th, th]; else cur[1] = th; } else if (cur) { segs.push(cur); cur = null; }
+      }
+      if (cur) segs.push(cur);
+      const ranges = segs.filter(([x, y]) => y - x >= 0.3);
+      if (!ranges.length) return;
+      // chambre : le profil du corps rentré de e partout (parois égales), puis une fente qui l'ouvre côté doigt
+      // (assez étroite pour garder e de métal là où le profil s'arrondit vers l'intérieur)
+      const eTop = th => e + (mode === 'chevaliere' ? Math.max(0, 1.3 - e) * smooth(1 - Math.abs(Math.atan2(Math.sin(th), Math.cos(th))) / 0.7) : 0);   // dessus du plateau plus épais (gravure)
+      const room = th => { const p = f(th); return { ...p, a: p.a - e, b: Math.max(0.1, p.b - eTop(th)) }; };
+      const slot = th => { const p = f(th), inner = p.r - p.b - 0.6; return { ...p, a: Math.max(0.12, 0.45 * (p.a - e)), b: (p.r - inner) / 2, r: (p.r + inner) / 2 }; };
+      try {
+        // tout le tour possible (chevalière massive) : chambre fermée sur elle-même, sans cloison sous le plateau
+        const full = mode === 'chevaliere' && ranges.length === 1 && ranges[0][0] <= lim + 0.03 && ranges[0][1] >= 2 * Math.PI - lim - 0.03;
+        const opts = full ? [{ N: 200, M: 24 }] : ranges.map(([x, y]) => ({ th0: x, th1: y, closed: false, N: Math.max(24, Math.round((y - x) * 45)), M: 24 }));
+        const cutter = CSGunion(opts.flatMap(opt => [solidOf(sweep(room, cfg.profile, opt)), solidOf(sweep(slot, 'carre', opt))])), key = 'hollow' + JSON.stringify([e, ranges, bi]);
+        for (const p of parts) {
+          if (p.kind !== 'metal' || !(p.tag === `shank:${bi + 1}` || p.tag === 'plateau')) continue;
+          p.mesh.updateWorldMatrix(true, false);
+          const mw = p.mesh.matrixWorld.clone(), out = carve(p.mesh.geometry.clone().applyMatrix4(mw), cutter, key);
+          if (out) { p.mesh.geometry = out.applyMatrix4(mw.invert()); hollowed++; }
+        }
+      } catch (err) { /* évidement impossible ici : la bague reste pleine */ }
+    });
+  }
+
   // ---------- Gravures : calque d'aperçu, puis incrustation réelle (« Graver ») ----------
   group.updateMatrixWorld(true);
   for (const [E, k] of engr) {
@@ -519,7 +563,7 @@ export function buildRing(cfg0, mats) {
     } catch (e) { calque(); }
   }
   group.updateMatrixWorld(true);
-  return { group, parts, stones, G, head, headR, mode, splitGap: style === 'fendu' ? 2 * G.outline.reduce((m, q) => Math.max(m, Math.abs(q.z)), 0) * 0.82 : 0 };
+  return { group, parts, stones, G, head, headR, mode, hollowed, splitGap: style === 'fendu' ? 2 * G.outline.reduce((m, q) => Math.max(m, Math.abs(q.z)), 0) * 0.82 : 0 };
 }
 // ---------- Contrôle des liaisons (sur les maillages réels) ----------
 function worldBVH(mesh) {

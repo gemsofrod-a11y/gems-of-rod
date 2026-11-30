@@ -374,6 +374,11 @@ export function engraveSolid(E, surf, mode, frameOutline) {
 // Résultat gardé en mémoire (clé : empreinte de la pièce + gravure) : régler autre chose ne recreuse pas.
 const carveCache = new Map();
 const print = g => { const a = g.attributes.position.array; let h = a.length; for (let i = 0; i < a.length; i += 7) h = (h * 31 + Math.round(a[i] * 1000)) | 0; return h; };
+export function solidOf(geo) {                      // maillage fermé → solide manifold
+  const { Mesh, Manifold } = CSG, src = geo.index ? geo : solidify(geo), p = src.attributes.position;
+  const m = new Mesh({ numProp: 3, vertProperties: new Float32Array(p.array), triVerts: new Uint32Array(src.index.array) }); m.merge();
+  return new Manifold(m);
+}
 export function carve(geo, cutter, key = null) {
   const k = key && print(geo) + '|' + key;
   if (k && carveCache.has(k)) { const c = carveCache.get(k); return c && c.clone(); }
