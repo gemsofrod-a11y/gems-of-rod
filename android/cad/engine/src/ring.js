@@ -9,8 +9,9 @@ import { MeshBVH } from 'three-mesh-bvh';
 import { cutById, gemGeometry, byAngle, supportPoint, centered } from './cuts.js';
 import { gemById, gemMaterial, gemObject } from './gems.js';
 import { motifParts, placeMotif, signet, signetOf, MOTIF_DEFAULTS } from './motifs.js';
-import { isEngraving, engraveSolid, carve, engraveReady, solidOf } from './engrave.js';
-const CSGunion = list => list.reduce((a, b) => a.add(b));
+import { isEngraving, engraveSolid, carve, engraveReady, solidOf, free } from './engrave.js';
+// réunion de solides manifold, chaque intermédiaire libéré (mémoire WASM)
+const CSGunion = list => list.reduce((a, b) => { const u = a.add(b); free(a, b); return u; });
 import { profilePt, sweep, rod, ball, tube, wall, offsetRing, along, smooth, solidify, loft, orient, beads } from './geom.js';
 
 export const METALS = {
@@ -479,8 +480,13 @@ export function buildRing(cfg0, mats) {
   const acCut = cutById(cfg.accentCut || 'rond');
   const accentGeo = d => { const k = acCut.id + d; if (!geoCache.has(k)) geoCache.set(k, gemGeometry(acCut, d)); return geoCache.get(k); };
   const accentObj = d => mats.stone(accentGeo(d), accent, d);
+  const haloDone = [];                                 // pierres des halos déjà posées (un 2e halo ne touche pas le 1er)
   for (const h of G.halos) {
-    const d = cfg.haloStone, pts = along(h.ring, d + 0.14);
+    // anti-collision : à la pointe d'une poire ou d'une marquise, le contour du halo se resserre ; une pierre qui en
+    // toucherait une autre déjà posée n'est pas posée
+    const d = cfg.haloStone, pts = [];
+    for (const p of along(h.ring, d + 0.14)) if (pts.every(q => q.distanceTo(p) >= d + 0.1) && haloDone.every(q => q.distanceTo(p) >= d + 0.1)) pts.push(p);
+    haloDone.push(...pts);
     target = head;
     pts.forEach((p, i) => {
       const hs = accentObj(d); hs.position.copy(p);
@@ -582,6 +588,7 @@ export function buildRing(cfg0, mats) {
           const mw = p.mesh.matrixWorld.clone(), out = carve(p.mesh.geometry.clone().applyMatrix4(mw), cutter, key);
           if (out) { p.mesh.geometry = out.applyMatrix4(mw.invert()); hollowed++; }
         }
+        free(cutter);
       } catch (err) { /* évidement impossible ici : la bague reste pleine */ }
     });
   }
@@ -594,10 +601,10 @@ export function buildRing(cfg0, mats) {
     if (!shank.length && on !== 'plateau') continue;
     const S0 = on === 'plateau' && sg ? { kind: 'plateau', y: sg.yTop, M: head.matrixWorld, fit: [2 * (sg.W2 - sg.bev) * 0.9, 2 * (sg.L2 - sg.bev) * 0.9] } : { kind: on === 'interieur' ? 'interieur' : 'anneau', f: shank[0], profile: cfg.profile };
     const frame = S0.kind === 'plateau' ? sg.frameOutline : null, picked = sel.some(s => tag === s || tag.startsWith(s + ':'));
-    const calque = () => { const c = engraveSolid(E, S0, 'calque', frame); if (c) add(new THREE.Mesh(c.geo(), mats.calque || mats.sel), ST.motif, 'calque', name, tag); };
+    const calque = () => { const c = engraveSolid(E, S0, 'calque', frame); if (c) { add(new THREE.Mesh(c.geo(), mats.calque || mats.sel), ST.motif, 'calque', name, tag); free(c.man); } };
     try {
       if (!E.engraved) { calque(); continue; }
-      if (E.relief) { const r = engraveSolid(E, S0, 'relief', frame); if (r) add(new THREE.Mesh(r.geo(), metal), ST.motif, 'metal', name, tag); continue; }
+      if (E.relief) { const r = engraveSolid(E, S0, 'relief', frame); if (r) { add(new THREE.Mesh(r.geo(), metal), ST.motif, 'metal', name, tag); free(r.man); } continue; }
       const cut = engraveSolid(E, S0, 'creux', frame); if (!cut) continue;
       const bb = cut.man.boundingBox(), box = new THREE.Box3(new THREE.Vector3(...bb.min), new THREE.Vector3(...bb.max));
       let done = 0;
@@ -608,6 +615,7 @@ export function buildRing(cfg0, mats) {
         if (!g.boundingBox.intersectsBox(box)) continue;
         const out = carve(g, cut.man, JSON.stringify([E, S0.y, S0.M && S0.M.elements, cfg.profile])); if (out) { p.mesh.geometry = out.applyMatrix4(mw.invert()); done++; }
       }
+      free(cut.man);
       if (!done || picked) calque();                    // rien à creuser ici (gravure hors du métal) ou gravure sélectionnée : on la montre
     } catch (e) { calque(); }
   }

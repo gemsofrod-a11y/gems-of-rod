@@ -20,10 +20,21 @@ export function gemSeats(parts) {
   }
   return out;
 }
-// rayon du rondiste dans une direction (ellipse w × L dans le plan de la pierre)
+// rayon du rondiste dans une direction : sur le vrai contour de la pierre quand il est connu (une poire est étroite
+// côté pointe), sinon ellipse w × L
 const radiusToward = (s, dir) => {
-  const x = dir.dot(s.ax), z = dir.dot(s.az), n = Math.hypot(x, z) || 1;
-  return 1 / Math.sqrt((x / n / (s.w / 2)) ** 2 + (z / n / (s.L / 2)) ** 2);
+  const x = dir.dot(s.ax), z = dir.dot(s.az), n = Math.hypot(x, z) || 1, dx = x / n, dz = z / n;
+  if (s.poly && s.poly.length > 2) {
+    let best = 0;
+    for (let i = 0; i < s.poly.length; i++) {
+      const p = s.poly[i], q = s.poly[(i + 1) % s.poly.length], px = p[0] * s.w / 2, pz = p[1] * s.L / 2, ex = q[0] * s.w / 2 - px, ez = q[1] * s.L / 2 - pz;
+      const den = dx * ez - dz * ex; if (Math.abs(den) < 1e-12) continue;
+      const t = (px * ez - pz * ex) / den, u = (px * dz - pz * dx) / den;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6) best = Math.max(best, t);
+    }
+    if (best > 0) return best;
+  }
+  return 1 / Math.sqrt((dx / (s.w / 2)) ** 2 + (dz / (s.L / 2)) ** 2);
 };
 /** Écarts entre pierres voisines : { min, pairs: [[i, j, écart]] } (écart < limite) ; une valeur négative = chevauchement. */
 export function gemGaps(seats, limit = 0.08) {
@@ -46,15 +57,23 @@ export function seatCutter(CSG, s) {
   const outline = k => new CrossSection([poly.map(([x, z]) => [x * (s.w / 2 + 0.03) * k, -z * (s.L / 2 + 0.03) * k])], 'EvenOdd');
   const seatH = Math.max(0.12, s.pav * 0.22), coneH = s.pav * 0.85, pilotR = Math.min(s.w, s.L) * 0.275;
   // pièces extrudées le long de z (manifold), z = 0 au rondiste, vers le bas
-  const seat = outline(1).extrude(seatH + 0.03).translate([0, 0, -seatH]);
-  const cone = outline(1).extrude(coneH, 0, 0, [0.25, 0.25]).mirror([0, 0, 1]).translate([0, 0, -seatH + 0.001]);
-  const pilot = CrossSection.circle(pilotR, 24).extrude(4).mirror([0, 0, 1]).translate([0, 0, -seatH - s.pav * 0.3]);
+  // chaque étape crée un nouvel objet WASM : on garde le dernier, on libère les autres
+  const tmp = [], keep = x => (tmp.push(x), x);
+  const o1 = keep(outline(1)), o2 = keep(outline(1)), circle = keep(CrossSection.circle(pilotR, 24));
+  const seat = keep(o1.extrude(seatH + 0.03)).translate([0, 0, -seatH]);
+  const cone = keep(keep(o2.extrude(coneH, 0, 0, [0.25, 0.25])).mirror([0, 0, 1])).translate([0, 0, -seatH + 0.001]);
+  const pilot = keep(keep(circle.extrude(4)).mirror([0, 0, 1])).translate([0, 0, -seatH - s.pav * 0.3]);
+  for (const x of tmp) try { x.delete(); } catch (e) { /* mémoire WASM */ }
   const B = new THREE.Matrix4().makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1, 0));
-  return Manifold.union([seat, cone, pilot]).transform(s.M.clone().multiply(B).elements);
+  const u = Manifold.union([seat, cone, pilot]), out = u.transform(s.M.clone().multiply(B).elements);
+  for (const x of [seat, cone, pilot, u]) try { x.delete(); } catch (e) { /* mémoire WASM */ }
+  return out;
 }
 export function seatCutters(CSG, seats) {
   const list = seats.map(s => { try { return seatCutter(CSG, s); } catch (e) { return null; } }).filter(Boolean);
-  return list.length ? CSG.Manifold.union(list) : null;
+  if (!list.length) return null;
+  const u = CSG.Manifold.union(list); for (const x of list) try { x.delete(); } catch (e) { /* mémoire WASM */ }
+  return u;
 }
 
 /**

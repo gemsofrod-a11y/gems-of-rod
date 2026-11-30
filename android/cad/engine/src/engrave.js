@@ -13,6 +13,11 @@ import FONTS from './fonts.json' with { type: 'json' };
 let CSG = null;
 export function setEngraveCSG(wasm) { CSG = wasm; }
 export const engraveReady = () => !!CSG;
+// Les objets manifold (solides, sections) vivent dans la mémoire WASM : on les libère dès qu'ils ne servent plus,
+// sinon une longue séance (ou les 1 500 cas de npm test) finit par la saturer.
+export const free = (...xs) => { for (const x of xs) try { if (x && typeof x.delete === 'function') x.delete(); } catch (e) { /* déjà libéré */ } };
+// remplace a par b (résultat d'une opération sur a) en libérant a
+const swap = (a, b) => { if (a !== b) free(a); return b; };
 
 export const FONT_STYLES = [
   ['serif', 'Romaine'], ['classique', 'Classique'], ['baton', 'Bâton'], ['capitales', 'Capitales romaines'], ['decorative', 'Capitales décoratives'],
@@ -334,8 +339,8 @@ function imageSection(CSG, E) {
   if (!rects.length) return null;
   let cs = new CSG.CrossSection(rects, 'Positive');
   const r = k * (E.smooth ?? 0.5);                      // lissage : escaliers des pixels arrondis, petits trous refermés
-  if (r > 0) cs = cs.offset(r, 'Round').offset(-r, 'Round');
-  return cs.simplify(k * 0.05);
+  if (r > 0) { cs = swap(cs, cs.offset(r, 'Round')); cs = swap(cs, cs.offset(-r, 'Round')); }
+  return swap(cs, cs.simplify(k * 0.05));
 }
 /** Section 2D d'un motif ou d'un texte (mm, centrée), déjà tournée et retournée : { cs, frame } ou null si vide. */
 export function engraveSection(E, frameOutline = null) {
@@ -355,8 +360,8 @@ export function engraveSection(E, frameOutline = null) {
     const em = d.textSize / 0.7, shapes = font.generateShapes(clean, em), parts = [];
     for (const s of shapes) { const pts = s.extractPoints(4), cont = [pts.shape, ...pts.holes].filter(c => c.length > 2).map(c => c.map(p => [p.x, p.y])); if (cont.length) parts.push(new CrossSection(cont, 'EvenOdd')); }
     if (!parts.length) return null;
-    cs = CrossSection.union(parts);
-    const b = cs.bounds(); cs = cs.translate([-(b.min[0] + b.max[0]) / 2, -(b.min[1] + b.max[1]) / 2]);
+    cs = CrossSection.union(parts); free(...parts);
+    const b = cs.bounds(); cs = swap(cs, cs.translate([-(b.min[0] + b.max[0]) / 2, -(b.min[1] + b.max[1]) / 2]));
   } else {
     const pat = patternById(d.pattern), H = pat.H * d.stretch;   // étirer agrandit le cadre du dessin, pas l'épaisseur des traits
     let g = pat.draw(H, rng(1 + [...pat.id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 99991)), W = d.size;
@@ -370,10 +375,11 @@ export function engraveSection(E, frameOutline = null) {
     if (!polys.length) return null;
     cs = new CrossSection(polys, 'Positive');
   }
-  if (!hit && !frame) { sectionCache.set(key, cs); if (sectionCache.size > 40) sectionCache.delete(sectionCache.keys().next().value); }
-  if (frame) return { cs, frame };
-  if (E.mirror) cs = cs.mirror([1, 0]);
-  const a = (d.rot || 0) + ((E.rot3 || [])[1] || 0); if (a) cs = cs.rotate(a);
+  if (!hit && !frame) { sectionCache.set(key, cs); if (sectionCache.size > 40) { const old = sectionCache.keys().next().value; free(sectionCache.get(old)); sectionCache.delete(old); } }
+  // la section rendue est toujours une copie à libérer par l'appelant (celle du cache reste en mémoire)
+  cs = frame ? cs : cs.translate([0, 0]);
+  if (E.mirror) cs = swap(cs, cs.mirror([1, 0]));
+  const a = (d.rot || 0) + ((E.rot3 || [])[1] || 0); if (a && !frame) cs = swap(cs, cs.rotate(a));
   return { cs, frame };
 }
 
@@ -426,15 +432,16 @@ export function engraveSolid(E, surf, mode, frameOutline) {
   let { cs } = sec;
   if (surf.fit && !sec.frame) {                        // plateau : le dessin (un prénom trop long…) est ramené dans le plat du plateau
     const b = cs.bounds(), k = Math.min(1, surf.fit[0] / (b.max[0] - b.min[0] || 1), surf.fit[1] / (b.max[1] - b.min[1] || 1));
-    if (k < 1) cs = cs.scale(k);
+    if (k < 1) cs = swap(cs, cs.scale(k));
   }
   if (sec.frame) E = { ...E, px: 0, z: 0, off: [0, 0, 0] };   // le filet reste calé sur le bord du plateau
   // ajouré : le jour traverse tout le métal (8 mm sous la surface : anneau, plateau et dessous)
   const d = { ...ENGRAVE_DEFAULTS, ...E }, depth = E.through && mode !== 'relief' ? 8 : Math.max(0.1, Math.min(1.2, d.depth));
   const H = mode === 'creux' ? depth + 1 : mode === 'relief' ? depth + 0.25 : 0.03;
-  let man = cs.extrude(H);
-  if (surf.kind !== 'plateau') man = man.refineToLength(0.35);
-  man = man.warp(placer(surf, E, depth, H, mode));
+  let man = cs.extrude(H); free(cs);
+  if (surf.kind !== 'plateau') man = swap(man, man.refineToLength(0.35));
+  man = swap(man, man.warp(placer(surf, E, depth, H, mode)));
+  // man : à libérer par l'appelant (free) une fois la géométrie tirée ou le métal creusé
   return { man, geo: () => toGeo(man, mode !== 'calque') };
 }
 // Pièce de métal (BufferGeometry dans le repère du monde) moins l'outil ; null si rien n'a changé.
@@ -453,6 +460,7 @@ export function carve(geo, cutter, key = null) {
   const m = new Mesh({ numProp: 3, vertProperties: new Float32Array(p.array), triVerts: new Uint32Array(src.index.array) }); m.merge();
   const solid = new Manifold(m), before = solid.volume(), out = solid.subtract(cutter);
   const res = out.isEmpty() || Math.abs(out.volume() - before) < 1e-4 ? null : toGeo(out);
+  free(solid, out);
   if (k) { carveCache.set(k, res); if (carveCache.size > 24) carveCache.delete(carveCache.keys().next().value); }
   return res && (k ? res.clone() : res);
 }

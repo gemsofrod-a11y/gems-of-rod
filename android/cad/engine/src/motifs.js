@@ -139,7 +139,8 @@ export function signet(cfg, G, mats, add, ST) {
   if (txt && S.textMode === 'creux' && CSG) {
     try {
       const cutter = txt.geo.clone().scale(1, S.depth + 0.6, 1).translate(0, yTop - S.depth, 0);
-      plate = fromSolid(toSolid(plate).subtract(toSolid(cutter))); engraved = true;
+      const A = toSolid(plate), B = toSolid(cutter), D = A.subtract(B); plate = fromSolid(D); engraved = true;
+      for (const x of [A, B, D]) try { x.delete(); } catch (e) { /* mémoire WASM */ }
     } catch (e) { engraved = false; }
   }
   add(new THREE.Mesh(plate, m), ST.head, 'metal', 'Plateau', 'plateau');

@@ -7,7 +7,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import Module from 'manifold-3d';
 import { buildRing, makeView, checkLinks, DEFAULT, METALS, geometryOf, prongPlan, rotQ } from './ring.js';
 import { setCSG } from './motifs.js';
-import { isEngraving } from './engrave.js';
+import { isEngraving, free } from './engrave.js';
 import { gemSeats, gemGaps, seatCutters, thicknessOf, thicknessColor } from './fab.js';
 import { gemById } from './gems.js';
 import { cutById } from './cuts.js';
@@ -207,7 +207,7 @@ function placeGizmo() {
 // Carte des épaisseurs : le métal fusionné (sièges compris) coloré sommet par sommet, à la place du métal poli.
 function thicknessOverlay() {
   try {
-    const u = metalSolid({ seats: cfg.seats !== false }), mesh = u.getMesh(), np = mesh.numProp, pos = new Float32Array(mesh.numVert * 3);
+    const u = metalSolid({ seats: cfg.seats !== false }), mesh = u.getMesh(), np = mesh.numProp, pos = new Float32Array(mesh.numVert * 3); free(u);
     for (let i = 0; i < mesh.numVert; i++) for (let k = 0; k < 3; k++) pos[3 * i + k] = mesh.vertProperties[i * np + k];
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(mesh.triVerts), 1)); g.computeVertexNormals();
     const t = thicknessOf(g), col = new Float32Array(t.length * 3), min = view.minThick || 0.6;
@@ -231,9 +231,10 @@ function metalSolid({ shrink = 0, sprue = false, only = null, seats = false } = 
   if (sprue) {                                       // tige de coulée Ø 2,5 mm sous le corps
     const y = -ring.G.rin - 0.4, c = new THREE.CylinderGeometry(1.25, 1.25, 8, 24); c.translate(0, y - 4, 0); add(c);
   }
-  let u = Manifold.union(list);
-  if (seats) { const c = seatCutters(manifold, gemSeats(ring.parts)); if (c) u = u.subtract(c); }   // sièges et trous de dégagement sous les pierres
-  if (shrink) u = u.scale([1 + shrink, 1 + shrink, 1 + shrink]);
+  // chaque solide intermédiaire est libéré (mémoire WASM) ; l'appelant libère le résultat
+  let u = Manifold.union(list); free(...list);
+  if (seats) { const c = seatCutters(manifold, gemSeats(ring.parts)); if (c) { const v = u.subtract(c); free(u, c); u = v; } }   // sièges et trous de dégagement sous les pierres
+  if (shrink) { const v = u.scale([1 + shrink, 1 + shrink, 1 + shrink]); free(u); u = v; }
   return u;
 }
 function solidToStl(u) {
@@ -332,15 +333,16 @@ window.cad = {
       // plusieurs métaux : le volume fusionné est réparti selon le volume de chaque métal (les soudures se recouvrent un peu)
       const byMetal = {};
       for (const p of ring.parts) if (p.kind === 'metal') { const k = p.metal || cfg.metal; byMetal[k] = byMetal[k] || []; byMetal[k].push(p); }
-      const keys = Object.keys(byMetal), share = keys.length > 1 ? keys.map(k => { try { return metalSolid({ only: byMetal[k], seats: cfg.seats !== false }).volume(); } catch (e) { return 0; } }) : [vol];
+      const keys = Object.keys(byMetal), share = keys.length > 1 ? keys.map(k => { try { const x = metalSolid({ only: byMetal[k], seats: cfg.seats !== false }), vk = x.volume(); free(x); return vk; } catch (e) { return 0; } }) : [vol];
       if (!share.some(v => v > 0)) share.fill(1);   // repli : parts égales plutôt qu'un rapport en erreur
       const tot = share.reduce((a, b) => a + b, 0);
       const metals = keys.map((k, i) => { const M = METALS[k] || m, v2 = vol * share[i] / tot; return { key: k, label: M.label, volume: v2, grams: v2 / 1000 * M.density }; });
       const grams = metals.reduce((a, b) => a + b.grams, 0);
       const stones = {}; ring.parts.filter(p => p.kind === 'gem').forEach(p => { const k = p.name; stones[k] = (stones[k] || 0) + 1; });
-      const gg = gemGaps(gemSeats(ring.parts)); let pieces = 1; try { pieces = u.decompose().length; } catch (e) { /* ancienne version */ }
+      const gg = gemGaps(gemSeats(ring.parts)); let pieces = 1; try { const parts = u.decompose(); pieces = parts.length; free(...parts); } catch (e) { /* ancienne version */ }
       send('onReport', { gemGap: gg.min, gemCollisions: gg.pairs.length, pieces, seats: cfg.seats !== false, volume: vol, grams, density: m.density, metal: metals.length > 1 ? metals.map(x => x.label).join(' + ') : (METALS[keys[0]] || m).label, metals, watertight: true, triangles: u.numTri(),
         parts: L.total, floating: [...new Set(L.floating.map(p => p.name))], stones: ring.stones, topT: cfg.topT + (cfg.thick || 0), prongD: 2 * ((cfg.head?.prongR || 0.36) + (cfg.thick || 0) / 2) });
+      free(u);
     } catch (e) { send('onError', 'rapport : ' + e); }
   },
   exportStl(json) { manifoldReady.then(() => this._exportStl(json), e => send('onError', 'export : ' + e)); },
@@ -350,6 +352,7 @@ window.cad = {
       // STL binaire, ou OBJ (texte) : l'app en fait aussi le 3MF (archive zip) attendu par les imprimantes résine récentes
       if (format === 'stl') send('onFile', { kind: 'stl', format, data: b64(solidToStl(u)), triangles: u.numTri(), volume: u.volume() });
       else send('onFile', { kind: 'mesh', format, data: b64(solidToObj(u)), triangles: u.numTri(), volume: u.volume() });
+      free(u);
     }
     catch (e) { send('onError', 'export : ' + e); }
   },
