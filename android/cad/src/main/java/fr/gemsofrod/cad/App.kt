@@ -287,6 +287,10 @@ private fun demoProject(d: String): Project {
         // lot 2 (d'après Drakon) : armoiries importées puis gravées sur le plateau
         "image-gravee" -> Ring.signet().with("profile", "plat").with("signet.body", "monobloc").with("signet.face", "lisse")
             .withElements(listOf(org.json.JSONObject().put("type", "image").put("label", "Image gravée").put("on", "plateau").put("size", 8.0).put("threshold", 128).put("engraved", true).put("img", demoShield())))
+        // lot 3 (d'après Drakon) : pavé couvrant le plateau, perlage du bord ; serti tulipe
+        "pave-plateau" -> Ring.signet().with("metal", "gris").with("profile", "plat").with("signet.body", "monobloc").with("signet.shape", "coussin").with("signet.w", 12.0).with("signet.face", "lisse").with("signet.millegrain", true)
+            .withElements(listOf(Ring.element("pierre-pave", 0.0, "Pavé de surface").put("on", "plateau").put("width", 9.5).put("length", 10.5)))
+        "tulipe" -> Ring.default().with("setting", "tulipe").with("cut", "ovale").with("gem", "saphir").with("halo", 0).with("pave", false).with("shankStyle", "effile")
         "chevaliere-corps" -> Ring.signet().with("profile", "plat").with("signet.body", "anglaise")
         // cas signalé par Sébastien : chaton ajouté en création libre, pierre et rail bas à régler eux-mêmes
         "chaton-ajoute", "chaton-railbas" -> Ring.free().withSides(listOf(Ring.side(0.0, 6.0, "Chaton 2").put("gem", "rubis").put("cut", "ovale")))
@@ -306,9 +310,9 @@ private fun demoProject(d: String): Project {
             .withElements(listOf(Ring.element("saule", 0.42, "Feuille").put("rot", 20).put("metal", "rose"), Ring.element("saule", -0.42, "Feuille (symétrie)").put("rot", 160).put("mirror", true).put("metal", "rose")))
         else -> Ring.default()
     }
-    val name = when { d.startsWith("chevaliere") || d.startsWith("gravure") || d == "epaisseurs" || d == "image-gravee" -> "Chevalière Monogramme"; d.startsWith("libre") -> "Jardin d’or"; d == "marquise" || d == "metaux" -> "Création libre"; else -> "Halo Céleste" }
+    val name = when { d.startsWith("chevaliere") || d.startsWith("gravure") || d == "epaisseurs" || d == "image-gravee" || d == "pave-plateau" -> "Chevalière Monogramme"; d.startsWith("libre") -> "Jardin d’or"; d == "marquise" || d == "metaux" -> "Création libre"; else -> "Halo Céleste" }
     return Project(name = name, client = if (d.startsWith("chevaliere") || d.startsWith("gravure")) "M. R." else "Mme L.", ring = ring, stage = when (d) {
-        "chaton", "couronne", "interactions", "selection", "chevaliere-plateau" -> 1; "corps", "courbure", "libre", "libre-catalogue", "libre-motif", "chaton-ajoute", "chaton-railbas", "marquise", "metaux", "chevaliere-corps", "epaisseurs" -> 2; else -> 3 })
+        "chaton", "couronne", "interactions", "selection", "chevaliere-plateau", "tulipe" -> 1; "corps", "courbure", "libre", "libre-catalogue", "libre-motif", "chaton-ajoute", "chaton-railbas", "marquise", "metaux", "chevaliere-corps", "epaisseurs" -> 2; else -> 3 })
 }
 private fun demoSetup(m: EditorModel, d: String) {
     when (d) {
@@ -324,6 +328,7 @@ private fun demoSetup(m: EditorModel, d: String) {
         "marquise" -> m.pick("stone:side1", "Chaton 2 · pierre")
         "epaisseurs" -> { m.tool = "mesurer"; m.thickness = true }
         "image-gravee" -> m.pick("elem:1", "Image gravée")
+        "pave-plateau" -> m.pick("elem:1", "Pavé de surface")
         "gravure-texte" -> m.pick("elem:3", "Texte")          // calque bleu sélectionné : bouton « Graver », champ texte et polices
         "metaux" -> { m.pick("elem:2", "Feuille (symétrie)"); m.tool = "deplacer" }   // cas de Sébastien : miroir et métal visibles avec l’outil Déplacer
     }

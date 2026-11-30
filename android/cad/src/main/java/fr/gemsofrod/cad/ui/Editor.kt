@@ -389,8 +389,8 @@ internal fun ChatonPanel(m: EditorModel, cat: Catalog, state: EngineState, onPic
     ValueSlider("Largeur de la pierre", d, 2.0..14.0, "mm", hint = if (cut.style == "pearl") "perle" else "≈ ${fmt(ct)} ct (${gem.name.lowercase()}, estimation)") { m.edit(r.with("center", it)) }
     PickRow("Serti", cat.label(cat.settings, r.str("setting", "griffes")), Thumbs.get(ctx, "settings", r.str("setting", "griffes"))) { onPicker("setting") }
     val set = r.str("setting", "griffes")
-    if ((set.startsWith("griff") || set == "couronne") && state.prongChoices.isNotEmpty()) {
-        val unit = if (set == "griffes-doubles") "paires de griffes" else "griffes"
+    if ((set.startsWith("griff") || set == "couronne" || set == "tulipe") && state.prongChoices.isNotEmpty()) {
+        val unit = if (set == "griffes-doubles") "paires de griffes" else if (set == "tulipe") "pétales" else "griffes"
         Label("Griffes")
         if (state.prongChoices.size == 1) Text("${state.prongCount} $unit, une par coin de la pierre (fixé par la taille ${cut.label.lowercase()})", color = Color(0xFFCFCAC0), fontSize = 13.sp)
         else {
@@ -399,6 +399,7 @@ internal fun ChatonPanel(m: EditorModel, cat: Catalog, state: EngineState, onPic
             else if (cut.pointed) Text("Une griffe en V sur chaque pointe de la pierre, les autres réparties en miroir.", color = C.text2, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
         }
     }
+    if (set in listOf("clos", "clos-ras", "invisible")) Toggle("Perlage (millegrain) sur le serti", r.at("head.millegrain") as? Boolean ?: false, "Rangée de petites billes au bord du muret, à l’ancienne") { m.edit(r.with("head.millegrain", it)) }
     PartMetal(cat, r, r.at("head.metal") as? String) { m.edit(r.with("head.metal", it)) }
     Label("Halo"); Chips(listOf("0" to "Aucun", "1" to "1 halo", "2" to "2 halos"), r.int("halo", 1).toString()) { m.edit(r.with("halo", it.toInt())) }
 }

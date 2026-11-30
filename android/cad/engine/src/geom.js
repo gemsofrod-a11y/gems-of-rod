@@ -1,7 +1,7 @@
 // Briques géométriques communes (corps, chatons, motifs, chevalière). Unités mm.
 // Tous les maillages produits sont fermés (étanches) : la fusion manifold du STL de fonte en dépend.
 import * as THREE from 'three';
-import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeVertices, mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 // Balayage autour de Z. f(θ) -> { r, a, b, z, dx, dy } ; ouvert entre th0 et th1 (bouts fermés) ou fermé.
 // ---------- Profils de corps (u le long du doigt, v radial ; t ∈ [0, 2π[, v > 0 = extérieur) ----------
 export function profilePt(name, t, a, b) {
@@ -138,3 +138,11 @@ export function loft(rings, mat) {
   return mat ? new THREE.Mesh(g, mat) : g;
 }
 
+
+// Perlage (millegrain) : petites billes posées à intervalle régulier le long d'un contour fermé (3D).
+// Billes disjointes (pas 2,3 × r) réunies en un seul maillage : chacune reste un solide fermé pour la fusion.
+export function beads(ring, r, mat, step = 2.3) {
+  const pts = along(ring, r * step), geos = pts.map(p => new THREE.SphereGeometry(r, 10, 8).translate(p.x, p.y, p.z));
+  const g = mergeGeometries(geos); g.computeVertexNormals();
+  return new THREE.Mesh(g, mat);
+}

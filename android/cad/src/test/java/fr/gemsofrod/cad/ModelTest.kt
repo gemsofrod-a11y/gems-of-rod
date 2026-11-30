@@ -61,7 +61,7 @@ class ModelTest {
         assertTrue(c.gems.size >= 78); assertTrue(c.cuts.size >= 32); assertTrue(c.shanks.size >= 14); assertTrue(c.settings.size >= 11)
         assertEquals("Saphir bleu", c.gem("saphir").name)
         Ring.TEMPLATES.forEach { (_, _, r) -> assertTrue(c.cuts.any { it.id == r.str("cut", "rond") }) }
-        assertEquals(68, c.motifs.size);   // 63 motifs + 5 pierres d’ornement
+        assertEquals(72, c.motifs.size);   // 64 motifs + 8 pierres d’ornement (lot 3 : rang ondulé, pavé de surface, micro-cluster ; perlage)
         assertEquals(10, c.plateaux.size); assertEquals(15, c.fonts.size)
         // chevalières homme et gravures (30/11/2026) : 5 corps, 41 motifs à graver
         assertEquals(listOf("pose", "monobloc", "anglaise", "tank", "ceinturon"), c.bodies.map { it.id })

@@ -11,7 +11,7 @@ import { gemById, gemMaterial, gemObject } from './gems.js';
 import { motifParts, placeMotif, signet, signetOf, MOTIF_DEFAULTS } from './motifs.js';
 import { isEngraving, engraveSolid, carve, engraveReady, solidOf } from './engrave.js';
 const CSGunion = list => list.reduce((a, b) => a.add(b));
-import { profilePt, sweep, rod, ball, tube, wall, offsetRing, along, smooth, solidify, loft, orient } from './geom.js';
+import { profilePt, sweep, rod, ball, tube, wall, offsetRing, along, smooth, solidify, loft, orient, beads } from './geom.js';
 
 export const METALS = {
   jaune: { color: 0xf1c467, rough: 0.12, density: 15.5, label: 'Or jaune 18 ct' },
@@ -35,7 +35,7 @@ export const PROFILES = [['demi-jonc', 'Demi-jonc'], ['confort', 'Confort'], ['p
 export const SETTINGS = [
   ['griffes', 'Griffes rondes'], ['griffes-doubles', 'Griffes doubles'], ['griffes-v', 'Griffes en V'], ['griffe-aigle', 'Griffes d’aigle'],
   ['couronne', 'Couronne'], ['clos', 'Serti clos'], ['demi-clos', 'Demi-clos'], ['clos-ras', 'Clos ras (massé)'], ['tension', 'Tension'],
-  ['invisible', 'Serti invisible'], ['illusion', 'Serti illusion'],
+  ['invisible', 'Serti invisible'], ['illusion', 'Serti illusion'], ['tulipe', 'Serti tulipe'],
 ];
 export const ACCENTS = [['grains', 'Grains partagés'], ['rail', 'Rail (canal)'], ['barrette', 'Barrettes'], ['micro', 'Micro-pavé 2 rangs'], ['etoile', 'Serti étoilé']];
 export const ACCENT_CUTS = [['rond', 'Rond'], ['princesse', 'Princesse'], ['baguette', 'Baguette']];
@@ -114,6 +114,18 @@ export function geometryOf(cfg0) {
   const outerR = Math.max(...last.map(p => Math.hypot(p.x, p.z))) + (halos.length ? haloTube : 0);
   const off = new THREE.Vector3(...(H.off || [0, 0, 0]));
   return { cfg, rin, S, pd, d, top, headY, lowY, lowR, railY, outline, bezel, e, halos, haloTube, outerR, off, t };
+}
+
+// Pétale du serti tulipe : ruban épais le long de la griffe, étroit au pied, large au milieu, arrondi en tête.
+function petal(pts, side, r, W, mat) {
+  const curve = new THREE.CatmullRomCurve3(pts), N = 28, M = 16, rings = [];
+  for (let i = 0; i <= N; i++) {
+    const u = i / N, c = curve.getPointAt(u), T = curve.getTangentAt(u), n = T.clone().cross(side).normalize();
+    const w = r + (W / 2 - r) * Math.sin(Math.PI * Math.min(1, u * 1.15)) ** 0.7 * (u > 0.88 ? Math.sqrt(Math.max(0, 1 - ((u - 0.88) / 0.12) ** 2)) : 1);
+    const th = r * (u > 0.94 ? Math.max(0.25, 1 - (u - 0.94) / 0.06 * 0.75) : 1) * 0.85;
+    rings.push(Array.from({ length: M }, (_, k) => { const a = k / M * 2 * Math.PI; return c.clone().addScaledVector(side, Math.cos(a) * Math.max(0.05, w)).addScaledVector(n, Math.sin(a) * th); }));
+  }
+  return loft(rings, mat);
 }
 
 // Nombre de griffes possible pour une taille et un serti : l'interface ne propose que ceux-là
@@ -225,6 +237,8 @@ function chaton(P, mats, add) {
     const y1 = P.girdleY + crown * (set === 'clos-ras' ? 0.15 : 0.35), y0 = P.girdleY - Math.min(1.2, 0.4 * pv) - (set === 'invisible' ? 0.3 : 0);
     bezelY = [y0, y1];
     add(wall(P.outline.map(p => p.clone().add(so.clone().setY(0))), P.e + t / 2, y0, y1, metal, 0, 1, 0.3), P.stage || 1, 'metal', P.label + ' · serti clos', `top:${P.id}`);
+    // perlage (millegrain) au sommet du muret : une rangée de billes sur le bord, à la mode ancienne
+    if (H.millegrain) { const r = Math.max(0.1, Math.min(0.2, (P.e + t / 2) * 0.32)); add(beads(offsetRing(P.outline.map(p => p.clone().add(so.clone().setY(0))), (P.e + t / 2) / 2, y1 - r * 0.25), r, metal), P.stage || 1, 'metal', P.label + ' · perlage', `top:${P.id}`); }
     lowRail();
     for (const sp of prongSpots(S, 4, 'griffes')) post(dir(sp.p).addScaledVector(dir(sp.p).normalize(), P.e / 2).setY(y0 + 0.1), `prong:${P.id}`);
   } else {
@@ -257,6 +271,13 @@ function chaton(P, mats, add) {
           const p2 = b.clone().addScaledVector(ou, 0.08 - tipIn).setY(P.girdleY + 0.22 + 0.25 * (len - 1)).add(so).add(po);
           const pts = [p0, p0.clone().lerp(p1, 0.5).addScaledVector(ou, bend), p1, p1.clone().lerp(p2, 0.5).addScaledVector(ou, bend * 0.7), p2];
           const g = new THREE.Group();
+          if (set === 'tulipe') {                       // serti tulipe : chaque griffe est un pétale large et galbé
+            const nb = spots.length, Wp = Math.min(2.2, Math.max(0.8, 2 * Math.PI * Math.hypot(b.x, b.z) / nb * 0.5)) + t / 2;
+            const tb = (bend || 0.35), tp = [p0, p0.clone().lerp(p1, 0.5).addScaledVector(ou, tb), p1, p1.clone().lerp(p2, 0.5).addScaledVector(ou, tb * 0.9), p2];
+            g.add(petal(tp, tg, r, Wp, metal), ball(p0, r, metal));
+            add(g, P.stage || 1, 'metal', `${P.label} · pétale ${i + 1}`, `prong:${P.id}:${i + 1}`);
+            continue;
+          }
           g.add(tube(pts, r, metal), ball(p0, r, metal));
           if (set === 'griffe-aigle') {                 // pointe effilée qui mord sur la couronne
             const tip = p2.clone().addScaledVector(ou, -0.7).setY(p2.y + 0.12), cone = new THREE.Mesh(new THREE.ConeGeometry(r, p2.distanceTo(tip), 12), metal);

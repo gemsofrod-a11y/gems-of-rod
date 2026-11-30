@@ -199,6 +199,23 @@ internal fun ElementEditor(m: EditorModel, cat: Catalog, onPicker: (String) -> U
         Label("Taille de la pierre")
         Chips(listOf("rond", "princesse", "ovale", "poire", "marquise", "coeur", "baguette", "emeraude").map { it to cat.cut(it).label }, e.optString("cut", "rond")) { m.edit(m.ring.withElement(k, "cut", it)) }
         if (mo.id == "rang-pierres") ValueSlider("Nombre de pierres", e.num("count", 5.0), 1.0..15.0, "", 0, step = 1.0) { m.edit(m.ring.withElement(k, "count", it.toInt())) }
+        // lot 3 (d'après Drakon) : rang qui suit un tracé, pavé de surface, micro-cluster
+        if (mo.id == "pierre-rang-onde") {
+            ValueSlider("Nombre de pierres", e.num("count", 9.0), 2.0..25.0, "", 0, step = 1.0) { m.edit(m.ring.withElement(k, "count", it.toInt())) }
+            ValueSlider("Largeur de la dernière pierre (dégradé)", e.num("sizeEnd", e.num("size", 1.4)), 0.8..6.0, "mm", step = 0.05) { m.edit(m.ring.withElement(k, "sizeEnd", it)) }
+            ValueSlider("Ondulation le long du doigt", e.num("wave", 0.8), 0.0..3.0, "mm", step = 0.05) { m.edit(m.ring.withElement(k, "wave", it)) }
+            ValueSlider("Nombre d’ondes", e.num("waves", 1.0), 0.5..4.0, "", 1, step = 0.5) { m.edit(m.ring.withElement(k, "waves", it)) }
+        }
+        if (mo.id == "pierre-pave") {
+            Label("Forme du pavé"); Chips(listOf("ovale" to "Ovale", "rectangle" to "Rectangle"), e.optString("shape", "ovale")) { m.edit(m.ring.withElement(k, "shape", it)) }
+            ValueSlider("Largeur couverte", e.num("width", 6.0), 2.0..18.0, "mm", 1, step = 0.1) { m.edit(m.ring.withElement(k, "width", it)) }
+            ValueSlider("Longueur couverte (le long du doigt)", e.num("length", 6.0), 2.0..20.0, "mm", 1, step = 0.1) { m.edit(m.ring.withElement(k, "length", it)) }
+            Text("Pierres en quinconce, au ras du métal, tenues par un grain entre trois pierres ; jamais deux pierres qui se touchent.", color = C.text2, fontSize = 11.5.sp)
+        }
+        if (mo.id == "pierre-cluster") {
+            ValueSlider("Pierres de la couronne", e.num("sizeRing", 1.0), 0.6..3.0, "mm", step = 0.05) { m.edit(m.ring.withElement(k, "sizeRing", it)) }
+            ValueSlider("Nombre (au plus)", e.num("count", 8.0), 5.0..16.0, "", 0, step = 1.0) { m.edit(m.ring.withElement(k, "count", it.toInt())) }
+        }
     }
     ElementPlacement(m, k)
     ElementSize(m, k)
@@ -291,7 +308,8 @@ internal fun SideStonePanel(m: EditorModel, cat: Catalog, onPicker: (String) -> 
     StoneSize(m)
     val set = s.optString("setting", "griffes")
     Label("Serti"); Chips(cat.settings.filter { it.id !in listOf("tension", "invisible", "illusion") }.map { it.id to it.label }, set) { m.hSet("setting", it) }
-    if (set.startsWith("griff") || set == "couronne") {
+    if (set == "clos" || set == "clos-ras") Toggle("Perlage (millegrain)", s.optBoolean("millegrain"), "Petites billes au bord du serti") { m.hSet("millegrain", it) }
+    if (set.startsWith("griff") || set == "couronne" || set == "tulipe") {
         // mêmes nombres que le moteur : sur une marquise, un nombre pair, pour une griffe en face de chaque griffe
         val ch = cut.prongChoices(set); val n = s.optInt("prongs", 4).let { p -> ch.minByOrNull { kotlin.math.abs(it - p) } ?: p }
         Label("Griffes"); Chips(ch.map { it.toString() to "$it" }, n.toString()) { m.hSet("prongs", it.toInt()) }
@@ -356,6 +374,7 @@ internal fun PlateauPanel(m: EditorModel, cat: Catalog) {
     SignetBody(m, cat)
     PlateauSize(m)
     ValueSlider("Arrondi du bord", r.numAt("signet.bevel", 0.7), 0.0..1.5, "mm") { m.edit(r.with("signet.bevel", it)) }
+    Toggle("Perlage (millegrain) autour du plateau", r.at("signet.millegrain") as? Boolean ?: false, "Rangée de petites billes au bord du plat") { m.edit(r.with("signet.millegrain", it)) }
     Label("Métal"); Chips(cat.metals.map { it.id to it.label }, r.str("metal", "jaune")) { m.edit(r.with("metal", it)) }
 }
 @Composable

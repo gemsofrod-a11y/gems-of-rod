@@ -480,8 +480,9 @@ dans l'ordre) : **lot 1 fabrication** (`engine/src/fab.js`) — sièges et trous
 (poids et STL, option à l'export), évidement intérieur de l'anneau (`cfg.hollow`), carte des épaisseurs dans l'outil
 Mesurer (rouge sous 0,60 mm), écart entre pierres et pavé sans chevauchement ; **lot 2** — image à graver (logo,
 armoiries : élément `image`, niveaux de gris dans le projet, seuil/inverser/lissage) et photo ou croquis de référence
-en transparence sur la vue (`Images.kt`, fichier par projet) ; **à venir** : lot 3 pierres le long d'un tracé (rang
-sur courbe, entre deux courbes, pavé de surface, micro-cluster, tulipe, millegrain), lot 4 nouveaux bijoux et corps
+en transparence sur la vue (`Images.kt`, fichier par projet) ; **lot 3** — rang ondulé ou dégradé (`pierre-rang-onde`),
+pavé de surface en quinconce (`pierre-pave`, plateau compris), micro-cluster (`pierre-cluster`), perlage millegrain
+(motif, bord du serti clos `head.millegrain`, tour du plateau `signet.millegrain`), serti tulipe (pétales) ; **à venir** : lot 4 nouveaux bijoux et corps
 (pendentifs, créoles, joncs, bélière ; bombé, tressé, infini, facetté, spirale, criss-cross ; ajourés), lot 5 vidéo 360°,
 bibliothèque d'éléments, copilote IA (clé API Anthropic, payant à l'usage).
 

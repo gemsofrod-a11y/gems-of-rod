@@ -159,6 +159,17 @@ for (const [label, cfg] of [['bague large', { shankStyle: 'effile', bottomW: 3.2
     if (!r.hollowed) return 'rien d’évidé'; const full = solid(buildRing({ ...DEFAULT, ...cfg, hollow: null }, mats)).volume(), v = solid(r).volume();
     return v < full * 0.97 ? null : `poids presque inchangé (${v.toFixed(0)} / ${full.toFixed(0)} mm³)`; });
 }
+// Lot 3 (d'après Drakon) : rang ondulé et dégradé, pavé de surface, micro-cluster, perlage, serti tulipe
+const noTouch = r => { const g = gemGaps(gemSeats(r.parts)); return g.pairs.length ? `${g.pairs.length} paire(s) de pierres se touchent` : null; };
+for (const [label, cfg] of [
+  ['rang ondulé dégradé', { mode: 'libre', shankStyle: 'effile', topW: 4, halo: 0, pave: false, elements: [{ type: 'pierre-rang-onde', th: 0, count: 11, size: 1, sizeEnd: 2.2, wave: 1.2, waves: 1.5 }] }],
+  ['pavé de surface plateau', { ...CHEV, profile: 'plat', signet: { body: 'monobloc', face: 'lisse' }, elements: [{ type: 'pierre-pave', on: 'plateau', width: 9, length: 11 }] }],
+  ['pavé rectangle', { ...CHEV, profile: 'plat', signet: { body: 'monobloc', face: 'lisse', shape: 'rectangle', w: 10, l: 14 }, elements: [{ type: 'pierre-pave', on: 'plateau', width: 8, length: 12, shape: 'rectangle', size: 1.3 }] }],
+  ['micro-cluster', { mode: 'libre', shankStyle: 'effile', halo: 0, pave: false, elements: [{ type: 'pierre-cluster', th: 0 }] }],
+  ['perlage du serti clos', { setting: 'clos', halo: 0, pave: false, shankStyle: 'effile', head: { millegrain: true } }],
+  ['perlage du plateau', { ...CHEV, signet: { millegrain: true } }],
+  ['rang de perlage', { mode: 'libre', shankStyle: 'droit', halo: 0, pave: false, elements: [{ type: 'millegrain', th: 0.3 }] }]]) { nFab++; run(`lot 3 · ${label}`, cfg, true, true, noTouch); }
+for (const cut of ['rond', 'ovale', 'coussin', 'poire', 'marquise', 'emeraude']) { nFab++; run(`serti tulipe · ${cut}`, { setting: 'tulipe', cut, halo: 0, pave: false, shankStyle: 'effile' }, true, cut === 'ovale'); }
 run('motif décollé', { mode: 'libre', shankStyle: 'droit', halo: 0, pave: false, elements: [{ type: 'coeur', th: 0, h: 1.5 }] }, false);
 console.log(`${n} cas testés (dont ${nProngs} sur le nombre de griffes, ${nSmooth} sur la courbure, ${nMotifs} sur les ${MOTIFS.length} motifs, ${nGrav} sur les gravures, ${nFab} de fabrication), ${bad.length} anomalie(s)`);
 bad.forEach(b => console.log('  ✗ ' + b));
