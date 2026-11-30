@@ -409,7 +409,10 @@ internal fun CorpsPanel(m: EditorModel, cat: Catalog, onPicker: (String) -> Unit
     val ctx = LocalContext.current; val r = m.ring; val size = r.num("size", 54.0)
     PickRow("Style du corps", cat.label(cat.shanks, r.str("shankStyle", "fendu")), Thumbs.get(ctx, "shanks", r.str("shankStyle", "fendu"))) { onPicker("shank") }
     Label("Profil"); Chips(cat.profiles.map { it.id to it.label }, r.str("profile", "confort")) { m.edit(r.with("profile", it)) }
-    ValueSlider("Tour de doigt (taille FR)", size, 40.0..72.0, "", 1, "US ${RingSizes.usLabel(size)} · UK ${RingSizes.uk(size)} · Ø ${fmt(RingSizes.diameterMm(size))} mm", step = 0.5) { m.edit(r.with("size", it)) }
+    if (r.at("innerD") != null) {
+        val jonc = r.jewel == "jonc"
+        ValueSlider(if (jonc) "Diamètre intérieur du jonc" else "Diamètre intérieur de la créole", r.num("innerD", 60.0), if (jonc) 50.0..75.0 else 8.0..60.0, "mm", 1, if (jonc) "poignet : 55 à 65 mm le plus souvent" else "une paire : poids et chiffrage à doubler", step = 0.5) { m.edit(r.with("innerD", it)) }
+    } else ValueSlider("Tour de doigt (taille FR)", size, 40.0..72.0, "", 1, "US ${RingSizes.usLabel(size)} · UK ${RingSizes.uk(size)} · Ø ${fmt(RingSizes.diameterMm(size))} mm", step = 0.5) { m.edit(r.with("size", it)) }
     ValueSlider("Largeur dessous", r.num("bottomW", 2.2), 1.4..4.5, "mm") { m.edit(r.with("bottomW", it)) }
     ValueSlider("Largeur sous la tête", r.num("topW", 1.7), 1.2..4.5, "mm") { m.edit(r.with("topW", it)) }
     ValueSlider("Épaisseur dessous", r.num("bottomT", 1.8), 1.0..3.0, "mm", hint = if (r.num("bottomT", 1.8) < 1.2) "sous le minimum conseillé de 1,20 mm" else null) { m.edit(r.with("bottomT", it)) }

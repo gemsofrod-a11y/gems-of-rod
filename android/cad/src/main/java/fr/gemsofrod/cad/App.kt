@@ -291,6 +291,10 @@ private fun demoProject(d: String): Project {
         "pave-plateau" -> Ring.signet().with("metal", "gris").with("profile", "plat").with("signet.body", "monobloc").with("signet.shape", "coussin").with("signet.w", 12.0).with("signet.face", "lisse").with("signet.millegrain", true)
             .withElements(listOf(Ring.element("pierre-pave", 0.0, "Pavé de surface").put("on", "plateau").put("width", 9.5).put("length", 10.5)))
         "tulipe" -> Ring.default().with("setting", "tulipe").with("cut", "ovale").with("gem", "saphir").with("halo", 0).with("pave", false).with("shankStyle", "effile")
+        // lot 4 (d'après Drakon) : pendentif à bélière, jonc ajouré, bague tressée
+        "pendentif" -> Ring.pendant()
+        "jonc" -> Ring.bangle().withElements(listOf(org.json.JSONObject().put("type", "gravure").put("pattern", "voronoi").put("label", "Voronoï").put("on", "anneau").put("th", 0.0).put("size", 7.0).put("stretch", 0.6).put("through", true).put("engraved", true)))
+        "tresse" -> Ring.default().with("shankStyle", "tresse").with("pave", false)
         "chevaliere-corps" -> Ring.signet().with("profile", "plat").with("signet.body", "anglaise")
         // cas signalé par Sébastien : chaton ajouté en création libre, pierre et rail bas à régler eux-mêmes
         "chaton-ajoute", "chaton-railbas" -> Ring.free().withSides(listOf(Ring.side(0.0, 6.0, "Chaton 2").put("gem", "rubis").put("cut", "ovale")))
@@ -312,7 +316,7 @@ private fun demoProject(d: String): Project {
     }
     val name = when { d.startsWith("chevaliere") || d.startsWith("gravure") || d == "epaisseurs" || d == "image-gravee" || d == "pave-plateau" -> "Chevalière Monogramme"; d.startsWith("libre") -> "Jardin d’or"; d == "marquise" || d == "metaux" -> "Création libre"; else -> "Halo Céleste" }
     return Project(name = name, client = if (d.startsWith("chevaliere") || d.startsWith("gravure")) "M. R." else "Mme L.", ring = ring, stage = when (d) {
-        "chaton", "couronne", "interactions", "selection", "chevaliere-plateau", "tulipe" -> 1; "corps", "courbure", "libre", "libre-catalogue", "libre-motif", "chaton-ajoute", "chaton-railbas", "marquise", "metaux", "chevaliere-corps", "epaisseurs" -> 2; else -> 3 })
+        "chaton", "couronne", "interactions", "selection", "chevaliere-plateau", "tulipe" -> 1; "corps", "courbure", "libre", "libre-catalogue", "libre-motif", "chaton-ajoute", "chaton-railbas", "marquise", "metaux", "chevaliere-corps", "epaisseurs", "pendentif", "tresse" -> 2; else -> 3 })
 }
 private fun demoSetup(m: EditorModel, d: String) {
     when (d) {

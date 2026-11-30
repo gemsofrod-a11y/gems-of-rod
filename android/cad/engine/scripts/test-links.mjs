@@ -170,6 +170,12 @@ for (const [label, cfg] of [
   ['perlage du plateau', { ...CHEV, signet: { millegrain: true } }],
   ['rang de perlage', { mode: 'libre', shankStyle: 'droit', halo: 0, pave: false, elements: [{ type: 'millegrain', th: 0.3 }] }]]) { nFab++; run(`lot 3 · ${label}`, cfg, true, true, noTouch); }
 for (const cut of ['rond', 'ovale', 'coussin', 'poire', 'marquise', 'emeraude']) { nFab++; run(`serti tulipe · ${cut}`, { setting: 'tulipe', cut, halo: 0, pave: false, shankStyle: 'effile' }, true, cut === 'ovale'); }
+// Lot 4 (d'après Drakon) : nouveaux corps, pendentif à bélière, jonc, créole, ajourés percés de part en part
+for (const st of ['bombe', 'tresse', 'infini', 'criss-cross', 'facette']) for (const mode of ['bague', 'libre']) { nFab++; run(`corps ${st} · ${mode}`, { shankStyle: st, mode, halo: mode === 'bague' ? 1 : 0, pave: mode === 'bague' }, true, true, noTouch); }
+for (const [label, cfg] of [['pendentif', { jewel: 'pendentif', halo: 0, pave: false }], ['pendentif halo poire', { jewel: 'pendentif', halo: 1, cut: 'poire', center: 8, pave: false }], ['pendentif serti clos', { jewel: 'pendentif', setting: 'clos', cut: 'ovale', halo: 0, pave: false }],
+  ['jonc bombé', { mode: 'libre', innerD: 60, shankStyle: 'bombe', halo: 0, pave: false }], ['créole pavée', { mode: 'libre', innerD: 16, shankStyle: 'droit', profile: 'rond', halo: 0, pave: true }],
+  ['dentelle ajourée', { mode: 'libre', shankStyle: 'bombe', halo: 0, pave: false, elements: [{ type: 'gravure', pattern: 'dentelle', on: 'anneau', th: 0, size: 8, stretch: 0.55, through: true, engraved: true }] }],
+  ['voronoï ajouré', { mode: 'libre', shankStyle: 'bombe', halo: 0, pave: false, elements: [{ type: 'gravure', pattern: 'voronoi', on: 'anneau', th: 0, size: 7, stretch: 0.6, through: true, engraved: true }] }]]) { nFab++; run(`lot 4 · ${label}`, cfg, true, true, label.includes('ajour') ? engraved : noTouch); }
 run('motif décollé', { mode: 'libre', shankStyle: 'droit', halo: 0, pave: false, elements: [{ type: 'coeur', th: 0, h: 1.5 }] }, false);
 console.log(`${n} cas testés (dont ${nProngs} sur le nombre de griffes, ${nSmooth} sur la courbure, ${nMotifs} sur les ${MOTIFS.length} motifs, ${nGrav} sur les gravures, ${nFab} de fabrication), ${bad.length} anomalie(s)`);
 bad.forEach(b => console.log('  ✗ ' + b));

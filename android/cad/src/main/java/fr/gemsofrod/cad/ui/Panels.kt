@@ -59,7 +59,9 @@ internal fun StagePanel(m: EditorModel, cat: Catalog, state: EngineState, onPick
         "libre" to 2 -> ElementsPanel(m, cat, withChatons = true, onPicker)
         "libre" to 3 -> { OrnamentStones(m, cat, onPicker); EngravePanel(m, cat, onPicker); Label("Pavé automatique (facultatif)"); DecorPanel(m, cat, onPicker) }
         "bague" to 1 -> ChatonPanel(m, cat, state, onPicker)
-        "bague" to 2 -> CorpsPanel(m, cat, onPicker, state = state)
+        "bague" to 2 -> if (m.ring.jewel == "pendentif") BailPanel(m) else CorpsPanel(m, cat, onPicker, state = state)
+        "bague" to 3 -> if (m.ring.jewel == "pendentif") { Text("Pendentif : halo et pierre se règlent à l’étape Chaton ; gravures sur un plateau ou un anneau seulement.", color = C.text2, fontSize = 12.sp); Label("Métal"); Chips(cat.metals.map { it.id to it.label }, m.ring.str("metal", "jaune")) { m.edit(m.ring.with("metal", it)) } }
+            else { DecorPanel(m, cat, onPicker); OrnamentStones(m, cat, onPicker); EngravePanel(m, cat, onPicker); ElementsPanel(m, cat, withChatons = false, onPicker) }
         else -> { DecorPanel(m, cat, onPicker); OrnamentStones(m, cat, onPicker); EngravePanel(m, cat, onPicker); ElementsPanel(m, cat, withChatons = false, onPicker) }
     }
 }
@@ -410,4 +412,13 @@ internal fun FacePanel(m: EditorModel, cat: Catalog, onPicker: (String) -> Unit)
         }
         else -> Text("Plateau poli, prêt pour une gravure à la main.", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
     }
+}
+
+/** Bélière du pendentif : diamètre intérieur (passage de la chaîne) et épaisseur du fil. */
+@Composable
+internal fun BailPanel(m: EditorModel) {
+    val r = m.ring
+    Text("La bélière est soudée au cadre du chaton (halo, serti clos ou rail) ; la chaîne passe dedans.", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
+    ValueSlider("Diamètre de la bélière", r.numAt("bail.size", 4.4), 2.5..8.0, "mm", 1, "passage de la chaîne : ${fmt(r.numAt("bail.size", 4.4) - r.numAt("bail.thick", 1.2))} mm", step = 0.1) { m.edit(r.with("bail.size", it)) }
+    ValueSlider("Épaisseur du fil", r.numAt("bail.thick", 1.2), 0.7..2.2, "mm", step = 0.05) { m.edit(r.with("bail.thick", it)) }
 }

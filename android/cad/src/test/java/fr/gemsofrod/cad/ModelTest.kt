@@ -65,7 +65,7 @@ class ModelTest {
         assertEquals(10, c.plateaux.size); assertEquals(15, c.fonts.size)
         // chevalières homme et gravures (30/11/2026) : 5 corps, 41 motifs à graver
         assertEquals(listOf("pose", "monobloc", "anglaise", "tank", "ceinturon"), c.bodies.map { it.id })
-        assertEquals(41, c.engravings.size); assertEquals("Fleur de lys", c.engraving("fleur-de-lys").label)
+        assertEquals(45, c.engravings.size)   // 41 + 4 ajourés (lot 4); assertEquals("Fleur de lys", c.engraving("fleur-de-lys").label)
         assertEquals(listOf("Feuillages", "Fleurs", "Animaux", "Ornements", "Pierres", "Géométrie"), c.motifs.map { it.family }.distinct())
         assertEquals(6.5, c.motif("fleur").size, 1e-9)
         // griffes : une marquise n'accepte qu'un nombre pair (une griffe en face de chaque griffe)

@@ -191,6 +191,7 @@ internal fun EngraveEditor(m: EditorModel, cat: Catalog, onPicker: (String) -> U
     Toggle("Miroir", e.optBoolean("mirror"), if (text) "Lettres inversées pour cachet : l’empreinte se lit à l’endroit" else "Motif retourné gauche ↔ droite") { set("mirror", it) }
     Label("Gravure")
     Chips(listOf("creux" to "En creux", "relief" to "En relief"), if (e.optBoolean("relief")) "relief" else "creux") { set("relief", it == "relief") }
+    if (!e.optBoolean("relief")) Toggle("Ajourer (percer de part en part)", e.optBoolean("through"), "Les creux traversent le métal : dentelle, voronoï, quadrillage… à vérifier : la bague doit rester d’un seul bloc") { set("through", it) }
     ValueSlider(if (e.optBoolean("relief")) "Hauteur du relief" else "Profondeur de gravure", e.d("depth", 0.3), 0.1..1.0, "mm", step = 0.05) { set("depth", it) }
     Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Chip("Dupliquer", false) {

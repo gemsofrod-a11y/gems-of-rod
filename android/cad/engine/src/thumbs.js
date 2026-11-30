@@ -42,8 +42,10 @@ const T = [['solitaire', { halo: 0, pave: false, shankStyle: 'effile' }], ['halo
   ['double-halo', { halo: 2, metal: 'gris' }], ['trilogie', { shankStyle: 'effile', halo: 0, pave: false, sides: [{ th: -0.5, d: 4 }, { th: 0.5, d: 4 }] }], ['toi-et-moi', { shankStyle: 'toi-et-moi', gem2: 'saphir', cut: 'poire' }],
   ['libre', { mode: 'libre', shankStyle: 'effile', halo: 0, pave: false, elements: [{ type: 'fleur', th: 0 }, { type: 'feuille', th: 0.45, rot: -20 }, { type: 'feuille', th: -0.45, rot: 200 }] }],
   ['chevaliere', { mode: 'chevaliere', shankStyle: 'chevaliere', halo: 0, pave: false, signet: { text: 'GR' } }],
+  ['pendentif', { jewel: 'pendentif', halo: 1, pave: false, cut: 'poire', gem: 'saphir', center: 8 }], ['jonc', { mode: 'libre', innerD: 60, shankStyle: 'bombe', halo: 0, pave: false, bottomW: 3, topW: 2.4, bottomT: 2, topT: 2.2 }],
+  ['creole', { mode: 'libre', innerD: 16, shankStyle: 'droit', profile: 'rond', halo: 0, pave: true, metal: 'rose' }],
   ['saphir-cathedrale', { metal: 'platine', gem: 'saphir', cut: 'coussin', center: 7, shankStyle: 'cathedrale' }], ['emeraude', { gem: 'emeraude', cut: 'emeraude', halo: 0, setting: 'griffes-doubles', shankStyle: 'effile', accent: 'rail' }]];
-if (want('templates')) for (const [id, cfg] of T) out.push(['templates/' + id, ring(cfg, { pos: [36, 26, 30], look: [0, 3, 0], fov: 30 }, 120, 104)]);
+if (want('templates')) for (const [id, cfg] of T) out.push(['templates/' + id, ring(cfg, cfg.innerD > 30 ? { pos: [80, 60, 70], look: [0, 2, 0], fov: 30 } : cfg.jewel === 'pendentif' ? { pos: [3, 52, 4], look: [0, 10, -5], fov: 30 } : { pos: [36, 26, 30], look: [0, 3, 0], fov: 30 }, 120, 104)]);
 // motifs posés sur un anneau fin, vus de près ; plateaux de chevalière vus de dessus en biais
 const [BW, BH] = location.search.includes('big') ? [480, 416] : [120, 104];   // ?big : gros plans de contrôle
 const CLOSE = { pos: [5.5, 21, 9.5], look: [0, 10.4, 0], fov: 30 };

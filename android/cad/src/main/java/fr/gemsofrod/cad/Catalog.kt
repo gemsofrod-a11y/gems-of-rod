@@ -42,8 +42,8 @@ class Catalog(
             val body = s.optString("body", "pose").let { if (it == "pose") "" else " ${label(bodies, it).lowercase()}" }
             "Chevalière$body, plateau $shape ${fmtMm(s.optDouble("w", 11.0))} × ${fmtMm(if (s.optString("shape") in listOf("rond", "carre")) s.optDouble("w", 11.0) else s.optDouble("l", 13.0))} mm · $face" + if (n > 0) " · $n gravure${if (n > 1) "s" else ""}" else ""
         }
-        "libre" -> "Création libre · " + r.elements.groupBy { it.optString("type") }.entries.joinToString(", ") { (t, l) -> "${l.size} × ${motif(t).label.lowercase()}" }.ifEmpty { "anneau seul" }
-        else -> "${gem(r.str("gem", "diamant")).name}, ${cut(r.str("cut", "rond")).label.lowercase()} ${fmtMm(r.num("center", 6.5))} mm · ${label(settings, r.str("setting", "griffes")).lowercase()}"
+        "libre" -> (when (r.jewel) { "jonc" -> "Jonc Ø ${fmtMm(r.num("innerD", 60.0))} mm · "; "creole" -> "Créole Ø ${fmtMm(r.num("innerD", 16.0))} mm (la paire : deux pièces) · "; else -> "Création libre · " }) + r.elements.groupBy { it.optString("type") }.entries.joinToString(", ") { (t, l) -> "${l.size} × ${motif(t).label.lowercase()}" }.ifEmpty { "anneau seul" }
+        else -> (if (r.jewel == "pendentif") "Pendentif · " else "") + "${gem(r.str("gem", "diamant")).name}, ${cut(r.str("cut", "rond")).label.lowercase()} ${fmtMm(r.num("center", 6.5))} mm · ${label(settings, r.str("setting", "griffes")).lowercase()}"
     }
     private fun fmtMm(v: Double) = String.format(java.util.Locale.FRANCE, "%.1f", v).removeSuffix(",0")
 

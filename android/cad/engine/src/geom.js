@@ -9,6 +9,7 @@ export function profilePt(name, t, a, b) {
   switch (name) {
     case 'rond': return se(2);
     case 'carre': return se(9);
+    case 'facette': { const st = Math.PI / 3, i = Math.floor(t / st), f = t / st - i, k0 = i * st, k1 = k0 + st; return [a * (Math.cos(k0) * (1 - f) + Math.cos(k1) * f), b * (Math.sin(k0) * (1 - f) + Math.sin(k1) * f)]; }   // hexagone : six pans plats
     case 'plat': return se(10);
     case 'demi-jonc': return s >= 0 ? [a * Math.sign(c) * Math.abs(c) ** 0.8, -b + 2 * b * s ** 0.9] : [a * Math.sign(c) * Math.abs(c) ** 0.2, -b];
     case 'couteau': return s >= 0 ? [a * Math.sign(c) * Math.abs(c) ** 0.3, -b + 2 * b * (0.3 + 0.7 * (1 - Math.abs(c))) * Math.min(1, s * 6)] : [a * Math.sign(c) * Math.abs(c) ** 0.2, -b];

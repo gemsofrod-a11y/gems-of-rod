@@ -247,6 +247,49 @@ def('ecusson', 'Écu à chevron', 'Symboles', 1.15, (H) => {
 def('infini', 'Infini', 'Symboles', 0.45, () => ({ lines: [Array.from({ length: 81 }, (_, i) => { const t = i / 80 * TAU, d = 1 + Math.sin(t) ** 2; return [0.46 * Math.cos(t) / d, 0.46 * Math.sin(t) * Math.cos(t) / d]; })] }));
 def('fleur', 'Marguerite', 'Symboles', 1, () => ({ lines: Array.from({ length: 10 }, (_, k) => rot(almond(0, 0.1, 0, 0.46, 0.06).concat([[0, 0.1]]), k * TAU / 10)), fills: [ring(0, 0, 0.08, 24)] }));
 
+// Ajourés (lot 4, d'après Drakon « Auto Voronoi », « Auto Squish ») : les aplats sont les jours ; avec « Ajourer »
+// ils traversent le métal de part en part, sinon ils sont gravés en creux (cellules creusées, cloisons en relief).
+const clipHalf = (poly, nx, ny, c) => {                 // garde le côté n·p ≤ c
+  const out = [];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length], da = a[0] * nx + a[1] * ny - c, db = b[0] * nx + b[1] * ny - c;
+    if (da <= 0) out.push(a);
+    if ((da < 0) !== (db < 0)) { const t = da / (da - db); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+  }
+  return out;
+};
+def('voronoi', 'Voronoï (cellules)', 'Ajourés', 1, (H, rnd) => {
+  const n = 5, m = Math.max(2, Math.round(n * H)), pts = [];
+  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) pts.push([-0.5 + (i + 0.2 + rnd() * 0.6) / n, -H / 2 + (j + 0.2 + rnd() * 0.6) / m * H]);
+  const fills = pts.map((p, i) => {
+    let cell = [[-0.5, -H / 2], [0.5, -H / 2], [0.5, H / 2], [-0.5, H / 2]];
+    pts.forEach((q, j) => { if (i === j) return; const nx = q[0] - p[0], ny = q[1] - p[1], c = (q[0] * q[0] + q[1] * q[1] - p[0] * p[0] - p[1] * p[1]) / 2; cell = clipHalf(cell, nx, ny, c); });
+    const cx = cell.reduce((a, v) => a + v[0], 0) / cell.length, cy = cell.reduce((a, v) => a + v[1], 0) / cell.length;
+    return cell.map(([x, y]) => [cx + (x - cx) * 0.74, cy + (y - cy) * 0.74]);    // cloisons entre cellules
+  }).filter(c => c.length > 2);
+  return { fills };
+});
+def('dentelle', 'Dentelle', 'Ajourés', 1, (H) => {
+  const fills = [], r = 0.085, st = r * 2.6, dz = st * Math.sqrt(3) / 2;
+  for (let row = 0, y = -H / 2 + r * 1.3; y <= H / 2 - r * 1.3 + 1e-9; y += dz, row++)
+    for (let x = -0.5 + r * 1.3 + (row % 2) * st / 2; x <= 0.5 - r * 1.3 + 1e-9; x += st) {
+      fills.push(ring(x, y, r, 20));
+      if (x + st / 2 <= 0.5 - r && y + dz / 3 <= H / 2 - r) fills.push(ring(x + st / 2, y + dz / 3, r * 0.28, 10));
+    }
+  return { fills };
+});
+def('quadrillage', 'Quadrillage ajouré', 'Ajourés', 1, (H) => {
+  const fills = [], n = 6, w = 1 / n, gap = w * 0.22;
+  for (let j = 0; j < Math.round(n * H); j++) for (let i = 0; i < n; i++) { const x = -0.5 + i * w + gap / 2, y = -H / 2 + j * w + gap / 2; fills.push([[x, y], [x + w - gap, y], [x + w - gap, y + w - gap], [x, y + w - gap]]); }
+  return { fills };
+});
+def('ecailles-ajour', 'Écailles ajourées', 'Ajourés', 1, (H) => {
+  const fills = [], r = 0.1;
+  for (let row = 0, y = H / 2 - r; y > -H / 2 + r * 0.5; y -= r * 0.9, row++) for (let x = -0.5 + r + (row % 2) * r; x <= 0.5 - r + 1e-9; x += 2 * r)
+    fills.push(circ(x, y, r * 0.82, 14, Math.PI, 2 * Math.PI).concat([[x + r * 0.82, y + r * 0.25], [x - r * 0.82, y + r * 0.25]]));
+  return { fills };
+});
+
 export const ENGRAVINGS = P.map(p => [p.id, p.label, p.family]);
 export const ENGRAVE_FAMILIES = [...new Set(P.map(p => p.family))];
 const patternById = id => P.find(p => p.id === id) || P[0];
@@ -386,7 +429,8 @@ export function engraveSolid(E, surf, mode, frameOutline) {
     if (k < 1) cs = cs.scale(k);
   }
   if (sec.frame) E = { ...E, px: 0, z: 0, off: [0, 0, 0] };   // le filet reste calé sur le bord du plateau
-  const d = { ...ENGRAVE_DEFAULTS, ...E }, depth = Math.max(0.1, Math.min(1.2, d.depth));
+  // ajouré : le jour traverse tout le métal (8 mm sous la surface : anneau, plateau et dessous)
+  const d = { ...ENGRAVE_DEFAULTS, ...E }, depth = E.through && mode !== 'relief' ? 8 : Math.max(0.1, Math.min(1.2, d.depth));
   const H = mode === 'creux' ? depth + 1 : mode === 'relief' ? depth + 0.25 : 0.03;
   let man = cs.extrude(H);
   if (surf.kind !== 'plateau') man = man.refineToLength(0.35);
