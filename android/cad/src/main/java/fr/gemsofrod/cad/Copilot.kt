@@ -57,7 +57,7 @@ Règles :
 - Repères du JSON : size = tour de doigt (taille FR, mm) ; center = largeur de la pierre centrale (mm) ; halo = 0, 1 ou 2 ;
   pave = pavé automatique sur les épaules (paveStone = diamètre, accentGem, accentCut) ; head.metal, sides[].metal,
   elements[].metal = métal d'une partie (absent = celui de la bague) ; mode = bague, libre ou chevaliere ;
-  jewel = pendentif, jonc ou creole ; innerD = diamètre intérieur (jonc, créole) ; hollow = {on, wall} évidement ;
+  jewel = pendentif, jonc ou creole ; bail = bélière du pendentif {type (anneau, double, ruban, coulissante, goutte, perlee), size, thick} ; innerD = diamètre intérieur (jonc, créole) ; hollow = {on, wall} évidement ;
   sides[] = chatons ajoutés {th, d, cut, gem, setting, prongs, label} ; signet = plateau de chevalière
   {shape, w, l, h, body, face (gravure, pierre, lisse), text, font, millegrain} ;
   elements[] = motifs, pierres d'ornement et gravures : {type, th, z, rot, size, gem, cut, label, metal, mirror} ;

@@ -419,11 +419,24 @@ internal fun FacePanel(m: EditorModel, cat: Catalog, onPicker: (String) -> Unit)
     }
 }
 
-/** Bélière du pendentif : diamètre intérieur (passage de la chaîne) et épaisseur du fil. */
+/** Modèles de bélière (moteur : cfg.bail.type, ring.js). */
+internal val BAILS = listOf("anneau" to "Anneau", "double" to "Double anneau", "ruban" to "Ruban", "coulissante" to "Coulissante", "goutte" to "Goutte", "perlee" to "Perlée")
+private val BAIL_HINTS = mapOf(
+    "anneau" to "Anneau rond en travers, le classique.",
+    "double" to "Petit anneau de jonction à plat, puis la bélière en travers : le pendentif tourne face à la chaîne.",
+    "ruban" to "Bande de métal plate et large, allure plus moderne.",
+    "coulissante" to "Tube large posé sur le pendentif : il coulisse sur la chaîne, sans balancer.",
+    "goutte" to "Boucle en goutte, pointe vers la pierre : élégante sur une poire ou un ovale.",
+    "perlee" to "Anneau classique coiffé de trois grains.")
+
+/** Bélière du pendentif : modèle, diamètre intérieur (passage de la chaîne) et épaisseur du fil. */
 @Composable
 internal fun BailPanel(m: EditorModel) {
     val r = m.ring
     Text("La bélière est soudée au cadre du chaton (halo, serti clos ou rail) ; la chaîne passe dedans.", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
+    Label("Modèle de bélière")
+    Chips(BAILS, ((r.at("bail.type") as? String) ?: "anneau")) { m.edit(r.with("bail.type", it)) }
+    Text(BAIL_HINTS[((r.at("bail.type") as? String) ?: "anneau")] ?: "", color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
     ValueSlider("Diamètre de la bélière", r.numAt("bail.size", 4.4), 2.5..8.0, "mm", 1, "passage de la chaîne : ${fmt(r.numAt("bail.size", 4.4) - r.numAt("bail.thick", 1.2))} mm", step = 0.1) { m.edit(r.with("bail.size", it)) }
     ValueSlider("Épaisseur du fil", r.numAt("bail.thick", 1.2), 0.7..2.2, "mm", step = 0.05) { m.edit(r.with("bail.thick", it)) }
 }

@@ -473,7 +473,7 @@ gradins, ceinturon : le corps prend la longueur du plateau et monte sous son bor
 hexagone, navette) ; **gravures en calque** (`engine/src/engrave.js`) : 41 motifs (effets naturels — écorce, bois,
 martelé, sablé, craquelé… —, ornements, symboles et héraldique) ou un **texte libre** (15 polices : romaines,
 anglaise, calligraphie, gothique, Didot, Art déco… ; `scripts/fonts.mjs`, polices OFL), posés en calque bleu sur le
-plateau, le dessus ou l'intérieur de l'anneau, placés aux flèches, puis bouton **« Graver »** : le métal est
+plateau, le dessus ou l'intérieur de l'anneau, placés aux flèches (gizmo complet depuis le 30/11/2026 : flèches X/Y/Z glissent sur le métal, anneau vert = tourner le dessin, bleu = faire le tour du doigt — du plateau vers le corps —, rouge = travers de l'anneau ; le calque est découpé au bord réel du corps), puis bouton **« Graver »** : le métal est
 réellement creusé (manifold) ou le motif sort en relief ; **pierres au détail** sur les chevalières (posées sur le
 plateau ou l'anneau) et sur les bagues. Améliorations d'après le logiciel Drakon (30/11/2026, Sébastien a choisi tous les lots, à livrer
 dans l'ordre) : **lot 1 fabrication** (`engine/src/fab.js`) — sièges et trous de dégagement sous chaque pierre
@@ -483,7 +483,8 @@ armoiries : élément `image`, niveaux de gris dans le projet, seuil/inverser/li
 en transparence sur la vue (`Images.kt`, fichier par projet) ; **lot 3** — rang ondulé ou dégradé (`pierre-rang-onde`),
 pavé de surface en quinconce (`pierre-pave`, plateau compris), micro-cluster (`pierre-cluster`), perlage millegrain
 (motif, bord du serti clos `head.millegrain`, tour du plateau `signet.millegrain`), serti tulipe (pétales) ; **lot 4** — corps bombé, tressé (3 brins), infini, criss-cross, facetté ; pendentif à
-bélière (`jewel: 'pendentif'`, pas de corps, `cfg.bail`), jonc et créole (création libre avec `innerD`, diamètre
+bélière (`jewel: 'pendentif'`, pas de corps, `cfg.bail` ; 6 modèles `bail.type` : anneau, double, ruban,
+coulissante, goutte, perlée — 30/11/2026), jonc et créole (création libre avec `innerD`, diamètre
 intérieur) ; ajourés (motifs voronoï, dentelle, quadrillage, écailles ; option `through` : percés de part en part) ;
 **lot 5** — vidéo 360° depuis l'écran Rendu (le moteur filme le tour, `cad.turntable`,
 l'app encode le MP4 par MediaCodec, `VideoEncoder.kt`), « Ma bibliothèque » (éléments, chatons, compositions gardés,

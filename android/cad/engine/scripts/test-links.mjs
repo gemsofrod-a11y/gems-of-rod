@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import Module from 'manifold-3d';
 import { buildRing, checkLinks, prongPlan, DEFAULT, SHANKS, PROFILES, SETTINGS, ACCENTS } from '../src/ring.js';
 import { CUTS } from '../src/cuts.js';
-import { setCSG, MOTIFS, PLATEAUX, SIGNET_BODIES } from '../src/motifs.js';
+import { setCSG, MOTIFS, PLATEAUX, SIGNET_BODIES, SIGNET_DEFAULT } from '../src/motifs.js';
 import { ENGRAVINGS, FONT_STYLES } from '../src/engrave.js';
 import { gemSeats, gemGaps, seatCutters } from '../src/fab.js';
 const wasm = await Module(); wasm.setup(); setCSG(wasm);   // gravure en creux de la chevalière
@@ -181,6 +181,21 @@ for (const [label, cfg] of [['pendentif', { jewel: 'pendentif', halo: 0, pave: f
   ['jonc bombé', { mode: 'libre', innerD: 60, shankStyle: 'bombe', halo: 0, pave: false }], ['créole pavée', { mode: 'libre', innerD: 16, shankStyle: 'droit', profile: 'rond', halo: 0, pave: true }],
   ['dentelle ajourée', { mode: 'libre', shankStyle: 'bombe', halo: 0, pave: false, elements: [{ type: 'gravure', pattern: 'dentelle', on: 'anneau', th: 0, size: 8, stretch: 0.55, through: true, engraved: true }] }],
   ['voronoï ajouré', { mode: 'libre', shankStyle: 'bombe', halo: 0, pave: false, elements: [{ type: 'gravure', pattern: 'voronoi', on: 'anneau', th: 0, size: 7, stretch: 0.6, through: true, engraved: true }] }]]) { nFab++; run(`lot 4 · ${label}`, cfg, true, true, label.includes('ajour') ? engraved : noTouch); }
+// Bélières (demande de Sébastien, 30/11/2026) : chaque modèle soudé au chaton, métal en un seul morceau
+for (const type of ['anneau', 'double', 'ruban', 'coulissante', 'goutte', 'perlee']) for (const [lb, c] of [['griffes', { halo: 0 }], ['halo poire', { halo: 1, cut: 'poire', center: 8 }], ['serti clos', { setting: 'clos', cut: 'ovale', halo: 0 }]]) for (const size of [2.5, 8]) {
+  nFab++; run(`bélière ${type} · ${lb} · Ø ${size}`, { jewel: 'pendentif', pave: false, ...c, bail: { type, size } }, true, true);
+}
+// Gravure déplacée au gizmo (demande de Sébastien) : flèche Y, anneau bleu (du plateau vers le corps), anneau rouge ;
+// le calque doit exister, rester collé au métal, et être réellement descendu sur le corps quand on le demande
+const calqueBox = r => { const b = new THREE.Box3(); r.parts.filter(p => p.kind === 'calque').forEach(p => b.expandByObject(p.mesh)); return b; };
+for (const [lb, E, down] of [['plateau', { on: 'plateau' }, false], ['plateau → corps (anneau bleu)', { on: 'plateau', rot3: [0, 0, -45] }, true], ['plateau → corps (flèche Y)', { on: 'plateau', off: [3, -6, 0] }, true],
+  ['anneau · flèche Y', { on: 'anneau', th: 0.9, off: [0, -3, 0] }, true], ['anneau · anneau rouge', { on: 'anneau', th: 0.9, rot3: [40, 0, 0] }, true], ['anneau · anneau bleu', { on: 'anneau', th: 0.9, rot3: [0, 0, -40] }, true], ['intérieur', { on: 'interieur' }, true]])
+  for (const body of ['monobloc', 'pose']) { nGrav++; run(`gravure déplacée · ${lb} · ${body}`, { mode: 'chevaliere', signet: { ...SIGNET_DEFAULT, face: 'lisse', body }, profile: 'plat', halo: 0, pave: false, elements: [{ type: 'gravure', pattern: 'martele', size: 6, ...E }] }, true, false, r => {
+    const b = calqueBox(r); if (b.isEmpty()) return 'calque absent';
+    const top = r.parts.filter(p => p.tag === 'plateau').reduce((m, p) => Math.max(m, new THREE.Box3().setFromObject(p.mesh).max.y), -Infinity);
+    if (down && b.getCenter(new THREE.Vector3()).y > top - 1) return 'le calque n\'est pas descendu sur le corps';
+    if (!down && b.min.y < top - 1) return 'le calque a quitté le plateau';
+  }); }
 run('motif décollé', { mode: 'libre', shankStyle: 'droit', halo: 0, pave: false, elements: [{ type: 'coeur', th: 0, h: 1.5 }] }, false);
 console.log(`${n} cas testés (dont ${nProngs} sur le nombre de griffes, ${nSmooth} sur la courbure, ${nMotifs} sur les ${MOTIFS.length} motifs, ${nGrav} sur les gravures, ${nFab} de fabrication), ${bad.length} anomalie(s)`);
 bad.forEach(b => console.log('  ✗ ' + b));

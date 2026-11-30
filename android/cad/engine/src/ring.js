@@ -408,8 +408,41 @@ export function buildRing(cfg0, mats) {
     else { zA = Math.min(...G.outline.map(p => p.z)) * 0.82 * (cfg.head?.top || 1); yA = G.railY; }
     const A = new THREE.Vector3(0, yA, zA).add(G.off), cz = A.z - 0.9 - R - rb * 0.3, C = new THREE.Vector3(0, A.y, cz);
     target = head;
-    add(rod(A.clone().sub(G.off), new THREE.Vector3(0, A.y, cz + R).sub(G.off), Math.max(0.45, rb * 0.8), metal), ST.shank, 'metal', 'Attache de la bélière', 'shank:bail');
-    add(new THREE.Mesh(new THREE.TorusGeometry(R, rb, 16, 56).rotateY(Math.PI / 2).translate(C.x - G.off.x, C.y - G.off.y, C.z - G.off.z), metal), ST.shank, 'metal', 'Bélière', 'shank:bail');
+    const L = v => v.clone().sub(G.off), bail = (mesh, name = 'Bélière') => add(mesh, ST.shank, 'metal', name, 'shank:bail');
+    const attach = z => bail(rod(L(A), L(new THREE.Vector3(0, A.y, z)), Math.max(0.45, rb * 0.8), metal), 'Attache de la bélière');
+    // bande (ruban, coulissante) : couronne d'épaisseur 2·rb, largeur W le long de la chaîne (axe X)
+    const band = (Rm, W, cz2) => {
+      const sh = new THREE.Shape(); sh.absarc(0, 0, Rm + rb * 0.75, 0, Math.PI * 2, false);
+      const hole = new THREE.Path(); hole.absarc(0, 0, Math.max(0.6, Rm - rb * 0.75), 0, Math.PI * 2, true); sh.holes.push(hole);
+      const g = new THREE.ExtrudeGeometry(sh, { depth: W, bevelEnabled: false, curveSegments: 48 }).translate(0, 0, -W / 2).rotateY(Math.PI / 2);
+      return new THREE.Mesh(g.translate(0, A.y - G.off.y, cz2 - G.off.z), metal);
+    };
+    switch (B.type || 'anneau') {
+      case 'double': {                                   // anneau de jonction à plat + bélière en travers, soudés
+        const rj = Math.max(1.1, R * 0.55), cj = A.z - rj * 0.55;
+        bail(new THREE.Mesh(new THREE.TorusGeometry(rj, rb * 0.85, 14, 40).rotateX(Math.PI / 2).translate(0, A.y - G.off.y, cj - G.off.z), metal), 'Anneau de jonction');
+        const c2 = cj - rj - R + rb * 0.6;
+        bail(new THREE.Mesh(new THREE.TorusGeometry(R, rb, 16, 56).rotateY(Math.PI / 2).translate(0, A.y - G.off.y, c2 - G.off.z), metal));
+        break;
+      }
+      case 'ruban': { attach(cz + R); bail(band(R, Math.max(2, R * 0.8), cz), 'Bélière ruban'); break; }
+      case 'coulissante': { const Rt = R * 0.8, c = A.z - 0.6 - Rt; attach(c + Rt); bail(band(Rt, Math.max(4, R * 2.2), c), 'Bélière coulissante'); break; }
+      case 'goutte': {                                   // boucle en goutte, pointe vers le pendentif
+        const tip = A.z - 0.7, H = 2.3 * R, pts = [];
+        for (let i = 0; i < 64; i++) { const t = i / 64 * Math.PI * 2; pts.push(new THREE.Vector3(0, A.y - G.off.y + R * 1.05 * Math.sin(t) * Math.pow(Math.abs(Math.sin(t / 2)), 1.4), tip - G.off.z - H * (1 - Math.cos(t)) / 2)); }
+        attach(tip + rb * 0.4); bail(tube(pts, rb, metal, true), 'Bélière goutte');
+        break;
+      }
+      case 'perlee': {                                   // anneau classique sous trois grains
+        attach(cz + R); bail(new THREE.Mesh(new THREE.TorusGeometry(R, rb, 16, 56).rotateY(Math.PI / 2).translate(0, A.y - G.off.y, cz - G.off.z), metal));
+        for (const a of [-0.55, 0, 0.55]) bail(ball(L(new THREE.Vector3(0, A.y + Math.sin(a) * R, cz - Math.cos(a) * R)), rb * 1.45, metal), 'Grain de bélière');
+        break;
+      }
+      default: {                                         // anneau classique en travers
+        attach(cz + R);
+        bail(new THREE.Mesh(new THREE.TorusGeometry(R, rb, 16, 56).rotateY(Math.PI / 2).translate(C.x - G.off.x, C.y - G.off.y, C.z - G.off.z), metal));
+      }
+    }
     target = group;
   }
   const surf = (f, th) => { const p = f(th), n = new THREE.Vector3(Math.sin(th), Math.cos(th), 0); return { p, n, top: n.clone().multiplyScalar(p.r + p.b).add(new THREE.Vector3(p.dx, p.dy, p.z)) }; };
@@ -597,9 +630,18 @@ export function buildRing(cfg0, mats) {
 
   // ---------- Gravures : calque d'aperçu, puis incrustation réelle (« Graver ») ----------
   group.updateMatrixWorld(true);
-  for (const [E, k] of engr) {
+  for (let [E, k] of engr) {
     if (!engraveReady()) break;                         // moteur booléen pas encore chargé : la vue sera reconstruite
-    const on = E.on || (sg ? 'plateau' : 'anneau'), tag = `elem:${k + 1}`, name = E.label || (E.type === 'texte' ? 'Texte gravé' : 'Gravure');
+    let on = E.on || (sg ? 'plateau' : 'anneau');
+    const tag = `elem:${k + 1}`, name = E.label || (E.type === 'texte' ? 'Texte gravé' : 'Gravure');
+    // Plateau → corps de la bague (demande de Sébastien) : l'anneau bleu (rotation autour du doigt) ou la flèche verte
+    // tirée vers le bas fait descendre le calque du plateau sur le corps, où il continue de glisser sur le métal.
+    const r3 = E.rot3 || [0, 0, 0], o3 = E.off || [0, 0, 0];
+    if (on === 'plateau' && sg && shank.length && (Math.abs(r3[2]) >= 1 || o3[1] < -0.5)) {
+      const R = shank[0](0).r + shank[0](0).b, x = (E.px || 0) + o3[0], down = Math.max(0, -o3[1]);
+      const th = -r3[2] * Math.PI / 180 + (down ? (x < 0 ? -1 : 1) * down / R : 0);
+      E = { ...E, on: 'anneau', th, px: 0, off: [0, 0, o3[2]], rot3: [r3[0], r3[1], 0] }; on = 'anneau';
+    }
     if (!shank.length && on !== 'plateau') continue;
     const S0 = on === 'plateau' && sg ? { kind: 'plateau', y: sg.yTop, M: head.matrixWorld, fit: [2 * (sg.W2 - sg.bev) * 0.9, 2 * (sg.L2 - sg.bev) * 0.9] } : { kind: on === 'interieur' ? 'interieur' : 'anneau', f: shank[0], profile: cfg.profile };
     const frame = S0.kind === 'plateau' ? sg.frameOutline : null, picked = sel.some(s => tag === s || tag.startsWith(s + ':'));
