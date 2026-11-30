@@ -1,13 +1,14 @@
 // Génère assets/thumbs/**.jpg (vignettes des catalogues). Nécessite Playwright + Chromium (poste de dev).
 import { execSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, copyFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);   // Playwright du poste (global) : NODE_PATH si besoin
 const { chromium } = require('playwright');
 const dir = new URL('../build-thumbs/', import.meta.url).pathname; mkdirSync(dir, { recursive: true });
-execSync(`npx esbuild src/thumbs.js --bundle --format=iife --log-level=warning --outfile=${dir}thumbs.js`, { stdio: 'inherit' });
+execSync(`npx esbuild src/thumbs.js --bundle --format=iife --log-level=warning --define:import.meta.url='"thumbs.js"' --external:module --outfile=${dir}thumbs.js`, { stdio: 'inherit' });
+copyFileSync(new URL('../node_modules/manifold-3d/manifold.wasm', import.meta.url), dir + 'manifold.wasm');   // gravures : moteur booléen
 writeFileSync(dir + 'index.html', '<!doctype html><meta charset="utf-8"><body><script src="thumbs.js"></script>');
-const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const b = await chromium.launch({ args: ['--allow-file-access-from-files', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const p = await b.newPage(); p.on('pageerror', e => console.error(e.message));
 await p.goto('file://' + dir + 'index.html' + (process.argv[3] ? '?' + process.argv[3] : '') + (process.argv[2] ? '#' + process.argv[2] : ''), { waitUntil: 'commit', timeout: 0 });   // npm run thumbs -- motifs,plateaux
 await p.waitForSelector('body[data-ready]', { state: 'attached', timeout: 1800000 });   // page sans contenu visible
