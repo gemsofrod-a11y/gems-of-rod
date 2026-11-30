@@ -221,6 +221,10 @@ Pour traduire un nouveau contenu :
 
 ---
 
+**Signal d'âge Google Play (30/11/2026, v10.06) :** `AgeSignalsCheck` (appelé dans `MainActivity.onCreate`) demande le signal d'âge via l'API Play Age Signals (`com.google.android.play:age-signals`) pour les lois de Californie (AB 1043) et du Brésil (ECA Digital) en vigueur en 2027 — seulement si Play renvoie `MANDATORY_SHARING`, réponse jamais conservée ni envoyée, tout échec ignoré. Ne pas s'en servir pour autre chose sans revoir la fiche « Sécurité des données ».
+
+---
+
 **Compositeur de bague — rendu 3D (14/11/2026) :** la bague est modélisée en vraie 3D par le moteur embarqué `android/ring3d` (three.js, sans réseau), affichée par `Ring3DView` (WebView) dans le compositeur et dans la fiche « Simuler la bague » (4 vues cotées → PDF A4 paysage). Après toute modification de `android/ring3d/src`, reconstruire `app/src/androidMain/assets/ring3d/ring3d.js` (`npm install && npm run build`) et le committer ; garder les contours de taille identiques à `RingStoneGeometry.kt`. Repli automatique sur l'aperçu 2D si WebGL est indisponible.
 
 ---

@@ -26,8 +26,8 @@ android {
         applicationId = "fr.gemsofrod.encyclopedie"
         minSdk = 26
         targetSdk = 36
-        versionCode = 208
-        versionName = "10.05"
+        versionCode = 209
+        versionName = "10.06"
     }
 
     signingConfigs {
@@ -160,6 +160,8 @@ kotlin {
                 // Génération d'étiquettes QR/code-barres pour le stock (pas de scan,
                 // seul le module "core" est nécessaire — pur Java, sans dépendance).
                 implementation("com.google.zxing:core:3.5.3")
+                // Signal d'âge Google Play (lois de Californie et du Brésil, 2027) : voir AgeSignalsCheck.
+                implementation("com.google.android.play:age-signals:0.0.6")
             }
         }
 
