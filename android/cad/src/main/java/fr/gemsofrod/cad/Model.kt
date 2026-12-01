@@ -48,7 +48,7 @@ class Ring(private val o: JSONObject = JSONObject()) {
     val mode: String get() = str("mode", "bague")
     /** Bijou (lot 4) : bague, jonc, créole ou pendentif ; jonc et créole se dessinent en création libre. */
     val jewel: String get() = str("jewel", "bague")
-    val stageNames: List<String> get() = if (jewel == "pendentif") listOf("Chaton", "Bélière", "Décor") else stageNames(mode)
+    val stageNames: List<String> get() = when (jewel) { "pendentif" -> listOf("Chaton", "Bélière", "Décor"); "dessin" -> listOf("Dessin", "Attache", "Décor"); else -> stageNames(mode) }
 
     /**
      * Taille selon le bijou (demande de Sébastien, 01/12/2026 : pas de « tour de doigt » sur un pendentif) :
@@ -122,9 +122,11 @@ class Ring(private val o: JSONObject = JSONObject()) {
         // lot 4 (d'après Drakon) : autres bijoux. Jonc et créole : diamètre intérieur au lieu du tour de doigt.
         fun bangle() = free().with("jewel", "jonc").with("innerD", 60.0).with("shankStyle", "bombe").with("bottomW", 3.0).with("topW", 2.4).with("bottomT", 2.0).with("topT", 2.2)
         fun hoop() = free().with("jewel", "creole").with("innerD", 16.0).with("shankStyle", "droit").with("profile", "rond")
+        /** Mode Dessin (01/12/2026) : bijou à plat né des tracés au stylet ; le métal est construit par engine/src/draw.js. */
+        fun drawing() = free().with("jewel", "dessin").with("noHead", true).with("drawing", JSONObject().put("strokes", JSONArray()).put("profile", "rond").put("thick", 1.0).put("use", "pendentif").put("w", 1.0))
         fun pendant() = default().with("jewel", "pendentif").with("halo", 1).with("pave", false).with("cut", "poire").with("gem", "saphir").with("center", 8.0)
         val CREATIONS: List<Triple<String, String, Ring>> by lazy { listOf(Triple("libre", "Création libre", free()), Triple("chevaliere", "Chevalière", signet()),
-            Triple("pendentif", "Pendentif", pendant()), Triple("jonc", "Jonc ou bracelet", bangle()), Triple("creole", "Créole (boucle)", hoop())) }
+            Triple("pendentif", "Pendentif", pendant()), Triple("jonc", "Jonc ou bracelet", bangle()), Triple("creole", "Créole (boucle)", hoop()), Triple("dessin", "Dessin", drawing())) }
 
         fun side(th: Double, d: Double, label: String): JSONObject = JSONObject().put("th", th).put("d", d).put("label", label).put("cut", "rond")
     }

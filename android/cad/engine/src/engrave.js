@@ -12,6 +12,7 @@ import FONTS from './fonts.json' with { type: 'json' };
 
 let CSG = null;
 export function setEngraveCSG(wasm) { CSG = wasm; }
+export const csg = () => CSG;                          // moteur booléen (mode Dessin : fils plats et plaques)
 export const engraveReady = () => !!CSG;
 // Les objets manifold (solides, sections) vivent dans la mémoire WASM : on les libère dès qu'ils ne servent plus,
 // sinon une longue séance (ou les 1 500 cas de npm test) finit par la saturer.
@@ -443,7 +444,10 @@ function placer(surf, E, depth, H, mode) {
         if (!h) h = { p: P.clone().addScaledVector(U, v[0]).addScaledVector(W, -v[1]).addScaledVector(N, -d0), n: N };
         cache.set(key, h);
       }
-      v[0] = h.p.x + h.n.x * (base + v[2]); v[1] = h.p.y + h.n.y * (base + v[2]); v[2] = h.p.z + h.n.z * (base + v[2]);
+      // calque : posé selon la normale du métal (il épouse) ; creux et relief : le long de l'axe du projecteur, comme le burin
+      // du graveur — sur un arrondi, la gravure ne fait pas le tour du bord et ne détache aucun éclat de métal
+      const n = mode === 'calque' ? h.n : N;
+      v[0] = h.p.x + n.x * (base + v[2]); v[1] = h.p.y + n.y * (base + v[2]); v[2] = h.p.z + n.z * (base + v[2]);
     };
   }
   if (surf.kind === 'plateau') {

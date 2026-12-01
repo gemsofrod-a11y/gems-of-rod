@@ -11,6 +11,8 @@ import { gemById, gemMaterial, gemObject } from './gems.js';
 import { motifParts, placeMotif, signet, signetOf, MOTIF_DEFAULTS } from './motifs.js';
 import { isEngraving, engraveSolid, carve, engraveReady, solidOf, free } from './engrave.js';
 import { bandLoop, dropLoop, heartLoop } from './bail.js';
+import { drawingMeshes, wireMesh } from './draw.js';
+import { csg as engraveCSG } from './engrave.js';
 // réunion de solides manifold, chaque intermédiaire libéré (mémoire WASM)
 const CSGunion = list => list.reduce((a, b) => { const u = a.add(b); free(a, b); return u; });
 import { profilePt, sweep, rod, ball, tube, wall, offsetRing, along, smooth, solidify, loft, orient, beads } from './geom.js';
@@ -358,8 +360,8 @@ export function buildRing(cfg0, mats) {
   const branches = { fendu: [-1, 1], torsade: [-1, 1], double: [-1, 1], tresse: [-1, 0, 1], infini: [-1, 1], 'criss-cross': [-1, 1] }[style] || [0];
   // tension : le corps s'ouvre et ses deux bouts montent pincer la pierre au rondiste
   const tens = style === 'tension' ? (() => { const hw = Math.min(G.outline[16].x, -G.outline[48].x) - 0.1; return { th: Math.atan2(hw, G.headY), rEnd: Math.hypot(G.headY, hw) }; })() : null;
-  const shank = [], pendant = cfg.jewel === 'pendentif';
-  for (const sgn of pendant ? [] : branches) {   // pendentif : pas de corps, une bélière à la place (plus bas)
+  const shank = [], pendant = cfg.jewel === 'pendentif', drawn = cfg.jewel === 'dessin', D = cfg.drawing || {};
+  for (const sgn of pendant || drawn ? [] : branches) {   // dessin à plat : le métal vient des tracés (plus bas)   // pendentif : pas de corps, une bélière à la place (plus bas)
     const f = (th0) => {
       const th = Math.atan2(Math.sin(th0), Math.cos(th0));   // angle ramené dans ]-π, π] (corps ouvert en tension)
       const u = 1 - Math.abs(th) / Math.PI, at = Math.abs(th);
@@ -404,10 +406,42 @@ export function buildRing(cfg0, mats) {
     shank.push(f);
   }
   // ---------- Pendentif (lot 4) : bélière au-dessus du chaton, reliée à son cadre (halo, serti clos ou rail haut) ----------
-  if (pendant && cfg.stage >= ST.shank) {
+  // ---------- Dessin à plat (mode Dessin) : fils et plaques d'après les tracés, puis l'attache choisie ----------
+  let drawTop = null, drawBox = null, drawShift = 0;
+  if (drawn) {
+    const r = drawingMeshes(D, engraveCSG(), metal);
+    // pendentif : le point le plus haut du tracé est ramené à l'aplomb de la bélière (x = 0)
+    drawShift = D.use === 'pendentif' && r.top && !D.mirror ? -r.top.x : 0;
+    target = head;
+    r.meshes.forEach(m => { m.position.sub(G.off); m.position.x += drawShift; add(m, ST.shank, 'metal', 'Dessin', 'shank:dessin'); });
+    target = group;
+    drawTop = r.top && r.top.clone().setX(r.top.x + drawShift); drawBox = r.box && r.box.clone().translate(new THREE.Vector3(drawShift, 0, 0));
+    if (drawBox && !drawBox.isEmpty() && cfg.stage >= ST.side) attachFinding(D.use);
+  }
+  function attachFinding(use) {
+    if (use !== 'puce' && use !== 'broche') return;
+    const pts = []; for (const s of (D.strokes || [])) for (const p of s.pts || []) { pts.push([p[0] + drawShift, p[1]]); if (D.mirror) pts.push([-p[0] + drawShift, p[1]]); }
+    const T = Math.max(0.5, D.thick || 1), back = -(D.profile === 'plat' ? T / 2 : Math.min(...(D.strokes || [{ w: 1 }]).map(s => s.w || 1)) * 0.3);
+    const near = (x, z) => pts.reduce((b, p) => Math.hypot(p[0] - x, p[1] - z) < Math.hypot(b[0] - x, b[1] - z) ? p : b, pts[0]);
+    const c = drawBox.getCenter(new THREE.Vector3());
+    target = head;
+    if (use === 'puce') {                              // tige de puce Ø 0,8 × 11 mm sur une pastille soudée au dos (poussette du commerce)
+      const p = near(c.x, drawBox.min.z + (drawBox.max.z - drawBox.min.z) * 0.35);
+      const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.5, 24), metal); pad.position.set(p[0], back - 0.1, p[1]).sub(G.off);
+      add(pad, ST.side, 'metal', 'Pastille de la tige', 'shank:attache');
+      add(rod(new THREE.Vector3(p[0], back - 0.2, p[1]).sub(G.off), new THREE.Vector3(p[0], back - 11, p[1]).sub(G.off), 0.4, metal), ST.side, 'metal', 'Tige de puce', 'shank:attache');
+    } else {                                           // barrette de broche : deux pastilles et l'épingle au dos
+      const a = near(drawBox.min.x + (drawBox.max.x - drawBox.min.x) * 0.2, c.z), b = near(drawBox.max.x - (drawBox.max.x - drawBox.min.x) * 0.2, c.z);
+      for (const p of [a, b]) { const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.8, 24), metal); pad.position.set(p[0], back - 0.3, p[1]).sub(G.off); add(pad, ST.side, 'metal', 'Pastille de broche', 'shank:attache'); }
+      add(rod(new THREE.Vector3(a[0], back - 0.6, a[1]).sub(G.off), new THREE.Vector3(b[0], back - 0.6, b[1]).sub(G.off), 0.45, metal), ST.side, 'metal', 'Épingle de broche', 'shank:attache');
+    }
+    target = group;
+  }
+  if ((pendant && cfg.stage >= ST.shank) || (drawn && drawTop && D.use === 'pendentif' && cfg.stage >= ST.side)) {
     const B = cfg.bail || {}, R = (B.size || 4.4) / 2, rb = Math.max(0.35, (B.thick || 1.2) / 2) + t / 2;
     let zA, yA;
-    if (G.halos.length) { const h = G.halos[G.halos.length - 1]; zA = Math.min(...h.ring.map(p => p.z)) - G.haloTube * 0.4; yA = h.frameY; }
+    if (drawn) { zA = drawTop.z + 0.3 - G.off.z; yA = -G.off.y; }   // dessin : la bélière se soude au point le plus haut du tracé
+    else if (G.halos.length) { const h = G.halos[G.halos.length - 1]; zA = Math.min(...h.ring.map(p => p.z)) - G.haloTube * 0.4; yA = h.frameY; }
     else if (G.bezel) { zA = Math.min(...G.outline.map(p => p.z)) - G.e * 0.5; yA = G.headY - 0.25; }
     else { zA = Math.min(...G.outline.map(p => p.z)) * 0.82 * (cfg.head?.top || 1); yA = G.railY; }
     const A = new THREE.Vector3(0, yA, zA).add(G.off), cz = A.z - 0.9 - R - rb * 0.3, C = new THREE.Vector3(0, A.y, cz);
@@ -433,7 +467,7 @@ export function buildRing(cfg0, mats) {
       bail(new THREE.Mesh(g, metal), label);
       return { g, thick, tip, dome };
     };
-    switch (B.type || 'anneau') {
+    switch (drawn && B.type === 'v' ? 'anneau' : (B.type || 'anneau')) {
       case 'double': {                                   // anneau de jonction à plat + bélière en travers, soudés
         const rj = Math.max(1.1, R * 0.55), cj = A.z - rj * 0.55;
         bail(new THREE.Mesh(new THREE.TorusGeometry(rj, rb * 0.85, 14, 40).rotateX(Math.PI / 2).translate(0, A.y - G.off.y, cj - G.off.z), metal), 'Anneau de jonction');
@@ -529,6 +563,14 @@ export function buildRing(cfg0, mats) {
   (cfg.elements || []).forEach((E, k) => {
     if (ST.motif > cfg.stage) return;
     if (isEngraving(E.type)) { engr.push([E, k]); return; }
+    if (E.type === 'fil') {                              // fil dessiné au doigt sur la bague (mode Dessin, sur la bague 3D)
+      const m = wireMesh(E, metal); if (!m) return;
+      const o = E.off || [0, 0, 0]; m.geometry.computeBoundingBox(); const c = m.geometry.boundingBox.getCenter(new THREE.Vector3());
+      if (E.rot3) { m.geometry.translate(-c.x, -c.y, -c.z); m.geometry.applyQuaternion(rotQ(E.rot3)); m.geometry.translate(c.x, c.y, c.z); }
+      m.position.set(o[0], o[1], o[2]);
+      add(m, ST.motif, 'metal', E.label || 'Fil dessiné', `elem:${k + 1}`);
+      return;
+    }
     if (!shank.length && !(E.on === 'plateau' && sg)) return;   // pendentif : pas de corps où poser le motif
     // posé sur le plateau de la chevalière (pierres au détail, motifs) : à plat sur le dessus du plateau,
     // au point (px, z) ; un cylindre de rayon immense enroule le motif sans le courber

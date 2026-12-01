@@ -54,7 +54,7 @@ internal fun isEngraving(type: String) = type == "gravure" || type == "texte" ||
 private fun JSONObject.d(k: String, def: Double) = if (has(k)) optDouble(k, def) else def
 
 /** Support par défaut : le plateau d'une chevalière, sinon le flanc de l'anneau (le dessus porte le chaton). */
-private fun defaultOn(r: Ring) = if (r.mode == "chevaliere") "plateau" else "anneau"
+private fun defaultOn(r: Ring) = if (r.jewel == "pendentif" || r.jewel == "dessin") "libre" else if (r.mode == "chevaliere") "plateau" else "anneau"
 
 internal fun addEngraving(m: EditorModel, cat: Catalog, pattern: String?) {
     val r = m.ring; val text = pattern == null

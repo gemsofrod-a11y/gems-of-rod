@@ -500,7 +500,15 @@ intérieur) ; ajourés (motifs voronoï, dentelle, quadrillage, écailles ; opti
 l'app encode le MP4 par MediaCodec, `VideoEncoder.kt`), « Ma bibliothèque » (éléments, chatons, compositions gardés,
 `Library.kt`), copilote IA (`Copilot.kt`, bouton ✦ : demande en français tapée ou dictée, Claude renvoie la création
 modifiée, annulable ; SDK Java officiel d'Anthropic, modèle `claude-opus-5-5`, clé API de Sébastien gardée hors
-sauvegardes ; **seule partie de l'app qui va sur internet** — permission INTERNET ajoutée pour elle seule).
+sauvegardes ; **seule partie de l'app qui va sur internet** — permission INTERNET ajoutée pour elle seule). **Mode Dessin**
+(01/12/2026, demande de Sébastien : dessiner au stylet et créer le métal d'après ses tracés, « les deux ») : case « Dessin »
+de l'accueil → `DrawScreen` (`ui/Draw.kt`, feuille quadrillée au mm, 15 à 60 mm, symétrie, remplir une forme fermée,
+annuler/rétablir) → `jewel: 'dessin'` + `cfg.drawing` ; le moteur (`engine/src/draw.js`) lisse les tracés (Chaikin) et en
+fait des fils ronds (tubes) ou plats (contour extrudé, manifold) et des plaques ; étapes Dessin / Attache (pendentif avec
+toute la gamme de bélières, tige de puce, broche, motif seul) / Décor (gravures « Partout ») ; et sur une bague, outil
+**Dessiner** de l'atelier : le trait suit le métal (lancer de rayons) et devient un élément `fil` soudé à la surface.
+Suite prévue (Sébastien a tout choisi, 01/12/2026) : boucles d'oreilles (puces, dormeuses, pendantes, créoles ornées),
+bracelets (jonc ouvert/manchette, tennis, jonc décoré, gourmette), pendentifs (pierres libres, cadres, médaille, motifs).
 
 ---
 

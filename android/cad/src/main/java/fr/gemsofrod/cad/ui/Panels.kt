@@ -51,6 +51,14 @@ import kotlin.math.abs
 /** Panneau de l'étape en cours, quand rien n'est sélectionné. */
 @Composable
 internal fun StagePanel(m: EditorModel, cat: Catalog, state: EngineState, onPicker: (String) -> Unit) {
+    if (m.ring.jewel == "dessin") {                      // mode Dessin : dessin, attache, décor
+        when (m.stage) {
+            1 -> DrawingPanel(m) { onPicker("dessin") }
+            2 -> AttachPanel(m)
+            else -> { EngravePanel(m, cat, onPicker); Label("Métal"); Chips(cat.metals.map { it.id to it.label }, m.ring.str("metal", "jaune")) { m.edit(m.ring.with("metal", it)) } }
+        }
+        return
+    }
     when (m.ring.mode to m.stage) {
         "chevaliere" to 1 -> PlateauPanel(m, cat)
         "chevaliere" to 2 -> { SignetBody(m, cat); CorpsPanel(m, cat, onPicker, withSides = false, state = state) }
@@ -60,7 +68,7 @@ internal fun StagePanel(m: EditorModel, cat: Catalog, state: EngineState, onPick
         "libre" to 3 -> { OrnamentStones(m, cat, onPicker); EngravePanel(m, cat, onPicker); Label("Pavé automatique (facultatif)"); DecorPanel(m, cat, onPicker) }
         "bague" to 1 -> ChatonPanel(m, cat, state, onPicker)
         "bague" to 2 -> if (m.ring.jewel == "pendentif") BailPanel(m) else CorpsPanel(m, cat, onPicker, state = state)
-        "bague" to 3 -> if (m.ring.jewel == "pendentif") { Text("Pendentif : halo et pierre se règlent à l’étape Chaton ; gravures sur un plateau ou un anneau seulement.", color = C.text2, fontSize = 12.sp); Label("Métal"); Chips(cat.metals.map { it.id to it.label }, m.ring.str("metal", "jaune")) { m.edit(m.ring.with("metal", it)) } }
+        "bague" to 3 -> if (m.ring.jewel == "pendentif") { Text("Pendentif : halo et pierre se règlent à l’étape Chaton. Les gravures se posent partout (bélière, cadre, chaton).", color = C.text2, fontSize = 12.sp); EngravePanel(m, cat, onPicker); Label("Métal"); Chips(cat.metals.map { it.id to it.label }, m.ring.str("metal", "jaune")) { m.edit(m.ring.with("metal", it)) } }
             else { DecorPanel(m, cat, onPicker); OrnamentStones(m, cat, onPicker); EngravePanel(m, cat, onPicker); ElementsPanel(m, cat, withChatons = false, onPicker) }
         else -> { DecorPanel(m, cat, onPicker); OrnamentStones(m, cat, onPicker); EngravePanel(m, cat, onPicker); ElementsPanel(m, cat, withChatons = false, onPicker) }
     }
@@ -193,6 +201,12 @@ internal fun isStoneMotif(type: String) = type.startsWith("pierre-") || type == 
 @Composable
 internal fun ElementEditor(m: EditorModel, cat: Catalog, onPicker: (String) -> Unit) {
     val k = m.elemIndex; val e = m.ring.elements.getOrNull(k) ?: return
+    if (e.optString("type") == "fil") {                 // fil dessiné sur la bague (mode Dessin)
+        PartMetal(cat, m.ring, e.optString("metal").ifBlank { null }) { v -> m.edit(m.ring.withElement(k, "metal", v)) }
+        ValueSlider("Épaisseur du fil", e.num("r", 0.5) * 2, 0.5..3.0, "mm Ø", step = 0.05) { m.edit(m.ring.withElement(k, "r", it / 2)) }
+        Text("Fil tracé au doigt sur le métal. Outil Déplacer : flèches et anneaux pour le décaler ou le tourner ; corbeille rouge pour le retirer.", color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(top = 6.dp))
+        return
+    }
     val mo = cat.motif(e.optString("type"))
     ElementLook(m, cat, k)                               // miroir et métal en haut : visibles sans faire défiler
     PlateOrRing(m, k)

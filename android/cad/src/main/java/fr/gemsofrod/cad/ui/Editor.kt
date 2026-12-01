@@ -27,6 +27,7 @@ import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Draw
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -81,7 +82,7 @@ import org.json.JSONObject
 val TOOLS = listOf(
     Triple("choisir", "Choisir", Icons.Outlined.NearMe), Triple("deplacer", "Déplacer", Icons.Outlined.OpenWith),
     Triple("echelle", "Échelle", Icons.Outlined.OpenInFull), Triple("epaisseur", "Épaisseur", Icons.Outlined.LineWeight),
-    Triple("courber", "Courber", Icons.Outlined.Gesture), Triple("mesurer", "Mesurer", Icons.Filled.Straighten),
+    Triple("courber", "Courber", Icons.Outlined.Gesture), Triple("dessin", "Dessiner", Icons.Filled.Draw), Triple("mesurer", "Mesurer", Icons.Filled.Straighten),
 )
 private val CHATON = listOf("stone:main", "low:main", "top:main", "prong:main", "halo:main", "halostone", "halograin")
 
@@ -107,6 +108,8 @@ class EditorModel(start: Project) {
     /** Copilote (lot 5) : échanges de la session et requête en cours. */
     val copilotLog = mutableStateListOf<Pair<Boolean, String>>()
     var copilotBusy by mutableStateOf(false)
+    /** Mode Dessin sur la bague : rayon du fil tracé au doigt (mm). */
+    var penR by mutableStateOf(0.5)
 
     val canUndo get() = index > 0
     val canRedo get() = index < history.size - 1
@@ -115,7 +118,7 @@ class EditorModel(start: Project) {
     fun redo() { if (canRedo) { index++; project = project.copy(ring = ring) } }
 
     /** Ce que le moteur doit savoir de l'interface (outil, sélection, flèches). */
-    fun view(): JSONObject = JSONObject().put("thickness", tool == "mesurer" && thickness).put("tool", tool).put("select", JSONArray(selectTags)).put("moveTarget", moveTarget ?: JSONObject.NULL).put("step", step)
+    fun view(): JSONObject = JSONObject().put("thickness", tool == "mesurer" && thickness).put("penR", penR).put("tool", tool).put("select", JSONArray(selectTags)).put("moveTarget", moveTarget ?: JSONObject.NULL).put("step", step)
 
     /**
      * Un toucher dans la vue 3D sélectionne exactement l'élément touché : une griffe, le rail haut,
@@ -275,6 +278,7 @@ fun EditorScreen(m: EditorModel, catalog: Catalog, state: EngineState, onViewpor
                     "courber" -> BendPanel(m)
                     "mesurer" -> MeasurePanel(m, state, onPicker)
                     "copilote" -> CopilotPanel(m, catalog)
+                    "dessin" -> PenPanel(m)
                     else -> if (m.selKind.isNotEmpty()) SelectionPanel(m, catalog, state, onPicker) else StagePanel(m, catalog, state, onPicker)
                 }
             }
@@ -724,3 +728,13 @@ private fun CopilotPanel(m: EditorModel, cat: fr.gemsofrod.cad.Catalog) {
 }
 
 internal fun bailLabelUi(r: Ring): String = BAILS.firstOrNull { it.first == ((r.at("bail.type") as? String) ?: "anneau") }?.second?.lowercase() ?: "anneau"
+
+/** Dessiner sur la bague (mode Dessin, 01/12/2026) : un trait au doigt ou au stylet sur le métal devient un fil soudé. */
+@Composable
+private fun PenPanel(m: EditorModel) {
+    val wires = m.ring.elements.withIndex().filter { it.value.optString("type") == "fil" }
+    Text("Tracez directement sur le métal, au doigt ou au stylet : le trait suit la surface et devient un fil soudé, à moitié noyé dans le métal. Un trait commencé hors du métal fait tourner la vue.",
+        color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
+    ValueSlider("Épaisseur du fil", m.penR * 2, 0.5..3.0, "mm Ø", step = 0.05) { m.penR = it / 2 }
+    Text("${wires.size} fil(s) dessiné(s) · « Annuler » en haut retire le dernier trait. Chaque fil se sélectionne ensuite pour être déplacé, tourné ou supprimé.", color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(top = 6.dp))
+}

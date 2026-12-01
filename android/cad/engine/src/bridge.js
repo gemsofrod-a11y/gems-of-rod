@@ -20,7 +20,7 @@ let framed = false, v = null, ring = null, metalKey = null, camera, controls, gi
 let manifold = null;
 // La fusion (WASM) se charge en parallèle : le rapport et l'export l'attendent au lieu d'échouer.
 // Dès qu'elle est prête, elle sert aussi à graver la chevalière en creux (on reconstruit la vue).
-const manifoldReady = Module({ locateFile: f => f }).then(m => { m.setup(); manifold = m; setCSG(m); if (ring && (cfg.mode === 'chevaliere' || cfg.hollow?.on || view.thickness || (cfg.elements || []).some(e => isEngraving(e.type)))) rebuild(); return m; });
+const manifoldReady = Module({ locateFile: f => f }).then(m => { m.setup(); manifold = m; setCSG(m); if (ring && (cfg.mode === 'chevaliere' || cfg.jewel === 'dessin' || cfg.hollow?.on || view.thickness || (cfg.elements || []).some(e => isEngraving(e.type)))) rebuild(); return m; });
 manifoldReady.catch(e => send('onError', 'fusion du métal indisponible : ' + e));
 
 const canvasHost = () => document.getElementById('view');
@@ -155,7 +155,21 @@ function installPointer(el) {
   let down = null, drag = null;
   const at = e => { const r = el.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(ndc, camera); };
   const screenOf = (p, r) => { const q = p.clone().project(camera); return new THREE.Vector2((q.x + 1) / 2 * r.width + r.left, (1 - q.y) / 2 * r.height + r.top); };
+  // Mode Dessin sur la bague (01/12/2026) : un trait commencé sur le métal suit la surface, le métal apparaît au lâcher
+  let pen = null;
+  const metalHit = e => { at(e); const h = ray.intersectObjects(ring.parts.filter(p => p.kind === 'metal').map(p => p.mesh), false)[0]; if (!h) return null;
+    const n = h.face.normal.clone().transformDirection(h.object.matrixWorld); if (n.dot(ray.ray.direction) > 0) n.negate(); return { p: h.point, n }; };
   el.addEventListener('pointerdown', e => {
+    if (view.tool === 'dessin' && ring) {
+      const h = metalHit(e);
+      if (h) {
+        controls.enabled = false; el.setPointerCapture(e.pointerId);
+        const r = view.penR || 0.5, geo = new THREE.BufferGeometry(), line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0x4f9dff, depthTest: false }));
+        line.renderOrder = 20; v.scene.add(line);
+        pen = { pts: [h.p.clone()], ns: [h.n.clone()], line, r };
+        return;
+      }
+    }
     down = { x: e.clientX, y: e.clientY };
     if (!gizmo) return;
     at(e); const hit = ray.intersectObjects(gizmo.handles, false)[0];
@@ -180,6 +194,14 @@ function installPointer(el) {
     el.setPointerCapture(e.pointerId);
   });
   el.addEventListener('pointermove', e => {
+    if (pen) {
+      const h = metalHit(e); if (!h) return;
+      const last = pen.pts[pen.pts.length - 1]; if (last.distanceTo(h.p) < 0.15) return;
+      if (last.distanceTo(h.p) > 4) return;                  // saut vers une autre face de la bague : ignoré
+      pen.pts.push(h.p.clone()); pen.ns.push(h.n.clone());
+      pen.line.geometry.dispose(); pen.line.geometry = new THREE.BufferGeometry().setFromPoints(pen.pts.map((p, i) => p.clone().addScaledVector(pen.ns[i], pen.r)));
+      dirty = true; return;
+    }
     if (!drag) return;
     if (drag.rot) {
       let da = Math.atan2(e.clientY - drag.c.y, e.clientX - drag.c.x) - drag.a0;
@@ -203,6 +225,11 @@ function installPointer(el) {
     }
   });
   el.addEventListener('pointerup', e => {
+    if (pen) {
+      const P = pen; pen = null; controls.enabled = true; v.scene.remove(P.line); P.line.geometry.dispose(); dirty = true;
+      if (P.pts.length >= 3) send('onStroke', { pts: P.pts.map(p => p.toArray().map(x => +x.toFixed(3))), ns: P.ns.map(n => n.toArray().map(x => +x.toFixed(3))), r: P.r });
+      return;
+    }
     if (drag) {
       controls.enabled = true; const k = drag.calque, wasPreview = dragPreview !== undefined; drag = null; dragPreview = undefined; dragging = false; clearTimeout(settleTimer);
       // au lâcher : calque simple → ce seul calque ; gravure creusée → bague complète (métal creusé, liaisons contrôlées)
