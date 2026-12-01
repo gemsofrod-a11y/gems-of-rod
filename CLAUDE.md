@@ -473,7 +473,10 @@ gradins, ceinturon : le corps prend la longueur du plateau et monte sous son bor
 hexagone, navette) ; **gravures en calque** (`engine/src/engrave.js`) : 41 motifs (effets naturels — écorce, bois,
 martelé, sablé, craquelé… —, ornements, symboles et héraldique) ou un **texte libre** (15 polices : romaines,
 anglaise, calligraphie, gothique, Didot, Art déco… ; `scripts/fonts.mjs`, polices OFL), posés en calque bleu sur le
-plateau, le dessus ou l'intérieur de l'anneau, placés aux flèches (gizmo complet depuis le 30/11/2026 : flèches X/Y/Z glissent sur le métal, anneau vert = tourner le dessin, bleu = faire le tour du doigt — du plateau vers le corps —, rouge = travers de l'anneau ; le calque est découpé au bord réel du corps), puis bouton **« Graver »** : le métal est
+plateau, le dessus ou l'intérieur de l'anneau, placés aux flèches (gizmo complet depuis le 30/11/2026 : flèches X/Y/Z glissent sur le métal, anneau vert = tourner le dessin, bleu = faire le tour du doigt — du plateau vers le corps —, rouge = travers de l'anneau ; le calque est découpé au bord réel du corps), puis bouton **« Graver »** (réactivité, 01/12/2026, Sébastien trouvait l'app lente avec les calques : `cad.load` ne traite
+que la dernière demande, un calque qui change est refait seul via `ring.redoCalque` et gardé en mémoire, une gravure
+creusée glisse en aperçu calque (`cfg.preview`) et n'est recreusée qu'au lâcher ou ½ s après le dernier cran, liaisons
+contrôlées une fois le geste fini — jamais en baissant la finesse des maillages) : le métal est
 réellement creusé (manifold) ou le motif sort en relief ; **pierres au détail** sur les chevalières (posées sur le
 plateau ou l'anneau) et sur les bagues. Améliorations d'après le logiciel Drakon (30/11/2026, Sébastien a choisi tous les lots, à livrer
 dans l'ordre) : **lot 1 fabrication** (`engine/src/fab.js`) — sièges et trous de dégagement sous chaque pierre

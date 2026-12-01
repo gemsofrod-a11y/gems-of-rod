@@ -59,6 +59,9 @@ export { profilePt };
 // sides [{ th, d, cut, gem, prongs, setting, off, … }], select (préfixes surlignés), noHead.
 // Rotation libre (degrés autour de X, Y, Z du monde), réglée à la souris ou au doigt par les anneaux du gizmo.
 export const rotQ = r => new THREE.Quaternion().setFromEuler(new THREE.Euler(...(r || [0, 0, 0]).map(d => d * Math.PI / 180), 'XYZ'));
+// calques de gravure déjà calculés (clé : la gravure et l'empreinte de sa surface) ; géométries partagées, jamais libérées à la reconstruction
+const calqueCache = new Map();
+const surfPrint = (f, profile) => [profile, ...Array.from({ length: 16 }, (_, i) => { const p = f(i / 16 * Math.PI * 2); return [p.r, p.a, p.b, p.z, p.dx || 0, p.dy || 0].map(x => +(+x).toFixed(4)); })];
 const geoCache = new Map(), roundGeo = d => { if (!geoCache.has(d)) geoCache.set(d, gemGeometry(cutById('rond'), d)); return geoCache.get(d); };
 const styleOf = cfg => {
   const out = { ...cfg, topT: cfg.shankStyle === 'chevaliere' ? 2.4 : cfg.topT };
@@ -677,9 +680,12 @@ export function buildRing(cfg0, mats) {
   }
 
   // ---------- Gravures : calque d'aperçu, puis incrustation réelle (« Graver ») ----------
-  group.updateMatrixWorld(true);
-  for (let [E, k] of engr) {
-    if (!engraveReady()) break;                         // moteur booléen pas encore chargé : la vue sera reconstruite
+  // Réactivité (demande de Sébastien, 01/12/2026 : « l'app devient super lente avec les calques ») :
+  //  - un calque déjà calculé est repris de la mémoire (même dessin, même surface → même maillage, à pleine finesse) ;
+  //  - cfg.preview = k : la gravure k, même gravée, est montrée en calque (pendant qu'on la fait glisser au gizmo),
+  //    le métal n'est creusé qu'au lâcher ;
+  //  - ring.redoCalque(E, k) : refait ce seul calque sans reconstruire la bague.
+  const engrave1 = (E, k) => {
     let on = E.on || (sg ? 'plateau' : 'anneau');
     const tag = `elem:${k + 1}`, name = E.label || (E.type === 'texte' ? 'Texte gravé' : 'Gravure');
     // Plateau → corps de la bague (demande de Sébastien) : l'anneau bleu (rotation autour du doigt) ou la flèche verte
@@ -690,14 +696,23 @@ export function buildRing(cfg0, mats) {
       const th = -r3[2] * Math.PI / 180 + (down ? (x < 0 ? -1 : 1) * down / R : 0);
       E = { ...E, on: 'anneau', th, px: 0, off: [0, 0, o3[2]], rot3: [r3[0], r3[1], 0] }; on = 'anneau';
     }
-    if (!shank.length && on !== 'plateau') continue;
+    if (!shank.length && on !== 'plateau') return;
     const S0 = on === 'plateau' && sg ? { kind: 'plateau', y: sg.yTop, M: head.matrixWorld, fit: [2 * (sg.W2 - sg.bev) * 0.9, 2 * (sg.L2 - sg.bev) * 0.9] } : { kind: on === 'interieur' ? 'interieur' : 'anneau', f: shank[0], profile: cfg.profile };
     const frame = S0.kind === 'plateau' ? sg.frameOutline : null, picked = sel.some(s => tag === s || tag.startsWith(s + ':'));
-    const calque = () => { const c = engraveSolid(E, S0, 'calque', frame); if (c) { add(new THREE.Mesh(c.geo(), mats.calque || mats.sel), ST.motif, 'calque', name, tag); free(c.man); } };
+    const calque = () => {
+      const key = JSON.stringify([E, S0.kind, S0.kind === 'plateau' ? [S0.y, Array.from(S0.M.elements, x => +x.toFixed(4)), S0.fit, cfg.signet] : surfPrint(S0.f, cfg.profile)]);
+      let geo = calqueCache.get(key);
+      if (!geo) {
+        const c = engraveSolid(E, S0, 'calque', frame); if (!c) return;
+        geo = c.geo(); geo.userData.keep = true; free(c.man);
+        calqueCache.set(key, geo); if (calqueCache.size > 48) calqueCache.delete(calqueCache.keys().next().value);
+      } else { calqueCache.delete(key); calqueCache.set(key, geo); }      // le plus récent reste en mémoire
+      add(new THREE.Mesh(geo, mats.calque || mats.sel), ST.motif, 'calque', name, tag);
+    };
     try {
-      if (!E.engraved) { calque(); continue; }
-      if (E.relief) { const r = engraveSolid(E, S0, 'relief', frame); if (r) { add(new THREE.Mesh(r.geo(), metal), ST.motif, 'metal', name, tag); free(r.man); } continue; }
-      const cut = engraveSolid(E, S0, 'creux', frame); if (!cut) continue;
+      if (!E.engraved || cfg.preview === k) { calque(); return; }
+      if (E.relief) { const r = engraveSolid(E, S0, 'relief', frame); if (r) { add(new THREE.Mesh(r.geo(), metal), ST.motif, 'metal', name, tag); free(r.man); } return; }
+      const cut = engraveSolid(E, S0, 'creux', frame); if (!cut) return;
       const bb = cut.man.boundingBox(), box = new THREE.Box3(new THREE.Vector3(...bb.min), new THREE.Vector3(...bb.max));
       let done = 0;
       for (const p of parts) {
@@ -710,9 +725,23 @@ export function buildRing(cfg0, mats) {
       free(cut.man);
       if (!done || picked) calque();                    // rien à creuser ici (gravure hors du métal) ou gravure sélectionnée : on la montre
     } catch (e) { calque(); }
-  }
+  };
   group.updateMatrixWorld(true);
-  return { group, parts, stones, G, head, headR, mode, hollowed, splitGap: style === 'fendu' ? 2 * G.outline.reduce((m, q) => Math.max(m, Math.abs(q.z)), 0) * 0.82 : 0 };
+  for (const [E, k] of engr) {
+    if (!engraveReady()) break;                         // moteur booléen pas encore chargé : la vue sera reconstruite
+    engrave1(E, k);
+  }
+  // refait le seul calque de la gravure k (déplacement au gizmo, curseur de taille, texte…) ; false si impossible
+  const redoCalque = (E, k) => {
+    if (!engraveReady() || (E.engraved && cfg.preview !== k)) return false;
+    const tag = `elem:${k + 1}`;
+    for (let i = parts.length - 1; i >= 0; i--) if (parts[i].tag === tag && parts[i].kind === 'calque') { parts[i].mesh.removeFromParent(); parts.splice(i, 1); }
+    cfg.elements = (cfg.elements || []).map((x, i) => i === k ? E : x);
+    target = group; engrave1(E, k); group.updateMatrixWorld(true);
+    return true;
+  };
+  group.updateMatrixWorld(true);
+  return { group, parts, stones, G, head, headR, mode, hollowed, redoCalque, splitGap: style === 'fendu' ? 2 * G.outline.reduce((m, q) => Math.max(m, Math.abs(q.z)), 0) * 0.82 : 0 };
 }
 // ---------- Contrôle des liaisons (sur les maillages réels) ----------
 function worldBVH(mesh) {

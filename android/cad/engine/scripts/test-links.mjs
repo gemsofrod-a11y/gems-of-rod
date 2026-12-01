@@ -197,6 +197,21 @@ for (const [lb, E, down] of [['plateau', { on: 'plateau' }, false], ['plateau �
     if (down && b.getCenter(new THREE.Vector3()).y > top - 1) return 'le calque n\'est pas descendu sur le corps';
     if (!down && b.min.y < top - 1) return 'le calque a quitté le plateau';
   }); }
+// Réactivité (01/12/2026) : un calque refait seul (gizmo, curseur) est identique à celui d'une reconstruction complète
+{
+  const base = { mode: 'chevaliere', signet: { ...SIGNET_DEFAULT, face: 'lisse', body: 'monobloc' }, profile: 'plat', halo: 0, pave: false };
+  for (const E0 of [{ type: 'gravure', pattern: 'martele', on: 'anneau', th: 0.9, size: 6 }, { type: 'gravure', pattern: 'fleur-de-lys', on: 'plateau', size: 7 }, { type: 'texte', text: 'GR', font: 'anglaise', on: 'plateau' },
+    { type: 'gravure', pattern: 'martele', on: 'plateau', size: 6, engraved: true }]) {
+    n++; nGrav++;
+    const E1 = { ...E0, off: [0.6, -0.2, 0.3], rot3: [0, 15, 0] }, preview = E0.engraved ? 0 : undefined;
+    const r = buildRing({ ...DEFAULT, ...base, elements: [E0], preview }, mats); r.redoCalque(E1, 0);
+    const full = buildRing({ ...DEFAULT, ...base, elements: [E1], preview }, mats);
+    const box = x => { const b = new THREE.Box3(); x.parts.filter(p => p.kind === 'calque').forEach(p => b.expandByObject(p.mesh)); return b; };
+    const a = box(r), b = box(full);
+    if (a.isEmpty() || b.isEmpty() || a.min.distanceTo(b.min) > 1e-6 || a.max.distanceTo(b.max) > 1e-6) bad.push(`calque refait seul (${E0.pattern || E0.type}${E0.engraved ? ', gravé en aperçu' : ''}) : différent de la reconstruction complète`);
+    if (r.parts.filter(p => p.kind === 'calque').length !== 1) bad.push(`calque refait seul (${E0.pattern || E0.type}) : ${r.parts.filter(p => p.kind === 'calque').length} calques au lieu d'un`);
+  }
+}
 run('motif décollé', { mode: 'libre', shankStyle: 'droit', halo: 0, pave: false, elements: [{ type: 'coeur', th: 0, h: 1.5 }] }, false);
 console.log(`${n} cas testés (dont ${nProngs} sur le nombre de griffes, ${nSmooth} sur la courbure, ${nMotifs} sur les ${MOTIFS.length} motifs, ${nGrav} sur les gravures, ${nFab} de fabrication), ${bad.length} anomalie(s)`);
 bad.forEach(b => console.log('  ✗ ' + b));

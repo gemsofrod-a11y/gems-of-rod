@@ -44,10 +44,13 @@ function ensureView() {
 }
 
 // ---------- Construction ----------
+let buildMs = 0;                                     // durée de la dernière reconstruction (rythme du gizmo adapté au téléphone)
 function rebuild({ check = true } = {}) {
   ensureView();
+  const t0 = performance.now();
   if (ring) { v.scene.remove(ring.group); dispose(ring.group); }
-  ring = buildRing({ ...cfg, select: view.select }, v.mats);
+  ring = buildRing({ ...cfg, select: view.select, preview: dragPreview }, v.mats);
+  builtKey = canon(cfg) + '|' + canon(view);
   v.scene.add(ring.group);
   placeGizmo();
   dirty = true;
@@ -59,7 +62,10 @@ function rebuild({ check = true } = {}) {
     size: [sz.x, sz.y, sz.z], headWidth: cfg.noHead ? 0 : 2 * G.outerR, headHeight: box.max.y - G.rin,
     prongs: prongPlan(G.S.cut.id, cfg.setting, cfg.prongs), hollowed: ring.hollowed || 0 };
   send('onState', state);
-  if (check) { clearTimeout(linkTimer); linkTimer = setTimeout(() => {
+  buildMs = performance.now() - t0; window.cad && (window.cad.stats = { ...window.cad.stats, builds: (window.cad.stats?.builds || 0) + 1, lastMs: buildMs });
+  // contrôle des liaisons : une fois le geste fini (½ s sans nouvelle modification), plus à chaque cran de curseur
+  clearTimeout(linkTimer);
+  if (check) { linkTimer = setTimeout(() => {
     const L = checkLinks(ring.parts);
     L.floating.forEach(p => { p.mesh.material = v.mats.float; });
     // pierres qui se touchent ou se chevauchent (moins de 0,08 mm) : en rouge, comme une pièce flottante
@@ -69,9 +75,57 @@ function rebuild({ check = true } = {}) {
     dirty = true;
     send('onState', { ...state, checking: false, total: L.total, floating: [...new Set(L.floating.map(p => p.name))], floatingCount: L.floating.length,
       gemGap: gaps.min, gemCollisions: gaps.pairs.length, thickness: thick });
-  }, 30); }
+  }, 450); }
 }
-function dispose(o) { o.traverse(m => { if (m.isMesh && m.geometry && !m.geometry.userData.planes) m.geometry.dispose(); }); }
+// ---------- Réactivité (01/12/2026) ----------
+// Clé canonique (clés triées) : deux réglages identiques ne reconstruisent rien (ex. l'app renvoie la position finale du gizmo).
+let builtKey = '', dragPreview = undefined;
+function canon(o) { return JSON.stringify(o, (k, val) => val && typeof val === 'object' && !Array.isArray(val) ? Object.keys(val).sort().reduce((m, x) => (m[x] = val[x], m), {}) : val); }
+const isCalque = E => E && isEngraving(E.type);
+// seule une gravure (calque) a changé, rien d'autre : renvoie son index, sinon -1
+function onlyCalqueChanged(a, b) {
+  const ea = a.elements || [], eb = b.elements || [];
+  if (ea.length !== eb.length || canon({ ...a, elements: 0 }) !== canon({ ...b, elements: 0 })) return -1;
+  let k = -1;
+  for (let i = 0; i < ea.length; i++) if (canon(ea[i]) !== canon(eb[i])) { if (k >= 0) return -1; k = i; }
+  if (k < 0 || !isCalque(ea[k]) || !isCalque(eb[k]) || ea[k].type !== eb[k].type) return -1;
+  if (!!ea[k].engraved !== !!eb[k].engraved || !!ea[k].relief !== !!eb[k].relief) return -1;   // « Graver » / « Effacer » : le métal change
+  return k;
+}
+// gravure déjà creusée qu'on règle (curseur, position…) : aperçu en calque tant que ça bouge, métal creusé ½ s après l'arrêt
+let settleTimer = 0, dragging = false;
+function previewEngraved(k) {
+  clearTimeout(settleTimer);
+  if (dragPreview !== k) { dragPreview = k; rebuild({ check: false }); }   // une fois : métal sans cette gravure, gravure en calque
+  else if (!fastCalque(k)) rebuild({ check: false });
+  settleTimer = setTimeout(() => { if (dragging) return; dragPreview = undefined; rebuild(); }, 450);
+}
+// refait seulement le calque k (pas la bague) ; false si la voie rapide ne s'applique pas
+function fastCalque(k) {
+  if (!ring || !ring.redoCalque) return false;
+  const t0 = performance.now();
+  const done = ring.redoCalque(cfg.elements[k], k);
+  if (!done) return false;
+  builtKey = canon(cfg) + '|' + canon(view);
+  placeGizmo(); dirty = true; buildMs = Math.max(8, performance.now() - t0);
+  window.cad && (window.cad.stats = { ...window.cad.stats, builds: (window.cad.stats?.builds || 0) + 1, lastMs: buildMs, fast: (window.cad.stats?.fast || 0) + 1 });
+  return true;
+}
+// demandes de l'app regroupées : seule la dernière est traitée (les crans intermédiaires d'un curseur sont sautés)
+let pendingLoad = null, loadScheduled = false;
+function flushLoad() {
+  loadScheduled = false; const o = pendingLoad; pendingLoad = null; if (!o) return;
+  const prev = cfg, prevView = view;
+  cfg = { ...DEFAULT, ...o.cfg }; view = { ...view, ...(o.view || {}), thickness: !!(o.view || {}).thickness };
+  if (ring && canon(cfg) + '|' + canon(view) === builtKey) return;                 // rien n'a changé
+  const k = ring && canon(view) === canon(prevView) ? onlyCalqueChanged(prev, cfg) : -1;
+  if (k >= 0 && cfg.elements[k].engraved && !dragging) { previewEngraved(k); return; }
+  if (k >= 0 && fastCalque(k)) return;
+  if (dragPreview !== undefined && !dragging) { clearTimeout(settleTimer); dragPreview = undefined; }   // autre réglage : la gravure est recreusée
+  rebuild();
+  if (!framed) { framed = true; window.cad.camera('iso'); }
+}
+function dispose(o) { o.traverse(m => { if (m.isMesh && m.geometry && !m.geometry.userData.planes && !m.geometry.userData.keep) m.geometry.dispose(); }); }   // keep : calque gardé en mémoire
 
 // ---------- Boucle d'affichage ----------
 function frame() {
@@ -118,6 +172,11 @@ function installPointer(el) {
       const sv = new THREE.Vector2((p1.x - p0.x) * r.width / 2, -(p1.y - p0.y) * r.height / 2);      // pixels par mm le long de l'axe
       drag = { axis, sv, start: [...gizmo.value()], x: e.clientX, y: e.clientY, last: 0 };
     }
+    // gravure : glissée en calque (même dessin, même finesse), le métal n'est creusé qu'au lâcher
+    const ek = gizmo.path.startsWith('elem') ? +gizmo.path.slice(4) - 1 : -1, E = cfg.elements?.[ek];
+    drag.calque = isCalque(E) ? ek : -1;
+    dragging = true; clearTimeout(settleTimer);
+    if (drag.calque >= 0 && E.engraved && dragPreview !== ek) { dragPreview = ek; rebuild({ check: false }); }
     el.setPointerCapture(e.pointerId);
   });
   el.addEventListener('pointermove', e => {
@@ -135,10 +194,20 @@ function installPointer(el) {
       const step = view.step || 0.05, k = Math.round(mm / step) * step;
       gizmo.set(drag.start.map((s, i) => +(s + drag.axis.getComponent(i) * k).toFixed(3)));
     }
-    const now = performance.now(); if (now - drag.last > 90) { drag.last = now; rebuild({ check: false }); send('onMove', gizmo.message(false)); }
+    // rythme adapté au téléphone : jamais plus vite que la dernière reconstruction ne le permet
+    const now = performance.now();
+    if (now - drag.last > Math.max(drag.calque >= 0 ? 16 : 60, buildMs * 1.25)) {
+      drag.last = now;
+      if (!(drag.calque >= 0 && fastCalque(drag.calque))) rebuild({ check: false });
+      drag.last = performance.now(); send('onMove', gizmo.message(false));
+    }
   });
   el.addEventListener('pointerup', e => {
-    if (drag) { controls.enabled = true; drag = null; rebuild(); send('onMove', gizmo.message(true)); return; }
+    if (drag) {
+      controls.enabled = true; const k = drag.calque, wasPreview = dragPreview !== undefined; drag = null; dragPreview = undefined; dragging = false; clearTimeout(settleTimer);
+      // au lâcher : calque simple → ce seul calque ; gravure creusée → bague complète (métal creusé, liaisons contrôlées)
+      if (!(k >= 0 && !wasPreview && fastCalque(k))) rebuild();
+      send('onMove', gizmo.message(true)); return; }
     if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8 || !ring) return;   // un glissé fait tourner la vue
     at(e);
     const hit = ray.intersectObjects(ring.parts.map(p => p.mesh), false)[0];
@@ -314,9 +383,11 @@ function orthoViews() {
 // ---------- API appelée par l'app ----------
 window.cad = {
   // carte des épaisseurs : seulement quand l'app la demande (pas de reste d'un écran précédent)
-  load(json) { const o = JSON.parse(json); cfg = { ...DEFAULT, ...o.cfg }; view = { ...view, ...(o.view || {}), thickness: !!(o.view || {}).thickness }; rebuild(); if (!framed) { framed = true; this.camera('iso'); } },
-  setView(json) { view = { ...view, ...JSON.parse(json) }; if (ring) { rebuild({ check: false }); } },
+  load(json) { pendingLoad = JSON.parse(json); if (!loadScheduled) { loadScheduled = true; setTimeout(flushLoad, 0); } },
+  loadNow(json) { pendingLoad = JSON.parse(json); flushLoad(); },
+  setView(json) { if (pendingLoad) flushLoad(); view = { ...view, ...JSON.parse(json) }; if (ring) { rebuild({ check: false }); } },
   camera(preset) {
+    if (pendingLoad) flushLoad();
     // Direction de la vue, puis cadrage sur ce qui est réellement construit (à l'étape Chaton, la tête seule).
     const D = { iso: [42, 26, 32], face: [0, 4, 62], profil: [62, 4, 0], dessus: [0, 64, 0.01], tete: [16, 20, 18] }[preset] || [42, 26, 32];
     const box = new THREE.Box3().setFromObject(ring.group), c = box.getCenter(new THREE.Vector3());
@@ -326,7 +397,7 @@ window.cad = {
     camera.position.copy(c).add(new THREE.Vector3(...D).normalize().multiplyScalar(d));
     controls.target.copy(c); controls.update(); dirty = true;
   },
-  report() { manifoldReady.then(() => this._report(), e => send('onError', 'rapport : ' + e)); },
+  report() { if (pendingLoad) flushLoad(); manifoldReady.then(() => this._report(), e => send('onError', 'rapport : ' + e)); },
   _report() {
     try {
       const L = checkLinks(ring.parts), u = metalSolid({ seats: cfg.seats !== false }), vol = u.volume(), m = METALS[cfg.metal] || METALS.jaune;
@@ -345,7 +416,7 @@ window.cad = {
       free(u);
     } catch (e) { send('onError', 'rapport : ' + e); }
   },
-  exportStl(json) { manifoldReady.then(() => this._exportStl(json), e => send('onError', 'export : ' + e)); },
+  exportStl(json) { if (pendingLoad) flushLoad(); manifoldReady.then(() => this._exportStl(json), e => send('onError', 'export : ' + e)); },
   _exportStl(json) {
     try {
       const o = JSON.parse(json || '{}'), u = metalSolid({ shrink: o.shrink ? 0.015 : 0, sprue: !!o.sprue, seats: cfg.seats !== false }), format = o.format || 'stl';
@@ -356,12 +427,13 @@ window.cad = {
     }
     catch (e) { send('onError', 'export : ' + e); }
   },
-  render(json) { const o = JSON.parse(json || '{}'), w = o.w || 1080, h = o.h || 1350; send('onFile', { kind: 'png', purpose: o.purpose || 'rendu', data: snapshot(w, h, fitCamera(w / h), o.ambiance || view.ambiance) }); },
-  views() { try { send('onViews', orthoViews()); } catch (e) { send('onError', 'vues : ' + e); } },
+  render(json) { if (pendingLoad) flushLoad(); const o = JSON.parse(json || '{}'), w = o.w || 1080, h = o.h || 1350; send('onFile', { kind: 'png', purpose: o.purpose || 'rendu', data: snapshot(w, h, fitCamera(w / h), o.ambiance || view.ambiance) }); },
+  views() { if (pendingLoad) flushLoad(); try { send('onViews', orthoViews()); } catch (e) { send('onError', 'vues : ' + e); } },
   // Vidéo 360° (lot 5, d'après Drakon « Render & Animation ») : la bague tourne sur elle-même, une image par pas
   // d'angle, envoyée à l'app au fur et à mesure (l'app assemble le MP4). Cadrage du rendu, un peu plus large pour que
   // rien ne sorte de l'image en tournant.
   turntable(json) {
+    if (pendingLoad) flushLoad();
     try {
       const o = JSON.parse(json || '{}'), w = o.w || 720, h = o.h || 720, n = o.frames || 120, amb = o.ambiance || view.ambiance;
       const base = fitCamera(w / h, 0.72), box = new THREE.Box3().setFromObject(ring.group), c = box.getCenter(new THREE.Vector3());
