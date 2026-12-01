@@ -401,17 +401,23 @@ function placer(surf, E, depth, H, mode) {
   const pu = E.px || 0, pw = E.z || 0, off = E.off || [0, 0, 0];
   if (surf.kind === 'plateau') {
     const M = surf.M;
-    return v => { const p = new THREE.Vector3(pu + off[0] + v[0], surf.y + base + v[2], pw + off[2] - v[1]).applyMatrix4(M); v[0] = p.x; v[1] = p.y; v[2] = p.z; };
+    const side = 10 * Math.sin((E.rot3 || [])[0] * Math.PI / 180 || 0);   // anneau rouge : glisse le long du doigt
+    return v => { const p = new THREE.Vector3(pu + off[0] + v[0], surf.y + base + v[2], pw + off[2] + side - v[1]).applyMatrix4(M); v[0] = p.x; v[1] = p.y; v[2] = p.z; };
   }
-  const inner = surf.kind === 'interieur', th0 = E.th ?? (inner ? Math.PI : 0), cache = new Map();
+  // gizmo (demande de Sébastien : « les flèches Y et Z et les rotations ne font rien ») : anneau bleu = tourner
+  // autour du doigt, anneau rouge = glisser en travers de l'anneau, flèches X et Y = glisser le long du corps
+  const r3 = E.rot3 || [0, 0, 0], rad = Math.PI / 180;
+  const inner = surf.kind === 'interieur', th0 = (E.th ?? (inner ? Math.PI : 0)) - r3[2] * rad, cache = new Map();
   const edge = (th) => {                              // profil du corps à cet angle (mis en cache par pas de 0,005 rad)
     const k = Math.round(th * 200); if (cache.has(k)) return cache.get(k);
     const p = surf.f(k / 200), e = profileEdge(surf.profile, p.a, p.b, !inner), r = { p, e }; cache.set(k, r); return r;
   };
   const R0 = (() => { const p = surf.f(th0); return inner ? p.r - p.b : p.r + p.b; })();
+  // déplacement monde (flèches X et Y) projeté sur la tangente de l'anneau au point de pose
+  const arc0 = off[0] * Math.cos(th0) - off[1] * Math.sin(th0), side = surf.f(th0).a * Math.sin(r3[0] * rad);   // ±90° : d'un bord à l'autre
   return v => {
-    const along = off[0] + v[0], th = th0 + (inner ? -1 : 1) * along / R0;
-    const { p, e } = edge(th), wz = pw + off[2] - v[1], uu = wz - p.z, s = e(uu) || (inner ? -p.b : p.b) * 0.2;
+    const th = th0 + (arc0 + (inner ? -1 : 1) * v[0]) / R0;
+    const { p, e } = edge(th), wz = pw + off[2] + side - v[1], uu = wz - p.z, s = e(uu) || (inner ? -p.b : p.b) * 0.2;
     const rr = p.r + s + (inner ? -1 : 1) * (base + v[2]);
     v[0] = (p.dx || 0) + Math.sin(th) * rr; v[1] = (p.dy || 0) + Math.cos(th) * rr; v[2] = wz;
   };
@@ -438,6 +444,20 @@ export function engraveSolid(E, surf, mode, frameOutline) {
   // ajouré : le jour traverse tout le métal (8 mm sous la surface : anneau, plateau et dessous)
   const d = { ...ENGRAVE_DEFAULTS, ...E }, depth = E.through && mode !== 'relief' ? 8 : Math.max(0.1, Math.min(1.2, d.depth));
   const H = mode === 'creux' ? depth + 1 : mode === 'relief' ? depth + 0.25 : 0.03;
+  // anneau : le motif s'arrête au bord du métal (un dessin plus large que le corps ne déborde plus dans le vide)
+  if (surf.kind !== 'plateau' && surf.f) {
+    const inner = surf.kind === 'interieur', r3 = E.rot3 || [0, 0, 0], off = E.off || [0, 0, 0];
+    const th0 = (E.th ?? (inner ? Math.PI : 0)) - r3[2] * Math.PI / 180, p0 = surf.f(th0), R0 = inner ? p0.r - p0.b : p0.r + p0.b;
+    const arc0 = off[0] * Math.cos(th0) - off[1] * Math.sin(th0), W = (E.z || 0) + off[2] + p0.a * Math.sin(r3[0] * Math.PI / 180);
+    // contour réel du corps sous le motif (suit une branche qui s'écarte, un corps effilé…)
+    const b = cs.bounds(), lowE = [], highE = [], N = 24;
+    for (let i = 0; i <= N; i++) {
+      const u = b.min[0] - 0.5 + (b.max[0] - b.min[0] + 1) * i / N, p = surf.f(th0 + (arc0 + (inner ? -1 : 1) * u) / R0), c = W - p.z;
+      lowE.push([u, c - p.a * 0.96]); highE.unshift([u, c + p.a * 0.96]);
+    }
+    const strip = new CSG.CrossSection([lowE.concat(highE)], 'Positive'), c2 = cs.intersect(strip); free(strip); cs = swap(cs, c2);
+    if (cs.isEmpty()) { free(cs); return null; }
+  }
   let man = cs.extrude(H); free(cs);
   if (surf.kind !== 'plateau') man = swap(man, man.refineToLength(0.35));
   man = swap(man, man.warp(placer(surf, E, depth, H, mode)));

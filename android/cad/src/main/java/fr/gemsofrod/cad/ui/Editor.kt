@@ -526,7 +526,7 @@ private fun MovePanel(m: EditorModel, cat: Catalog, onPicker: (String) -> Unit) 
     if (target == null) return
     if (target == "head" && m.selKind !in listOf("chaton", "")) Text(if (m.ring.mode == "chevaliere") "Le plateau se déplace en entier : le corps le suit." else "Cet élément se déplace avec tout son chaton.", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
     val engraving = target.startsWith("elem") && isEngraving(m.ring.elements.getOrNull(m.elemIndex)?.optString("type") ?: "")
-    if (engraving) { EngraveButton(m, m.elemIndex); Text("Le calque glisse sur la surface : flèches X et Z, rotation sur l’anneau vert (Y).", color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(bottom = 4.dp)) }
+    if (engraving) { EngraveButton(m, m.elemIndex); Text("Le calque glisse sur le métal : flèches X, Y, Z ; anneau vert = tourner le dessin, bleu = faire le tour du doigt (du plateau vers le corps), rouge = glisser en travers de l’anneau.", color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(bottom = 4.dp)) }
     if (target.startsWith("elem") && !engraving) Row(Modifier.padding(bottom = 4.dp)) { Chip("+ Ajouter un élément", false) { onPicker("motif") } }   // en haut : visible sans faire défiler
     if (target.startsWith("elem") && !engraving) ElementLook(m, cat, m.elemIndex)          // miroir et métal aussi avec l'outil Déplacer
     if (target.startsWith("side")) SideMetal(m, cat)

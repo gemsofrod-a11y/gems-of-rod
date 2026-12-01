@@ -307,6 +307,10 @@ private fun demoProject(d: String): Project {
                 org.json.JSONObject().put("type", "gravure").put("pattern", "fleur-de-lys").put("label", "Fleur de lys").put("on", "plateau").put("size", 7.5).put("engraved", true),
                 org.json.JSONObject().put("type", "gravure").put("pattern", "double-filet").put("label", "Double filet").put("on", "plateau").put("engraved", true),
                 org.json.JSONObject().put("type", "texte").put("text", "Pour toujours").put("label", "Texte").put("font", "anglaise").put("on", "anneau").put("th", 0.95).put("textSize", 1.5).put("engraved", false)))
+        // demande de Sébastien : calque de gravure descendu du plateau sur le corps (anneau bleu du gizmo)
+        "gravure-corps" -> Ring.signet().with("profile", "plat").with("signet.body", "monobloc").with("signet.face", "lisse")
+            .withElements(listOf(org.json.JSONObject().put("type", "gravure").put("pattern", "martele").put("label", "Martelé").put("on", "plateau").put("size", 6.0)
+                .put("rot3", org.json.JSONArray(listOf(0.0, 0.0, -45.0)))))
         // fabrication (d'après Drakon) : chevalière anglaise évidée, outil Mesurer avec la carte des épaisseurs
         "epaisseurs" -> Ring.signet().with("signet.body", "anglaise").with("signet.face", "lisse").with("hollow", org.json.JSONObject().put("on", true).put("wall", 0.8))
         // lot 2 (d'après Drakon) : armoiries importées puis gravées sur le plateau
@@ -318,6 +322,7 @@ private fun demoProject(d: String): Project {
         "tulipe" -> Ring.default().with("setting", "tulipe").with("cut", "ovale").with("gem", "saphir").with("halo", 0).with("pave", false).with("shankStyle", "effile")
         // lot 4 (d'après Drakon) : pendentif à bélière, jonc ajouré, bague tressée
         "pendentif" -> Ring.pendant()
+        "belieres" -> Ring.pendant().with("bail.type", "pavee")
         "jonc" -> Ring.bangle().withElements(listOf(org.json.JSONObject().put("type", "gravure").put("pattern", "voronoi").put("label", "Voronoï").put("on", "anneau").put("th", 0.0).put("size", 7.0).put("stretch", 0.6).put("through", true).put("engraved", true)))
         "tresse" -> Ring.default().with("shankStyle", "tresse").with("pave", false)
         "chevaliere-corps" -> Ring.signet().with("profile", "plat").with("signet.body", "anglaise")
@@ -341,7 +346,7 @@ private fun demoProject(d: String): Project {
     }
     val name = when { d.startsWith("chevaliere") || d.startsWith("gravure") || d == "epaisseurs" || d == "image-gravee" || d == "pave-plateau" -> "Chevalière Monogramme"; d.startsWith("libre") -> "Jardin d’or"; d == "marquise" || d == "metaux" -> "Création libre"; else -> "Halo Céleste" }
     return Project(name = name, client = if (d.startsWith("chevaliere") || d.startsWith("gravure")) "M. R." else "Mme L.", ring = ring, stage = when (d) {
-        "chaton", "couronne", "interactions", "selection", "chevaliere-plateau", "tulipe" -> 1; "corps", "courbure", "libre", "libre-catalogue", "libre-motif", "chaton-ajoute", "chaton-railbas", "marquise", "metaux", "chevaliere-corps", "epaisseurs", "pendentif", "tresse" -> 2; else -> 3 })
+        "chaton", "couronne", "interactions", "selection", "chevaliere-plateau", "tulipe" -> 1; "corps", "courbure", "libre", "libre-catalogue", "libre-motif", "chaton-ajoute", "chaton-railbas", "marquise", "metaux", "chevaliere-corps", "epaisseurs", "pendentif", "belieres", "tresse" -> 2; else -> 3 })
 }
 private fun demoSetup(m: EditorModel, d: String) {
     when (d) {
@@ -359,6 +364,7 @@ private fun demoSetup(m: EditorModel, d: String) {
         "image-gravee" -> m.pick("elem:1", "Image gravée")
         "pave-plateau" -> m.pick("elem:1", "Pavé de surface")
         "copilote" -> m.tool = "copilote"
+        "gravure-corps" -> { m.pick("elem:1", "Martelé"); m.tool = "deplacer" }
         "gravure-texte" -> m.pick("elem:3", "Texte")          // calque bleu sélectionné : bouton « Graver », champ texte et polices
         "metaux" -> { m.pick("elem:2", "Feuille (symétrie)"); m.tool = "deplacer" }   // cas de Sébastien : miroir et métal visibles avec l’outil Déplacer
     }
