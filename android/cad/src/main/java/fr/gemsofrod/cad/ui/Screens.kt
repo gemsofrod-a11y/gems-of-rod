@@ -266,7 +266,7 @@ fun ReportScreen(project: Project, catalog: Catalog, report: Report?, error: Str
                     onCopy(buildString {
                         appendLine("${project.name}${if (project.client.isNotBlank()) " — " + project.client else ""}")
                         appendLine(catalog.summary(r))
-                        appendLine("${lines.joinToString(" + ") { "${it.label} ${fmt(it.grams)} g" }} · tour de doigt ${fmt(r.num("size", 54.0), 1)}")
+                        appendLine("${lines.joinToString(" + ") { "${it.label} ${fmt(it.grams)} g" }}${r.sizeInfo?.let { " · " + it.third } ?: ""}")
                         appendLine("${report.stones.size} pierres · ${fmt(totalCt)} ct au total (équivalent diamant)")
                         append("Sous-total connu : ${fmt(sub, 0)} € (indicatif, devis valable ${Pricing.QUOTE_VALIDITY_DAYS} jours)")
                     })

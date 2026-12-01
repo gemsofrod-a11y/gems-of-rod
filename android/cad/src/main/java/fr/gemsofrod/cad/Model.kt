@@ -50,6 +50,22 @@ class Ring(private val o: JSONObject = JSONObject()) {
     val jewel: String get() = str("jewel", "bague")
     val stageNames: List<String> get() = if (jewel == "pendentif") listOf("Chaton", "Bélière", "Décor") else stageNames(mode)
 
+    /**
+     * Taille selon le bijou (demande de Sébastien, 01/12/2026 : pas de « tour de doigt » sur un pendentif) :
+     * bague → tour de doigt ; jonc → diamètre intérieur et tour de poignet ; créole → diamètre intérieur ; pendentif → rien.
+     * (libellé, valeur longue, valeur courte)
+     */
+    val sizeInfo: Triple<String, String, String>? get() {
+        fun f(v: Double, d: Int = 1) = String.format(java.util.Locale.FRANCE, "%.${d}f", v)
+        val size = num("size", 54.0); val d = num("innerD", 60.0)
+        return when (jewel) {
+            "pendentif" -> null
+            "jonc" -> Triple("Diamètre intérieur", "${f(d)} mm (tour de poignet ≈ ${f(d * PI, 0)} mm)", "Ø int. ${f(d)} mm")
+            "creole" -> Triple("Diamètre intérieur", "${f(d)} mm (une paire)", "Ø int. ${f(d)} mm")
+            else -> Triple("Tour de doigt", "${f(size)} (Ø intérieur ${f(RingSizes.diameterMm(size), 2)} mm · US ${RingSizes.usLabel(size)} · UK ${RingSizes.uk(size)})", "tour de doigt ${f(size)}")
+        }
+    }
+
     /** Motifs posés sur le corps (feuilles, fleurs, volutes…), lus par le moteur : cfg.elements. */
     val elements: List<JSONObject> get() = o.optJSONArray("elements")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } } ?: emptyList()
     fun withElements(list: List<JSONObject>): Ring = Ring(json().put("elements", JSONArray(list)))

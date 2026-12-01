@@ -197,6 +197,21 @@ for (const [lb, E, down] of [['plateau', { on: 'plateau' }, false], ['plateau �
     if (down && b.getCenter(new THREE.Vector3()).y > top - 1) return 'le calque n\'est pas descendu sur le corps';
     if (!down && b.min.y < top - 1) return 'le calque a quitté le plateau';
   }); }
+// Posé partout (01/12/2026) : projecteur orienté au gizmo, le calque épouse le métal (plateau, flanc, côté, épaule),
+// se creuse dans le métal, et les déformations (courbure, ondulation, inclinaison, évasement) gardent un dessin valable
+for (const [lb, E] of [['plateau', {}], ['flanc', { th: 1.25 }], ['côté de la tête', { rot3: [90, 0, 0], off: [0, -3.5, 0] }], ['épaule tournée', { th: -1.0, rot3: [0, 0, 25] }],
+  ['déformé', { th: 1.1, bend: 0.6, wave: 0.4, waveN: 2, shear: 20, taper: 0.3 }]]) for (const engraved of [false, true]) for (const body of ['monobloc', 'pose']) {
+  nGrav++;
+  run(`posé partout · ${lb}${engraved ? ' · gravé' : ''} · ${body}`, { mode: 'chevaliere', signet: { ...SIGNET_DEFAULT, face: 'lisse', body }, profile: 'plat', halo: 0, pave: false,
+    elements: [{ type: 'gravure', pattern: 'nid', size: 7, on: 'libre', engraved, ...E }] }, true, engraved, r => {
+    if (engraved) return null;
+    const b = calqueBox(r); if (b.isEmpty()) return 'calque absent';
+    // le calque colle au métal : son centre est à moins de 1 mm d'une pièce de métal
+    const c = b.getCenter(new THREE.Vector3());
+    const near = r.parts.some(p => p.kind === 'metal' && new THREE.Box3().setFromObject(p.mesh).expandByScalar(1).containsPoint(c));
+    return near ? null : 'calque loin du métal';
+  });
+}
 // Réactivité (01/12/2026) : un calque refait seul (gizmo, curseur) est identique à celui d'une reconstruction complète
 {
   const base = { mode: 'chevaliere', signet: { ...SIGNET_DEFAULT, face: 'lisse', body: 'monobloc' }, profile: 'plat', halo: 0, pave: false };

@@ -685,6 +685,41 @@ export function buildRing(cfg0, mats) {
   //  - cfg.preview = k : la gravure k, même gravée, est montrée en calque (pendant qu'on la fait glisser au gizmo),
   //    le métal n'est creusé qu'au lâcher ;
   //  - ring.redoCalque(E, k) : refait ce seul calque sans reconstruire la bague.
+  // ---- « Posé partout » (demande de Sébastien, 01/12/2026 : graver où il veut, flancs, côtés, épaules…) ----
+  // Le calque est un projecteur : un plan orienté au gizmo (flèches X/Y/Z, trois anneaux), projeté le long de sa normale
+  // sur le métal (corps, plateau, bélière) qu'il épouse. Point de départ : le plateau, ou le dessus de l'anneau à E.th.
+  let metalBVH = null, metalSig = null;
+  const metalKey = () => metalSig || (metalSig = JSON.stringify({ ...cfg, select: 0, preview: 0, elements: (cfg.elements || []).filter(x => x.engraved && isEngraving(x.type)) }));
+  const metalHitter = () => {
+    if (metalBVH) return metalBVH;
+    const pos = [];
+    for (const p of parts) {
+      if (p.kind !== 'metal' || !(p.tag === 'plateau' || p.tag.startsWith('shank:') || p.tag.endsWith(':main') || p.tag === 'head')) continue;
+      p.mesh.updateWorldMatrix(true, false);
+      const g = p.mesh.geometry.index ? p.mesh.geometry.toNonIndexed() : p.mesh.geometry, a = g.attributes.position, v = new THREE.Vector3();
+      for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(p.mesh.matrixWorld); pos.push(v.x, v.y, v.z); }
+    }
+    if (!pos.length) return (metalBVH = { hit: () => null });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    const bvh = new MeshBVH(g), ray = new THREE.Ray();
+    return (metalBVH = { hit: (o, N) => {
+      ray.origin.copy(o).addScaledVector(N, 12); ray.direction.copy(N).negate();
+      const h = bvh.raycastFirst(ray, THREE.DoubleSide); if (!h || h.distance > 30) return null;
+      const n = h.face.normal.clone(); if (n.dot(N) < 0) n.negate();
+      return { p: h.point.clone(), n, d: h.distance - 12 };
+    } });
+  };
+  const libreSurf = E => {
+    const B = new THREE.Vector3(), Q0 = new THREE.Quaternion();
+    if (E.th == null && sg) { B.set(0, sg.yTop, 0).applyMatrix4(head.matrixWorld); Q0.setFromRotationMatrix(new THREE.Matrix4().extractRotation(head.matrixWorld)); }
+    else if (shank.length) { const th = E.th || 0, p = shank[0](th); B.set((p.dx || 0) + Math.sin(th) * (p.r + p.b), (p.dy || 0) + Math.cos(th) * (p.r + p.b), p.z + (E.z || 0)); Q0.setFromAxisAngle(new THREE.Vector3(0, 0, 1), -th); }
+    else { const b = new THREE.Box3().setFromObject(head); B.set(G.off.x, b.max.y, G.off.z); }   // pendentif : au-dessus du chaton
+    const o = E.off || [0, 0, 0], Q = rotQ(E.rot3).multiply(Q0);
+    const P = B.add(new THREE.Vector3(o[0], o[1], o[2])), N = new THREE.Vector3(0, 1, 0).applyQuaternion(Q);
+    // seule la face tournée vers le calque compte : un rayon qui passe à côté du métal ne va pas se poser de l'autre côté de l'anneau
+    const H = metalHitter(), c = H.hit(P, N), d0 = c ? c.d : 0, hit = q => { const h = H.hit(q, N); return h && Math.abs(h.d - d0) < 2.5 ? h : null; };
+    return { kind: 'libre', P, N, U: new THREE.Vector3(1, 0, 0).applyQuaternion(Q), W: new THREE.Vector3(0, 0, 1).applyQuaternion(Q), hit, d0 };
+  };
   const engrave1 = (E, k) => {
     let on = E.on || (sg ? 'plateau' : 'anneau');
     const tag = `elem:${k + 1}`, name = E.label || (E.type === 'texte' ? 'Texte gravé' : 'Gravure');
@@ -696,11 +731,12 @@ export function buildRing(cfg0, mats) {
       const th = -r3[2] * Math.PI / 180 + (down ? (x < 0 ? -1 : 1) * down / R : 0);
       E = { ...E, on: 'anneau', th, px: 0, off: [0, 0, o3[2]], rot3: [r3[0], r3[1], 0] }; on = 'anneau';
     }
-    if (!shank.length && on !== 'plateau') return;
-    const S0 = on === 'plateau' && sg ? { kind: 'plateau', y: sg.yTop, M: head.matrixWorld, fit: [2 * (sg.W2 - sg.bev) * 0.9, 2 * (sg.L2 - sg.bev) * 0.9] } : { kind: on === 'interieur' ? 'interieur' : 'anneau', f: shank[0], profile: cfg.profile };
+    if (!shank.length && on !== 'plateau' && on !== 'libre') return;
+    const S0 = on === 'libre' ? libreSurf(E) : on === 'plateau' && sg ? { kind: 'plateau', y: sg.yTop, M: head.matrixWorld, fit: [2 * (sg.W2 - sg.bev) * 0.9, 2 * (sg.L2 - sg.bev) * 0.9] } : { kind: on === 'interieur' ? 'interieur' : 'anneau', f: shank[0], profile: cfg.profile };
     const frame = S0.kind === 'plateau' ? sg.frameOutline : null, picked = sel.some(s => tag === s || tag.startsWith(s + ':'));
     const calque = () => {
-      const key = JSON.stringify([E, S0.kind, S0.kind === 'plateau' ? [S0.y, Array.from(S0.M.elements, x => +x.toFixed(4)), S0.fit, cfg.signet] : surfPrint(S0.f, cfg.profile)]);
+      if (!S0) return;
+      const key = JSON.stringify([E, S0.kind, S0.kind === 'libre' ? metalKey() : S0.kind === 'plateau' ? [S0.y, Array.from(S0.M.elements, x => +x.toFixed(4)), S0.fit, cfg.signet] : surfPrint(S0.f, cfg.profile)]);
       let geo = calqueCache.get(key);
       if (!geo) {
         const c = engraveSolid(E, S0, 'calque', frame); if (!c) return;
@@ -716,7 +752,7 @@ export function buildRing(cfg0, mats) {
       const bb = cut.man.boundingBox(), box = new THREE.Box3(new THREE.Vector3(...bb.min), new THREE.Vector3(...bb.max));
       let done = 0;
       for (const p of parts) {
-        if (p.kind !== 'metal' || !(p.tag === 'plateau' || p.tag.startsWith('shank:'))) continue;
+        if (p.kind !== 'metal' || !(p.tag === 'plateau' || p.tag.startsWith('shank:') || (on === 'libre' && (p.tag.endsWith(':main') || p.tag === 'head')))) continue;
         p.mesh.updateWorldMatrix(true, false);
         const mw = p.mesh.matrixWorld.clone(), g = p.mesh.geometry.clone().applyMatrix4(mw); g.computeBoundingBox();
         if (!g.boundingBox.intersectsBox(box)) continue;

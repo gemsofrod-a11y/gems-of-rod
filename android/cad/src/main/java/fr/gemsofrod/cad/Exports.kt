@@ -51,8 +51,8 @@ object Exports {
         val info = listOf(
             (if (r.mode == "bague") "Pierre" to "${catalog.gem(r.str("gem", "diamant")).name}, ${catalog.cut(r.str("cut", "rond")).label.lowercase()} ${fmtFr(r.num("center", 6.5))} mm"
             else "Pièce" to catalog.summary(r)),
-            (if (r.mode == "bague") "Serti" to catalog.label(catalog.settings, r.str("setting", "griffes")) else "Éléments" to "${r.elements.size} motif(s) · ${r.sides.size} chaton(s) ajouté(s)"), "Corps" to "${catalog.label(catalog.shanks, r.str("shankStyle", "fendu"))} · ${catalog.label(catalog.profiles, r.str("profile", "confort")).lowercase()}",
-            "Métal" to catalog.metal(r.str("metal", "jaune")).label, "Tour de doigt" to "${fmtFr(r.num("size", 54.0), 1)} (Ø ${fmtFr(RingSizes.diameterMm(r.num("size", 54.0)))} mm · US ${RingSizes.usLabel(r.num("size", 54.0))})",
+            (if (r.mode == "bague") "Serti" to catalog.label(catalog.settings, r.str("setting", "griffes")) else "Éléments" to "${r.elements.size} motif(s) · ${r.sides.size} chaton(s) ajouté(s)"), if (r.jewel == "pendentif") "Bélière" to bailLabel(r) else "Corps" to "${catalog.label(catalog.shanks, r.str("shankStyle", "fendu"))} · ${catalog.label(catalog.profiles, r.str("profile", "confort")).lowercase()}",
+            "Métal" to catalog.metal(r.str("metal", "jaune")).label, (r.sizeInfo?.let { it.first to it.third.replaceFirstChar { c -> c.uppercase() } } ?: ("Bijou" to "Pendentif")),
             "Date" to SimpleDateFormat("d MMMM yyyy", Locale.FRANCE).format(Date()),
         )
         info.forEachIndexed { i, (a, b) -> val x = 36f + (i % 3) * 260f; val y = 88f + (i / 3) * 16f; gold.textSize = 8.5f; gold.letterSpacing = 0.05f; c.drawText(a.uppercase(), x, y, gold); c.drawText(b, x + 74f, y, ink) }
@@ -90,8 +90,9 @@ object Exports {
         val size = r.num("size", 54.0)
         rows += Triple("Métal", catalog.metal(r.str("metal", "jaune")).label + if (catalog.otherMetals(r)) " (corps) · autres métaux indiqués ci-dessous" else "", "")
         fun own(m: String?) = m?.takeIf { it.isNotBlank() && it != r.str("metal", "jaune") }?.let { " · ${catalog.metal(it).label}" } ?: ""
-        rows += Triple("Corps", "${catalog.label(catalog.shanks, r.str("shankStyle", "fendu"))}, profil ${catalog.label(catalog.profiles, r.str("profile", "confort")).lowercase()} · largeur ${fmtFr(r.num("topW", 1.7))} → ${fmtFr(r.num("bottomW", 2.2))} mm · épaisseur ${fmtFr(r.num("topT", 1.5))} → ${fmtFr(r.num("bottomT", 1.8))} mm", "1")
-        rows += Triple("Tour de doigt", "${fmtFr(size, 1)} (Ø intérieur ${fmtFr(RingSizes.diameterMm(size))} mm · US ${RingSizes.usLabel(size)} · UK ${RingSizes.uk(size)})", "")
+        if (r.jewel == "pendentif") rows += Triple("Bélière", "${bailLabel(r)} · ouverture ${fmtFr(r.numAt("bail.size", 4.4))} mm · épaisseur ${fmtFr(r.numAt("bail.thick", 1.2))} mm", "1")
+        else rows += Triple(if (r.jewel == "bague") "Corps" else "Anneau", "${catalog.label(catalog.shanks, r.str("shankStyle", "fendu"))}, profil ${catalog.label(catalog.profiles, r.str("profile", "confort")).lowercase()} · largeur ${fmtFr(r.num("topW", 1.7))} → ${fmtFr(r.num("bottomW", 2.2))} mm · épaisseur ${fmtFr(r.num("topT", 1.5))} → ${fmtFr(r.num("bottomT", 1.8))} mm", if (r.jewel == "creole") "2" else "1")
+        r.sizeInfo?.let { rows += Triple(it.first, it.second, "") }
         if (r.mode == "bague") rows += Triple("Pierre centrale", "${catalog.gem(r.str("gem", "diamant")).name}, ${catalog.cut(r.str("cut", "rond")).label.lowercase()} ${fmtFr(r.num("center", 6.5))} mm · ${catalog.label(catalog.settings, r.str("setting", "griffes")).lowercase()}${own(r.at("head.metal") as? String)}", "1")
         if (r.mode == "chevaliere") rows += Triple("Plateau", catalog.summary(r).removePrefix("Chevalière, "), "1")
         r.sides.forEachIndexed { i, s ->
@@ -144,3 +145,6 @@ object Exports {
 
     private fun fmtFr(v: Double, d: Int = 2) = String.format(Locale.FRANCE, "%.${d}f", v)
 }
+
+/** Modèle de bélière lisible (PDF, récapitulatif). */
+internal fun bailLabel(r: Ring): String = fr.gemsofrod.cad.ui.BAILS.firstOrNull { it.first == ((r.at("bail.type") as? String) ?: "anneau") }?.second ?: "Anneau"

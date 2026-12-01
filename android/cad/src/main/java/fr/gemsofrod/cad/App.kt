@@ -308,6 +308,10 @@ private fun demoProject(d: String): Project {
                 org.json.JSONObject().put("type", "gravure").put("pattern", "double-filet").put("label", "Double filet").put("on", "plateau").put("engraved", true),
                 org.json.JSONObject().put("type", "texte").put("text", "Pour toujours").put("label", "Texte").put("font", "anglaise").put("on", "anneau").put("th", 0.95).put("textSize", 1.5).put("engraved", false)))
         // demande de Sébastien : calque de gravure descendu du plateau sur le corps (anneau bleu du gizmo)
+        // demande de Sébastien (01/12/2026) : graver partout (flanc de la chevalière) et déformer le dessin
+        "gravure-partout" -> Ring.signet().with("profile", "plat").with("signet.body", "monobloc").with("signet.face", "lisse")
+            .withElements(listOf(org.json.JSONObject().put("type", "gravure").put("pattern", "nid").put("label", "Nid d’abeille").put("on", "libre").put("th", 1.2).put("size", 7.0).put("bend", 0.3),
+                org.json.JSONObject().put("type", "texte").put("text", "Mon amour").put("label", "Texte").put("font", "anglaise").put("on", "libre").put("textSize", 2.0).put("rot3", org.json.JSONArray(listOf(90.0, 0.0, 0.0))).put("off", org.json.JSONArray(listOf(0.0, -3.0, 0.0))).put("wave", 0.3).put("engraved", true)))
         "gravure-corps" -> Ring.signet().with("profile", "plat").with("signet.body", "monobloc").with("signet.face", "lisse")
             .withElements(listOf(org.json.JSONObject().put("type", "gravure").put("pattern", "martele").put("label", "Martelé").put("on", "plateau").put("size", 6.0)
                 .put("rot3", org.json.JSONArray(listOf(0.0, 0.0, -45.0)))))
@@ -365,6 +369,7 @@ private fun demoSetup(m: EditorModel, d: String) {
         "pave-plateau" -> m.pick("elem:1", "Pavé de surface")
         "copilote" -> m.tool = "copilote"
         "gravure-corps" -> { m.pick("elem:1", "Martelé"); m.tool = "deplacer" }
+        "gravure-partout" -> { m.pick("elem:1", "Nid d’abeille"); m.tool = "deplacer" }
         "gravure-texte" -> m.pick("elem:3", "Texte")          // calque bleu sélectionné : bouton « Graver », champ texte et polices
         "metaux" -> { m.pick("elem:2", "Feuille (symétrie)"); m.tool = "deplacer" }   // cas de Sébastien : miroir et métal visibles avec l’outil Déplacer
     }
