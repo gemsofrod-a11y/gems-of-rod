@@ -513,7 +513,11 @@ toute la gamme de bélières, tige de puce, broche, motif seul) / Décor (gravur
 `cfg.charm` (anneau + pierre en serti clos) et pavé. **Bracelets** (phase 4, 01/12/2026) : `cfg.bracelet.type`
 jonc / ouvert (têtes billes ou pierres) / manchette (`width`, ouverture `gap`) / tennis (paniers à 4 griffes fusionnés par
 manifold) / gourmette (mailles soudées + plaque gravable) ; jonc décoré partout : `repeat` d'un élément tout autour.
-Suite prévue (Sébastien a tout choisi, 01/12/2026) : pendentifs (pierres libres, cadres, médaille, motifs).
+**Pendentifs** (phase 5, 01/12/2026) : médaille sans pierre (`cfg.medal` :
+rond, ovale, cœur, carré, écusson, rebord, gravée « Partout »), cadres de forme libre autour de la pierre (`cfg.frame` :
+cercle, ovale, cœur, étoile, goutte, losange, double, rayons ; toujours au-delà du halo), pierres libres autour (`sides`
+à plat, reliées par une barrette), motifs posés à plat (`px`/`pz`, angle `th`) ; la bélière se soude au haut du cadre ou de
+la médaille (creux du cœur sur l'axe).
 
 ---
 

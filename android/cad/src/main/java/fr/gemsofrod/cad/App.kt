@@ -349,6 +349,11 @@ private fun demoProject(d: String): Project {
         "gourmette" -> Ring.bangle().with("bracelet", org.json.JSONObject().put("type", "gourmette"))
         "manchette" -> Ring.bangle().with("profile", "plat").with("bracelet", org.json.JSONObject().put("type", "manchette").put("gap", 30.0).put("width", 24.0))
         "jonc-ouvert" -> Ring.bangle().with("bracelet", org.json.JSONObject().put("type", "ouvert").put("ends", "pierre").put("endGem", "rubis"))
+        // phase 5 (01/12/2026) : pendentifs flexibles
+        "medaille" -> Ring.pendant().with("medal", org.json.JSONObject().put("on", true).put("shape", "rond").put("rim", true))
+            .withElements(listOf(org.json.JSONObject().put("type", "texte").put("text", "Léa").put("label", "Texte").put("font", "anglaise").put("on", "libre").put("textSize", 3.0).put("engraved", true)))
+        "cadre-coeur" -> Ring.pendant().with("cut", "rond").with("gem", "rubis").with("center", 6.0).with("frame", org.json.JSONObject().put("shape", "coeur").put("double", true)).with("bail.type", "effilee")
+        "grappe" -> Ring.pendant().with("halo", 0).with("cut", "ovale").with("gem", "emeraude").with("center", 7.0).withSides(listOf(Ring.side(2.4, 3.0, "Pierre 2"), Ring.side(3.14, 3.6, "Pierre 3"), Ring.side(-2.4, 3.0, "Pierre 4")))
         "pendentif" -> Ring.pendant()
         "belieres" -> Ring.pendant().with("bail.type", "pavee")
         "jonc" -> Ring.bangle().withElements(listOf(org.json.JSONObject().put("type", "gravure").put("pattern", "voronoi").put("label", "Voronoï").put("on", "anneau").put("th", 0.0).put("size", 7.0).put("stretch", 0.6).put("through", true).put("engraved", true)))
@@ -374,7 +379,7 @@ private fun demoProject(d: String): Project {
     }
     val name = when { d.startsWith("chevaliere") || d.startsWith("gravure") || d == "epaisseurs" || d == "image-gravee" || d == "pave-plateau" -> "Chevalière Monogramme"; d.startsWith("libre") -> "Jardin d’or"; d == "marquise" || d == "metaux" -> "Création libre"; else -> "Halo Céleste" }
     return Project(name = name, client = if (d.startsWith("chevaliere") || d.startsWith("gravure")) "M. R." else "Mme L.", ring = ring, stage = when (d) {
-        "chaton", "couronne", "interactions", "selection", "chevaliere-plateau", "tulipe" -> 1; "corps", "courbure", "libre", "libre-catalogue", "libre-motif", "chaton-ajoute", "chaton-railbas", "marquise", "metaux", "chevaliere-corps", "epaisseurs", "pendentif", "belieres", "tresse", "dessin", "boucle" -> 2; else -> 3 })
+        "chaton", "couronne", "interactions", "selection", "chevaliere-plateau", "tulipe" -> 1; "corps", "courbure", "libre", "libre-catalogue", "libre-motif", "chaton-ajoute", "chaton-railbas", "marquise", "metaux", "chevaliere-corps", "epaisseurs", "pendentif", "belieres", "tresse", "dessin", "boucle", "cadre-coeur" -> 2; else -> 3 })
 }
 private fun demoSetup(m: EditorModel, d: String) {
     when (d) {

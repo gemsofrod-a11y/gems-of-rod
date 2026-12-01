@@ -225,6 +225,20 @@ for (const d of [3, 5]) { nFab++; run(`créole ornée · breloque Ø ${d}`, { mo
     ['gourmette', { bracelet: { type: 'gourmette' } }], ['gourmette fine', { bracelet: { type: 'gourmette', wire: 0.7, plateL: 20 } }],
     ['jonc décoré ×10', { elements: [{ type: 'fleur', th: 0, repeat: 10 }] }]]) { nFab++; run(`bracelet ${lb}`, { ...base, ...extra }, true, true); }
 }
+// Pendentifs (phase 5, 01/12/2026) : médaille sans pierre (formes, rebord, gravée), cadres de forme libre (simples, doubles,
+// avec halo), pierres libres autour, motifs posés à plat : tout relié à la bélière, un seul morceau de métal
+{
+  const P = { jewel: 'pendentif', halo: 0, pave: false, bail: { type: 'anneau' } };
+  const cases = [];
+  for (const shape of ['rond', 'ovale', 'coeur', 'carre', 'ecusson']) for (const rim of [false, true]) cases.push([`médaille ${shape}${rim ? ' · rebord' : ''}`, { ...P, medal: { on: true, shape, rim } }]);
+  cases.push(['médaille gravée', { ...P, medal: { on: true, shape: 'rond', rim: true }, elements: [{ type: 'texte', text: 'Léa', font: 'anglaise', on: 'libre', textSize: 3, engraved: true }] }]);
+  for (const shape of ['cercle', 'ovale', 'coeur', 'etoile', 'goutte', 'losange']) for (const dbl of [false, true]) cases.push([`cadre ${shape}${dbl ? ' double' : ''}`, { ...P, cut: 'rond', frame: { shape, double: dbl } }]);
+  cases.push(['cadre cœur + halo poire', { ...P, halo: 1, cut: 'poire', frame: { shape: 'coeur' } }]);
+  cases.push(['pierres libres ×3', { ...P, sides: [{ th: 2.2, d: 3 }, { th: 3.14, d: 3.5 }, { th: -2.2, d: 3 }] }]);
+  cases.push(['motifs autour', { ...P, elements: [{ type: 'feuille', th: 1.9 }, { type: 'feuille', th: -1.9, mirror: true }] }]);
+  cases.push(['médaille + fleur', { ...P, medal: { on: true, shape: 'rond' }, elements: [{ type: 'fleur', th: 0 }] }]);
+  for (const [lb, cfg] of cases) { nFab++; run(`pendentif ${lb}`, cfg, true, true); }
+}
 // Mode Dessin (01/12/2026) : tracés → fils ronds ou plats, plaques, attaches (bélière, tige de puce, broche) ;
 // fil dessiné au doigt sur une bague, soudé à la surface ; tout reste relié et le métal sort en un seul morceau
 {
