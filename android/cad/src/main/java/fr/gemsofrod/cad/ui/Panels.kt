@@ -65,10 +65,10 @@ internal fun StagePanel(m: EditorModel, cat: Catalog, state: EngineState, onPick
         "chevaliere" to 3 -> { FacePanel(m, cat, onPicker); EngravePanel(m, cat, onPicker); OrnamentStones(m, cat, onPicker); ElementsPanel(m, cat, withChatons = false, onPicker) }
         "libre" to 1 -> { Text("Commencez par l’anneau : style, profil, tour de doigt. Les éléments se posent dessus à l’étape suivante.", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp)); CorpsPanel(m, cat, onPicker, withSides = false, state = state) }
         "libre" to 2 -> ElementsPanel(m, cat, withChatons = true, onPicker)
-        "libre" to 3 -> { OrnamentStones(m, cat, onPicker); EngravePanel(m, cat, onPicker); Label("Pavé automatique (facultatif)"); DecorPanel(m, cat, onPicker) }
+        "libre" to 3 -> { if (m.ring.jewel == "creole") CharmPanel(m, cat); OrnamentStones(m, cat, onPicker); EngravePanel(m, cat, onPicker); Label("Pavé automatique (facultatif)"); DecorPanel(m, cat, onPicker) }
         "bague" to 1 -> ChatonPanel(m, cat, state, onPicker)
-        "bague" to 2 -> if (m.ring.jewel == "pendentif") BailPanel(m) else CorpsPanel(m, cat, onPicker, state = state)
-        "bague" to 3 -> if (m.ring.jewel == "pendentif") { Text("Pendentif : halo et pierre se règlent à l’étape Chaton. Les gravures se posent partout (bélière, cadre, chaton).", color = C.text2, fontSize = 12.sp); EngravePanel(m, cat, onPicker); Label("Métal"); Chips(cat.metals.map { it.id to it.label }, m.ring.str("metal", "jaune")) { m.edit(m.ring.with("metal", it)) } }
+        "bague" to 2 -> if (m.ring.jewel == "pendentif") BailPanel(m) else if (m.ring.jewel == "boucle") EarringPanel(m, cat) else CorpsPanel(m, cat, onPicker, state = state)
+        "bague" to 3 -> if (m.ring.jewel == "pendentif" || m.ring.jewel == "boucle") { Text("Pendentif : halo et pierre se règlent à l’étape Chaton. Les gravures se posent partout (bélière, cadre, chaton).", color = C.text2, fontSize = 12.sp); EngravePanel(m, cat, onPicker); Label("Métal"); Chips(cat.metals.map { it.id to it.label }, m.ring.str("metal", "jaune")) { m.edit(m.ring.with("metal", it)) } }
             else { DecorPanel(m, cat, onPicker); OrnamentStones(m, cat, onPicker); EngravePanel(m, cat, onPicker); ElementsPanel(m, cat, withChatons = false, onPicker) }
         else -> { DecorPanel(m, cat, onPicker); OrnamentStones(m, cat, onPicker); EngravePanel(m, cat, onPicker); ElementsPanel(m, cat, withChatons = false, onPicker) }
     }
@@ -480,6 +480,49 @@ internal fun BailPanel(m: EditorModel) {
     if (type in setOf("effilee", "cannelee", "pavee")) ValueSlider("Effilement", r.numAt("bail.taper", 0.45) * 100, 25.0..100.0, "% en bas", 0, "100 % = bande droite", step = 5.0) { m.edit(r.with("bail.taper", it / 100)) }
     ValueSlider("Hauteur au-dessus du pendentif", r.numAt("bail.gap", 0.9), 0.3..3.0, "mm", 1, step = 0.1) { m.edit(r.with("bail.gap", it)) }
     if (type == "pavee") ValueSlider("Ø des diamants", r.numAt("bail.stone", 1.1), 0.8..2.0, "mm", 2, "${fmt(carats(r.numAt("bail.stone", 1.1)), 3)} ct / pierre · plus la bélière est grande, plus elle en reçoit", step = 0.05) { m.edit(r.with("bail.stone", it)) }
+}
+
+/** Boucles d'oreilles (phase 3, 01/12/2026, demande de Sébastien) : l'attache soudée au chaton. Vendues par paire. */
+@Composable
+internal fun EarringPanel(m: EditorModel, cat: Catalog) {
+    val r = m.ring; val e = r.json().optJSONObject("earring") ?: JSONObject(); val type = e.optString("type", "puce")
+    fun set(key: String, v: Any?) = m.edit(r.with("earring", JSONObject(e.toString()).also { if (v == null) it.remove(key) else it.put(key, v) }))
+    Label("Attache")
+    Chips(listOf("puce" to "Puce", "dormeuse" to "Dormeuse", "pendante" to "Pendante"), type) { set("type", it) }
+    Text(when (type) {
+        "puce" -> "Tige Ø 0,8 × 11 mm soudée sur une pastille sous le chaton ; la poussette est un apprêt du commerce."
+        "dormeuse" -> "Crochet qui passe dans l’oreille et redescend derrière ; fermoir à levier en option."
+        else -> "Une petite pierre (ou une bille) sur tige à l’oreille, puis la pierre principale suspendue en dessous."
+    }, color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
+    when (type) {
+        "dormeuse" -> {
+            ValueSlider("Hauteur du crochet", e.optDouble("hook", 12.0), 6.0..20.0, "mm", 1, step = 0.5) { set("hook", it) }
+            ValueSlider("Épaisseur du fil", e.optDouble("wire", 0.8), 0.6..1.2, "mm Ø", step = 0.05) { set("wire", it) }
+            Toggle("Fermoir à levier", e.optBoolean("lever"), "Ferme le crochet derrière l’oreille") { set("lever", it) }
+        }
+        "pendante" -> {
+            Label("Tête (à l’oreille)"); Chips(listOf("pierre" to "Petite pierre", "bille" to "Bille d’or"), e.optString("top", "pierre")) { set("top", it) }
+            ValueSlider(if (e.optString("top", "pierre") == "bille") "Ø de la bille" else "Ø de la petite pierre", e.optDouble("topD", 3.5), 2.0..6.0, "mm", 1, step = 0.1) { set("topD", it) }
+            if (e.optString("top", "pierre") != "bille") { Label("Pierre de la tête"); Chips(listOf("diamant", "saphir", "rubis", "emeraude").map { it to cat.gem(it).name }, e.optString("topGem", r.str("gem", "diamant"))) { set("topGem", it) } }
+            ValueSlider("Longueur de la liaison", e.optDouble("len", 8.0), 2.0..30.0, "mm", 1, step = 0.5) { set("len", it) }
+            ValueSlider("Épaisseur du fil", e.optDouble("wire", 0.8), 0.6..1.2, "mm Ø", step = 0.05) { set("wire", it) }
+        }
+    }
+    Text("Vendues par paire : le rapport et le PDF comptent deux boucles.", color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(top = 6.dp))
+}
+
+/** Créole ornée : breloque suspendue (anneau + petite pierre en serti clos) en bas de la créole. */
+@Composable
+internal fun CharmPanel(m: EditorModel, cat: Catalog) {
+    val r = m.ring; val c = r.json().optJSONObject("charm") ?: JSONObject()
+    fun set(key: String, v: Any?) = m.edit(r.with("charm", JSONObject(c.toString()).put(key, v)))
+    Label("Créole ornée")
+    Toggle("Breloque suspendue", c.optBoolean("on"), "Anneau et petite pierre en serti clos en bas de la créole") { set("on", it) }
+    if (c.optBoolean("on")) {
+        ValueSlider("Ø de la pierre", c.optDouble("d", 4.0), 2.0..8.0, "mm", 1, step = 0.1) { set("d", it) }
+        Chips(listOf("diamant", "saphir", "rubis", "emeraude").map { it to cat.gem(it).name }, c.optString("gem", "diamant")) { set("gem", it) }
+    }
+    Text("Pierres tout autour : « Pavé automatique » ci-dessous, ou pierres d’ornement posées une à une.", color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
 }
 
 // ---------------- Ma bibliothèque (lot 5) ----------------

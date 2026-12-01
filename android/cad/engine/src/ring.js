@@ -360,8 +360,8 @@ export function buildRing(cfg0, mats) {
   const branches = { fendu: [-1, 1], torsade: [-1, 1], double: [-1, 1], tresse: [-1, 0, 1], infini: [-1, 1], 'criss-cross': [-1, 1] }[style] || [0];
   // tension : le corps s'ouvre et ses deux bouts montent pincer la pierre au rondiste
   const tens = style === 'tension' ? (() => { const hw = Math.min(G.outline[16].x, -G.outline[48].x) - 0.1; return { th: Math.atan2(hw, G.headY), rEnd: Math.hypot(G.headY, hw) }; })() : null;
-  const shank = [], pendant = cfg.jewel === 'pendentif', drawn = cfg.jewel === 'dessin', D = cfg.drawing || {};
-  for (const sgn of pendant || drawn ? [] : branches) {   // dessin à plat : le métal vient des tracés (plus bas)   // pendentif : pas de corps, une bélière à la place (plus bas)
+  const shank = [], pendant = cfg.jewel === 'pendentif', drawn = cfg.jewel === 'dessin', D = cfg.drawing || {}, earring = cfg.jewel === 'boucle';
+  for (const sgn of pendant || drawn || earring ? [] : branches) {   // dessin à plat : le métal vient des tracés (plus bas)   // pendentif : pas de corps, une bélière à la place (plus bas)
     const f = (th0) => {
       const th = Math.atan2(Math.sin(th0), Math.cos(th0));   // angle ramené dans ]-π, π] (corps ouvert en tension)
       const u = 1 - Math.abs(th) / Math.PI, at = Math.abs(th);
@@ -529,6 +529,57 @@ export function buildRing(cfg0, mats) {
       default: { attach(ringC + R); bail(torusX(R, rb, ringC)); }   // anneau classique en travers
     }
     target = group;
+  }
+  // ---------- Boucles d'oreilles (phase 3, 01/12/2026 : puces, dormeuses, pendantes ; créole ornée plus bas) ----------
+  // Repère du pendentif : face vers +Y, haut vers −Z. Le chaton (pierre au choix) est la pièce principale ; l'attache se soude
+  // au cadre (rail bas pour la tige d'une puce, haut du cadre pour un crochet ou une pendante). Une paire : quantité 2.
+  if (earring && cfg.stage >= ST.shank) {
+    const Eo = cfg.earring || {}, type = Eo.type || 'puce', wr = Math.max(0.35, (Eo.wire || 0.8) / 2);
+    target = head;
+    const L = v => v.clone().sub(G.off), fit = (mesh, name) => add(mesh, ST.shank, 'metal', name, 'shank:attache');
+    // haut du cadre (comme la bélière d'un pendentif)
+    let zA, yA;
+    if (G.halos.length) { const h = G.halos[G.halos.length - 1]; zA = Math.min(...h.ring.map(p => p.z)) - G.haloTube * 0.4; yA = h.frameY; }
+    else if (G.bezel) { zA = Math.min(...G.outline.map(p => p.z)) - G.e * 0.5; yA = G.headY - 0.25; }
+    else { zA = Math.min(...G.outline.map(p => p.z)) * 0.82 * (cfg.head?.top || 1); yA = G.railY; }
+    const A = new THREE.Vector3(0, yA, zA).add(G.off);
+    const studPost = (cx, cz, yTop, label, padR = Math.max(1, G.lowR + 0.45)) => {   // tige Ø 0,8 × 11 mm sur une pastille soudée (poussette du commerce)
+      const pad = new THREE.Mesh(new THREE.CylinderGeometry(padR, padR, 0.5, 32), metal); pad.position.set(cx, yTop - 0.15, cz); fit(pad, 'Pastille de la tige');
+      fit(rod(new THREE.Vector3(cx, yTop - 0.3, cz), new THREE.Vector3(cx, yTop - 11, cz), 0.4, metal), label || 'Tige de puce');
+    };
+    if (type === 'puce') studPost(0, 0, G.lowY, 'Tige de puce');
+    else if (type === 'dormeuse') {                      // crochet (dormeuse) : monte au-dessus de la pierre, passe derrière l'oreille, redescend
+      const h = Math.max(6, Eo.hook || 12), pts = [];
+      for (let i = 0; i <= 40; i++) {
+        const u = i / 40;
+        const yz = u < 0.35 ? [0, -h * 0.6 * (u / 0.35)] : u < 0.7 ? (() => { const a = (u - 0.35) / 0.35 * Math.PI; return [-(1 - Math.cos(a)) * 3, -h * 0.6 - Math.sin(a) * 3]; })() : [-6, -h * 0.6 + (u - 0.7) / 0.3 * h * 0.9];
+        pts.push(L(new THREE.Vector3(0, A.y + yz[0], A.z + 0.3 + yz[1])));
+      }
+      fit(tube(pts, wr, metal), 'Crochet de dormeuse');
+      if (Eo.lever) fit(rod(pts[40], pts[24], wr * 0.8, metal), 'Fermoir de dormeuse');
+    } else if (type === 'pendante') {                    // tête (bille ou petite pierre en serti clos) + liaison + pierre principale suspendue
+      const len = Math.max(2, Eo.len ?? 8), topD = Math.max(2, Eo.topD ?? 3.5), zTop = A.z - len - topD / 2;
+      const Tc = new THREE.Vector3(0, A.y, zTop);
+      if ((Eo.top || 'pierre') === 'bille') fit(ball(L(Tc), topD / 2, metal), 'Bille');
+      else {                                             // petite pierre en serti clos, face vers +Y
+        const cup = new THREE.Mesh(new THREE.CylinderGeometry(topD / 2 + 0.35, topD / 2 * 0.7, topD * 0.55, 32), metal); cup.position.copy(L(Tc)).add(new THREE.Vector3(0, -topD * 0.2, 0)); fit(cup, 'Serti clos de la tête');
+        const st = mats.stone(roundGeo(topD), gemById(Eo.topGem || cfg.gem), topD); st.position.copy(L(Tc)).add(new THREE.Vector3(0, topD * 0.1, 0));
+        add(st, ST.shank, 'gem', 'Pierre de la tête', 'topstone'); stones.push(topD);
+      }
+      fit(rod(L(new THREE.Vector3(0, A.y, zTop + topD / 2 - 0.2)), L(A), Math.max(0.45, wr), metal), 'Liaison');
+      studPost(0, zTop - G.off.z, A.y - topD * 0.45, 'Tige de puce', Math.max(0.8, topD * 0.3));
+    }
+    target = group;
+  }
+  // créole ornée : breloque suspendue en bas de la créole (anneau + petite pierre en serti clos)
+  if (cfg.jewel === 'creole' && cfg.charm?.on && shank.length && cfg.stage >= ST.motif) {
+    const C = cfg.charm, d = Math.max(2, C.d ?? 4), f = shank[0], p = f(Math.PI), yb = (p.dy || 0) - (p.r + p.b), rj = Math.max(1, d * 0.35);
+    const jc = new THREE.Vector3(0, yb - rj + 0.2, p.z);
+    add(new THREE.Mesh(new THREE.TorusGeometry(rj, 0.35, 12, 36).translate(jc.x, jc.y, jc.z), metal), ST.motif, 'metal', 'Anneau de la breloque', 'charm');
+    const c = new THREE.Vector3(0, jc.y - rj - d / 2 - 0.1, p.z);
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(d / 2 + 0.35, d / 2 * 0.7, d * 0.55, 32).rotateX(Math.PI / 2), metal); cup.position.copy(c).add(new THREE.Vector3(0, 0, -d * 0.2)); add(cup, ST.motif, 'metal', 'Serti de la breloque', 'charm');
+    const st = mats.stone(roundGeo(d), gemById(C.gem || cfg.gem), d); st.position.copy(c).add(new THREE.Vector3(0, 0, d * 0.1)); st.rotation.x = Math.PI / 2;
+    add(st, ST.motif, 'gem', 'Pierre de la breloque', 'charmstone'); stones.push(d);
   }
   const surf = (f, th) => { const p = f(th), n = new THREE.Vector3(Math.sin(th), Math.cos(th), 0); return { p, n, top: n.clone().multiplyScalar(p.r + p.b).add(new THREE.Vector3(p.dx, p.dy, p.z)) }; };
 

@@ -48,7 +48,7 @@ class Ring(private val o: JSONObject = JSONObject()) {
     val mode: String get() = str("mode", "bague")
     /** Bijou (lot 4) : bague, jonc, créole ou pendentif ; jonc et créole se dessinent en création libre. */
     val jewel: String get() = str("jewel", "bague")
-    val stageNames: List<String> get() = when (jewel) { "pendentif" -> listOf("Chaton", "Bélière", "Décor"); "dessin" -> listOf("Dessin", "Attache", "Décor"); else -> stageNames(mode) }
+    val stageNames: List<String> get() = when (jewel) { "pendentif" -> listOf("Chaton", "Bélière", "Décor"); "dessin" -> listOf("Dessin", "Attache", "Décor"); "boucle" -> listOf("Chaton", "Attache", "Décor"); else -> stageNames(mode) }
 
     /**
      * Taille selon le bijou (demande de Sébastien, 01/12/2026 : pas de « tour de doigt » sur un pendentif) :
@@ -59,7 +59,7 @@ class Ring(private val o: JSONObject = JSONObject()) {
         fun f(v: Double, d: Int = 1) = String.format(java.util.Locale.FRANCE, "%.${d}f", v)
         val size = num("size", 54.0); val d = num("innerD", 60.0)
         return when (jewel) {
-            "pendentif" -> null
+            "pendentif", "boucle", "dessin" -> null
             "jonc" -> Triple("Diamètre intérieur", "${f(d)} mm (tour de poignet ≈ ${f(d * PI, 0)} mm)", "Ø int. ${f(d)} mm")
             "creole" -> Triple("Diamètre intérieur", "${f(d)} mm (une paire)", "Ø int. ${f(d)} mm")
             else -> Triple("Tour de doigt", "${f(size)} (Ø intérieur ${f(RingSizes.diameterMm(size), 2)} mm · US ${RingSizes.usLabel(size)} · UK ${RingSizes.uk(size)})", "tour de doigt ${f(size)}")
@@ -124,9 +124,11 @@ class Ring(private val o: JSONObject = JSONObject()) {
         fun hoop() = free().with("jewel", "creole").with("innerD", 16.0).with("shankStyle", "droit").with("profile", "rond")
         /** Mode Dessin (01/12/2026) : bijou à plat né des tracés au stylet ; le métal est construit par engine/src/draw.js. */
         fun drawing() = free().with("jewel", "dessin").with("noHead", true).with("drawing", JSONObject().put("strokes", JSONArray()).put("profile", "rond").put("thick", 1.0).put("use", "pendentif").put("w", 1.0))
+        /** Boucles d'oreilles (phase 3, 01/12/2026) : chaton + attache (puce, dormeuse, pendante) ; vendues par paire. */
+        fun earring() = default().with("jewel", "boucle").with("halo", 0).with("pave", false).with("center", 5.0).with("earring", JSONObject().put("type", "puce"))
         fun pendant() = default().with("jewel", "pendentif").with("halo", 1).with("pave", false).with("cut", "poire").with("gem", "saphir").with("center", 8.0)
         val CREATIONS: List<Triple<String, String, Ring>> by lazy { listOf(Triple("libre", "Création libre", free()), Triple("chevaliere", "Chevalière", signet()),
-            Triple("pendentif", "Pendentif", pendant()), Triple("jonc", "Jonc ou bracelet", bangle()), Triple("creole", "Créole (boucle)", hoop()), Triple("dessin", "Dessin", drawing())) }
+            Triple("pendentif", "Pendentif", pendant()), Triple("jonc", "Jonc ou bracelet", bangle()), Triple("creole", "Créole (boucle)", hoop()), Triple("boucle", "Boucles d’oreilles", earring()), Triple("dessin", "Dessin", drawing())) }
 
         fun side(th: Double, d: Double, label: String): JSONObject = JSONObject().put("th", th).put("d", d).put("label", label).put("cut", "rond")
     }

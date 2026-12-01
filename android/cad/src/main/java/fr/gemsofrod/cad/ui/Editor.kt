@@ -365,7 +365,7 @@ private fun ToolRail(tool: String, modifier: Modifier, onTool: (String) -> Unit)
 @Composable
 private fun InfoLine(m: EditorModel, s: EngineState, modifier: Modifier) {
     val r = m.ring; val size = r.num("size", 54.0)
-    val ring = r.sizeInfo?.let { if (r.jewel == "bague") "Tour de doigt ${fmt(size, 1)} · Ø int. ${fmt(RingSizes.diameterMm(size))} mm" else it.third.replaceFirstChar { c -> c.uppercase() } } ?: "Bélière ${bailLabelUi(r)} · ouverture ${fmt(r.numAt("bail.size", 4.4))} mm"
+    val ring = r.sizeInfo?.let { if (r.jewel == "bague") "Tour de doigt ${fmt(size, 1)} · Ø int. ${fmt(RingSizes.diameterMm(size))} mm" else it.third.replaceFirstChar { c -> c.uppercase() } } ?: if (r.jewel == "boucle") "Boucles d’oreilles · la paire" else if (r.jewel == "dessin") "Dessin à plat" else "Bélière ${bailLabelUi(r)} · ouverture ${fmt(r.numAt("bail.size", 4.4))} mm"
     val stones = s.stones.entries.sortedByDescending { it.key }.joinToString(" · ") { "${it.value} × ${fmt(it.key)} mm" }.ifEmpty { "aucune pierre" }
     val text = when (r.mode to m.stage) {
         "chevaliere" to 1 -> "Plateau ${fmt(r.numAt("signet.w", 11.0), 1)} × ${fmt(if ((r.at("signet.shape") as? String) in listOf("rond", "carre")) r.numAt("signet.w", 11.0) else r.numAt("signet.l", 13.0), 1)} mm · hauteur ${fmt(r.numAt("signet.h", 2.4), 1)} mm"

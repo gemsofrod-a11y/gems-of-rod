@@ -507,7 +507,10 @@ annuler/rétablir) → `jewel: 'dessin'` + `cfg.drawing` ; le moteur (`engine/sr
 fait des fils ronds (tubes) ou plats (contour extrudé, manifold) et des plaques ; étapes Dessin / Attache (pendentif avec
 toute la gamme de bélières, tige de puce, broche, motif seul) / Décor (gravures « Partout ») ; et sur une bague, outil
 **Dessiner** de l'atelier : le trait suit le métal (lancer de rayons) et devient un élément `fil` soudé à la surface.
-Suite prévue (Sébastien a tout choisi, 01/12/2026) : boucles d'oreilles (puces, dormeuses, pendantes, créoles ornées),
+**Boucles d'oreilles** (phase 3, 01/12/2026) : `jewel: 'boucle'` +
+`cfg.earring` (`type` puce / dormeuse / pendante, crochet `hook`, fermoir `lever`, tête `top` pierre ou bille, `topD`, liaison
+`len`, fil `wire`) — chaton au choix, attache soudée, vendues par paire (PDF : quantité 2) ; créole ornée : breloque
+`cfg.charm` (anneau + pierre en serti clos) et pavé. Suite prévue (Sébastien a tout choisi, 01/12/2026) :
 bracelets (jonc ouvert/manchette, tennis, jonc décoré, gourmette), pendentifs (pierres libres, cadres, médaille, motifs).
 
 ---

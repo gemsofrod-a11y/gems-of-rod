@@ -212,6 +212,10 @@ for (const [lb, E] of [['plateau', {}], ['flanc', { th: 1.25 }], ['côté de la 
     return near ? null : 'calque loin du métal';
   });
 }
+// Boucles d'oreilles (phase 3, 01/12/2026) : puce, dormeuse, pendante (tête pierre ou bille) ; créole avec breloque
+for (const type of ['puce', 'dormeuse', 'pendante']) for (const [lb, c] of [['griffes', { halo: 0 }], ['serti clos', { setting: 'clos', cut: 'ovale', halo: 0 }], ['halo poire', { halo: 1, cut: 'poire' }], ['cœur', { cut: 'coeur', halo: 0 }]])
+  for (const extra of [{}, { top: 'bille', lever: true, len: 14 }]) { nFab++; run(`boucle ${type} · ${lb}${extra.top ? ' · bille/levier' : ''}`, { jewel: 'boucle', center: 5, pave: false, ...c, earring: { type, ...extra } }, true, true); }
+for (const d of [3, 5]) { nFab++; run(`créole ornée · breloque Ø ${d}`, { mode: 'libre', jewel: 'creole', innerD: 16, shankStyle: 'droit', profile: 'rond', halo: 0, pave: true, charm: { on: true, d } }, true, true); }
 // Mode Dessin (01/12/2026) : tracés → fils ronds ou plats, plaques, attaches (bélière, tige de puce, broche) ;
 // fil dessiné au doigt sur une bague, soudé à la surface ; tout reste relié et le métal sort en un seul morceau
 {
