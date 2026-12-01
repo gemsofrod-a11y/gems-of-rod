@@ -510,8 +510,10 @@ toute la gamme de bélières, tige de puce, broche, motif seul) / Décor (gravur
 **Boucles d'oreilles** (phase 3, 01/12/2026) : `jewel: 'boucle'` +
 `cfg.earring` (`type` puce / dormeuse / pendante, crochet `hook`, fermoir `lever`, tête `top` pierre ou bille, `topD`, liaison
 `len`, fil `wire`) — chaton au choix, attache soudée, vendues par paire (PDF : quantité 2) ; créole ornée : breloque
-`cfg.charm` (anneau + pierre en serti clos) et pavé. Suite prévue (Sébastien a tout choisi, 01/12/2026) :
-bracelets (jonc ouvert/manchette, tennis, jonc décoré, gourmette), pendentifs (pierres libres, cadres, médaille, motifs).
+`cfg.charm` (anneau + pierre en serti clos) et pavé. **Bracelets** (phase 4, 01/12/2026) : `cfg.bracelet.type`
+jonc / ouvert (têtes billes ou pierres) / manchette (`width`, ouverture `gap`) / tennis (paniers à 4 griffes fusionnés par
+manifold) / gourmette (mailles soudées + plaque gravable) ; jonc décoré partout : `repeat` d'un élément tout autour.
+Suite prévue (Sébastien a tout choisi, 01/12/2026) : pendentifs (pierres libres, cadres, médaille, motifs).
 
 ---
 

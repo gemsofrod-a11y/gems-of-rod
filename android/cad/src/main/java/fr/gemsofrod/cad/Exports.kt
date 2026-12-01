@@ -94,6 +94,7 @@ object Exports {
         else if (r.jewel == "pendentif") rows += Triple("Bélière", "${bailLabel(r)} · ouverture ${fmtFr(r.numAt("bail.size", 4.4))} mm · épaisseur ${fmtFr(r.numAt("bail.thick", 1.2))} mm", "1")
         else rows += Triple(if (r.jewel == "bague") "Corps" else "Anneau", "${catalog.label(catalog.shanks, r.str("shankStyle", "fendu"))}, profil ${catalog.label(catalog.profiles, r.str("profile", "confort")).lowercase()} · largeur ${fmtFr(r.num("topW", 1.7))} → ${fmtFr(r.num("bottomW", 2.2))} mm · épaisseur ${fmtFr(r.num("topT", 1.5))} → ${fmtFr(r.num("bottomT", 1.8))} mm", if (r.jewel == "creole") "2" else "1")
         r.sizeInfo?.let { rows += Triple(it.first, it.second, "") }
+        if (r.jewel == "jonc") rows += Triple("Modèle de bracelet", braceletLabel(r), "1")
         if (r.mode == "bague") rows += Triple("Pierre centrale", "${catalog.gem(r.str("gem", "diamant")).name}, ${catalog.cut(r.str("cut", "rond")).label.lowercase()} ${fmtFr(r.num("center", 6.5))} mm · ${catalog.label(catalog.settings, r.str("setting", "griffes")).lowercase()}${own(r.at("head.metal") as? String)}", if (r.jewel == "boucle") "2" else "1")
         if (r.mode == "chevaliere") rows += Triple("Plateau", catalog.summary(r).removePrefix("Chevalière, "), "1")
         r.sides.forEachIndexed { i, s ->
@@ -152,3 +153,8 @@ internal fun bailLabel(r: Ring): String = fr.gemsofrod.cad.ui.BAILS.firstOrNull 
 
 /** Attache d'une boucle d'oreille lisible (PDF). */
 internal fun earringLabel(r: Ring): String = when ((r.at("earring.type") as? String) ?: "puce") { "dormeuse" -> "Dormeuse (crochet)"; "pendante" -> "Pendante (tête + pierre suspendue)"; else -> "Puce (tige et poussette)" } + " · la paire"
+
+/** Modèle de bracelet lisible (PDF). */
+internal fun braceletLabel(r: Ring): String = when ((r.at("bracelet.type") as? String) ?: "jonc") {
+    "ouvert" -> "Jonc ouvert à têtes"; "manchette" -> "Manchette"; "tennis" -> "Bracelet tennis (pierres en paniers à 4 griffes)"; "gourmette" -> "Gourmette à plaque gravable"; else -> "Jonc fermé"
+}

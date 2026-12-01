@@ -63,7 +63,7 @@ internal fun StagePanel(m: EditorModel, cat: Catalog, state: EngineState, onPick
         "chevaliere" to 1 -> PlateauPanel(m, cat)
         "chevaliere" to 2 -> { SignetBody(m, cat); CorpsPanel(m, cat, onPicker, withSides = false, state = state) }
         "chevaliere" to 3 -> { FacePanel(m, cat, onPicker); EngravePanel(m, cat, onPicker); OrnamentStones(m, cat, onPicker); ElementsPanel(m, cat, withChatons = false, onPicker) }
-        "libre" to 1 -> { Text("Commencez par l’anneau : style, profil, tour de doigt. Les éléments se posent dessus à l’étape suivante.", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp)); CorpsPanel(m, cat, onPicker, withSides = false, state = state) }
+        "libre" to 1 -> if (m.ring.jewel == "jonc") BraceletPanel(m, cat, onPicker, state) else { Text("Commencez par l’anneau : style, profil, tour de doigt. Les éléments se posent dessus à l’étape suivante.", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp)); CorpsPanel(m, cat, onPicker, withSides = false, state = state) }
         "libre" to 2 -> ElementsPanel(m, cat, withChatons = true, onPicker)
         "libre" to 3 -> { if (m.ring.jewel == "creole") CharmPanel(m, cat); OrnamentStones(m, cat, onPicker); EngravePanel(m, cat, onPicker); Label("Pavé automatique (facultatif)"); DecorPanel(m, cat, onPicker) }
         "bague" to 1 -> ChatonPanel(m, cat, state, onPicker)
@@ -210,6 +210,7 @@ internal fun ElementEditor(m: EditorModel, cat: Catalog, onPicker: (String) -> U
     val mo = cat.motif(e.optString("type"))
     ElementLook(m, cat, k)                               // miroir et métal en haut : visibles sans faire défiler
     PlateOrRing(m, k)
+    if (m.ring.mode == "libre") ValueSlider("Répéter tout autour", e.num("repeat", 1.0), 1.0..24.0, "fois", 0, if (e.num("repeat", 1.0) > 1) "copies réparties sur tout le tour (jonc décoré partout)" else null, step = 1.0) { m.edit(m.ring.withElement(k, "repeat", if (it <= 1.0) null else it.toInt())) }
     if (isStoneMotif(mo.id)) {                           // pierre d'ornement : la pierre d'abord
         val ctx = LocalContext.current; val g = cat.gem(e.optString("gem", "diamant"))
         PickRow("Pierre", g.name, Thumbs.get(ctx, "gems", g.id)) { onPicker("elemGem:$k") }
@@ -523,6 +524,46 @@ internal fun CharmPanel(m: EditorModel, cat: Catalog) {
         Chips(listOf("diamant", "saphir", "rubis", "emeraude").map { it to cat.gem(it).name }, c.optString("gem", "diamant")) { set("gem", it) }
     }
     Text("Pierres tout autour : « Pavé automatique » ci-dessous, ou pierres d’ornement posées une à une.", color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
+}
+
+/** Bracelets (phase 4, 01/12/2026, demande de Sébastien) : jonc, jonc ouvert à têtes, manchette, tennis, gourmette. */
+@Composable
+internal fun BraceletPanel(m: EditorModel, cat: Catalog, onPicker: (String) -> Unit, state: EngineState) {
+    val r = m.ring; val b = r.json().optJSONObject("bracelet") ?: JSONObject(); val type = b.optString("type", "jonc")
+    fun set(key: String, v: Any?) = m.edit(r.with("bracelet", JSONObject(b.toString()).also { if (v == null) it.remove(key) else it.put(key, v) }))
+    Label("Modèle de bracelet")
+    Chips(listOf("jonc" to "Jonc", "ouvert" to "Jonc ouvert", "manchette" to "Manchette", "tennis" to "Tennis", "gourmette" to "Gourmette"), type) { v ->
+        var n = r.with("bracelet", JSONObject(b.toString()).put("type", v))
+        if (v == "manchette" && r.str("profile", "confort") == "confort") n = n.with("profile", "plat")
+        m.edit(n)
+    }
+    Text(when (type) {
+        "ouvert" -> "Jonc ouvert en haut, les deux têtes face à face : billes ou pierres en serti clos."
+        "manchette" -> "Bande large ouverte dessous pour passer le poignet ; gravures et pierres à poser ensuite."
+        "tennis" -> "Rang de pierres en paniers à 4 griffes tout autour du poignet."
+        "gourmette" -> "Mailles gourmette soudées et plaque gravable en haut (gravure « Partout » à l’étape Décor)."
+        else -> "Jonc fermé : style, profil et diamètre ci-dessous ; motifs et pierres tout autour à l’étape suivante."
+    }, color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
+    ValueSlider("Diamètre intérieur", r.num("innerD", 60.0), 50.0..75.0, "mm", 1, "tour de poignet ≈ ${fmt(r.num("innerD", 60.0) * Math.PI, 0)} mm", step = 0.5) { m.edit(r.with("innerD", it)) }
+    when (type) {
+        "ouvert", "manchette" -> {
+            ValueSlider("Ouverture", b.optDouble("gap", 25.0), 8.0..45.0, "mm", 0, step = 1.0) { set("gap", it) }
+            if (type == "manchette") ValueSlider("Largeur de la manchette", b.optDouble("width", 22.0), 6.0..45.0, "mm", 1, step = 0.5) { set("width", it) }
+            Label("Têtes"); Chips(listOf("bille" to "Billes", "pierre" to "Pierres", "aucun" to "Sans"), b.optString("ends", if (type == "ouvert") "bille" else "aucun")) { set("ends", it) }
+            if (b.optString("ends", if (type == "ouvert") "bille" else "aucun") != "aucun") ValueSlider("Ø des têtes", b.optDouble("endD", 6.0), 3.0..14.0, "mm", 1, step = 0.1) { set("endD", it) }
+            if (b.optString("ends") == "pierre") Chips(listOf("diamant", "saphir", "rubis", "emeraude").map { it to cat.gem(it).name }, b.optString("endGem", "diamant")) { set("endGem", it) }
+        }
+        "tennis" -> {
+            ValueSlider("Ø des pierres", b.optDouble("stone", 2.5), 1.5..6.0, "mm", 2, "${fmt(carats(b.optDouble("stone", 2.5)), 3)} ct / pierre", step = 0.05) { set("stone", it) }
+            Chips(listOf("diamant", "saphir", "rubis", "emeraude").map { it to cat.gem(it).name }, b.optString("gem", "diamant")) { set("gem", it) }
+        }
+        "gourmette" -> {
+            ValueSlider("Épaisseur des mailles", b.optDouble("wire", 1.2), 0.6..2.5, "mm", step = 0.05) { set("wire", it) }
+            ValueSlider("Longueur de la plaque", b.optDouble("plateL", 30.0), 12.0..60.0, "mm", 0, step = 1.0) { set("plateL", it) }
+            ValueSlider("Largeur de la plaque", b.optDouble("plateW", 8.0), 5.0..20.0, "mm", 1, step = 0.5) { set("plateW", it) }
+        }
+    }
+    if (type == "jonc" || type == "ouvert" || type == "manchette") { Gap(4); CorpsPanel(m, cat, onPicker, withSides = false, state = state) }
 }
 
 // ---------------- Ma bibliothèque (lot 5) ----------------

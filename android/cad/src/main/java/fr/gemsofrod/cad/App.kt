@@ -344,6 +344,11 @@ private fun demoProject(d: String): Project {
         // phase 3 (01/12/2026) : boucles d'oreilles pendantes, créole ornée d'une breloque
         "boucle" -> Ring.earring().with("halo", 1).with("cut", "poire").with("gem", "emeraude").with("center", 6.0).with("earring", org.json.JSONObject().put("type", "pendante").put("len", 8.0))
         "creole-ornee" -> Ring.hoop().with("pave", true).with("charm", org.json.JSONObject().put("on", true).put("d", 4.0).put("gem", "saphir"))
+        // phase 4 (01/12/2026) : bracelets
+        "tennis" -> Ring.bangle().with("bracelet", org.json.JSONObject().put("type", "tennis").put("stone", 3.0))
+        "gourmette" -> Ring.bangle().with("bracelet", org.json.JSONObject().put("type", "gourmette"))
+        "manchette" -> Ring.bangle().with("profile", "plat").with("bracelet", org.json.JSONObject().put("type", "manchette").put("gap", 30.0).put("width", 24.0))
+        "jonc-ouvert" -> Ring.bangle().with("bracelet", org.json.JSONObject().put("type", "ouvert").put("ends", "pierre").put("endGem", "rubis"))
         "pendentif" -> Ring.pendant()
         "belieres" -> Ring.pendant().with("bail.type", "pavee")
         "jonc" -> Ring.bangle().withElements(listOf(org.json.JSONObject().put("type", "gravure").put("pattern", "voronoi").put("label", "Voronoï").put("on", "anneau").put("th", 0.0).put("size", 7.0).put("stretch", 0.6).put("through", true).put("engraved", true)))

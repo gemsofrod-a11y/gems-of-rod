@@ -216,6 +216,15 @@ for (const [lb, E] of [['plateau', {}], ['flanc', { th: 1.25 }], ['côté de la 
 for (const type of ['puce', 'dormeuse', 'pendante']) for (const [lb, c] of [['griffes', { halo: 0 }], ['serti clos', { setting: 'clos', cut: 'ovale', halo: 0 }], ['halo poire', { halo: 1, cut: 'poire' }], ['cœur', { cut: 'coeur', halo: 0 }]])
   for (const extra of [{}, { top: 'bille', lever: true, len: 14 }]) { nFab++; run(`boucle ${type} · ${lb}${extra.top ? ' · bille/levier' : ''}`, { jewel: 'boucle', center: 5, pave: false, ...c, earring: { type, ...extra } }, true, true); }
 for (const d of [3, 5]) { nFab++; run(`créole ornée · breloque Ø ${d}`, { mode: 'libre', jewel: 'creole', innerD: 16, shankStyle: 'droit', profile: 'rond', halo: 0, pave: true, charm: { on: true, d } }, true, true); }
+// Bracelets (phase 4, 01/12/2026) : jonc ouvert (billes, pierres), manchette, tennis, gourmette, jonc décoré partout
+{
+  const base = { mode: 'libre', jewel: 'jonc', innerD: 60, shankStyle: 'bombe', halo: 0, pave: false, bottomW: 3, topW: 2.4, bottomT: 2, topT: 2.2 };
+  for (const [lb, extra] of [['jonc ouvert · billes', { bracelet: { type: 'ouvert' } }], ['jonc ouvert · pierres', { bracelet: { type: 'ouvert', ends: 'pierre', endGem: 'rubis' } }],
+    ['manchette', { profile: 'plat', bracelet: { type: 'manchette', gap: 30, width: 24 } }], ['manchette · têtes billes', { profile: 'plat', bracelet: { type: 'manchette', gap: 20, ends: 'bille' } }],
+    ['tennis Ø 2,5', { bracelet: { type: 'tennis', stone: 2.5 } }], ['tennis Ø 4', { bracelet: { type: 'tennis', stone: 4 } }],
+    ['gourmette', { bracelet: { type: 'gourmette' } }], ['gourmette fine', { bracelet: { type: 'gourmette', wire: 0.7, plateL: 20 } }],
+    ['jonc décoré ×10', { elements: [{ type: 'fleur', th: 0, repeat: 10 }] }]]) { nFab++; run(`bracelet ${lb}`, { ...base, ...extra }, true, true); }
+}
 // Mode Dessin (01/12/2026) : tracés → fils ronds ou plats, plaques, attaches (bélière, tige de puce, broche) ;
 // fil dessiné au doigt sur une bague, soudé à la surface ; tout reste relié et le métal sort en un seul morceau
 {
