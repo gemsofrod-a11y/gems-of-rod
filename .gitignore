@@ -12,3 +12,12 @@ backend/credentials.json
 backend/token.json
 backend/var/
 backend/.env
+
+# Skills réseaux sociaux (Charlie Hills) : profils de voix et sorties personnelles,
+# jamais versionnés (le dépôt est public)
+/about-me.md
+/voice.md
+/newsletter-voice.md
+/content-matrix-*.md
+/outputs/post-scorer/
+/outputs/reels/

@@ -556,3 +556,21 @@ demande explicite de Sébastien. Voir `docs/trading/README.md`.
 Analyses de graphiques de l'or demandées par Sébastien : suivre
 `docs/trading/methode.md` (ses règles, écrites le 05/10/2026) ; ne jamais y
 versionner ses trades réels (le dépôt est public).
+
+---
+
+## Skills réseaux sociaux (Charlie Hills) — `.claude/skills/`
+
+Installées le 05/12/2026 à la demande de Sébastien : les 17 skills publiques de
+`charlie947/social-media-skills` (licence MIT, commit `10ca79c`, relues avant
+installation : uniquement des instructions markdown, aucun script).
+`voice-builder` (à lancer en premier : « build my voice »), `newsletter-voice`,
+`post-writer`, `post-formatter`, `hook-generator`, `content-matrix`,
+`niche-research`, `graphic-designer`, `gemini-infographic`, `gemini-carousel`,
+`quote-post`, `pinned-comment`, `post-scorer`, `profile-optimizer`,
+`analytics-dashboard`, `reels-scripting`, `youtube-thumbnail`. Pensées pour
+LinkedIn et en anglais : pour Gems of Rod, rédiger en français et dans la voix
+de la maison (section « Voix de marque » ci-dessus). Les fichiers qu'elles
+créent (`about-me.md`, `voice.md`, `newsletter-voice.md`, `outputs/…`) sont
+exclus par `.gitignore` : ne jamais les versionner, le dépôt est public. Le
+système privé payant « AI OS for LinkedIn » de Charlie Hills n'est pas inclus.
