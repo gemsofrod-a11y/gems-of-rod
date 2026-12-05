@@ -48,7 +48,7 @@ class Ring(private val o: JSONObject = JSONObject()) {
     val mode: String get() = str("mode", "bague")
     /** Bijou (lot 4) : bague, jonc, créole ou pendentif ; jonc et créole se dessinent en création libre. */
     val jewel: String get() = str("jewel", "bague")
-    val stageNames: List<String> get() = when (jewel) { "pendentif" -> listOf("Chaton", "Bélière", "Décor"); "dessin" -> listOf("Dessin", "Attache", "Décor"); "boucle" -> listOf("Chaton", "Attache", "Décor"); else -> stageNames(mode) }
+    val stageNames: List<String> get() = when (jewel) { "collier" -> listOf("Rangs de perles", "Festons et pampilles", "Pièce centrale et breloques"); "pendentif" -> listOf("Chaton", "Bélière", "Décor"); "dessin" -> listOf("Dessin", "Attache", "Décor"); "boucle" -> listOf("Chaton", "Attache", "Décor"); else -> stageNames(mode) }
 
     /**
      * Taille selon le bijou (demande de Sébastien, 01/12/2026 : pas de « tour de doigt » sur un pendentif) :
@@ -60,6 +60,7 @@ class Ring(private val o: JSONObject = JSONObject()) {
         val size = num("size", 54.0); val d = num("innerD", 60.0)
         return when (jewel) {
             "pendentif", "boucle", "dessin" -> null
+            "collier" -> (at("necklace.rows") as? JSONArray)?.optJSONObject(0)?.optInt("length", 420)?.let { Triple("Longueur", "$it mm, fermoir compris", "$it mm") }
             "jonc" -> Triple("Diamètre intérieur", "${f(d)} mm (tour de poignet ≈ ${f(d * PI, 0)} mm)", "Ø int. ${f(d)} mm")
             "creole" -> Triple("Diamètre intérieur", "${f(d)} mm (une paire)", "Ø int. ${f(d)} mm")
             else -> Triple("Tour de doigt", "${f(size)} (Ø intérieur ${f(RingSizes.diameterMm(size), 2)} mm · US ${RingSizes.usLabel(size)} · UK ${RingSizes.uk(size)})", "tour de doigt ${f(size)}")
@@ -127,8 +128,19 @@ class Ring(private val o: JSONObject = JSONObject()) {
         /** Boucles d'oreilles (phase 3, 01/12/2026) : chaton + attache (puce, dormeuse, pendante) ; vendues par paire. */
         fun earring() = default().with("jewel", "boucle").with("halo", 0).with("pave", false).with("center", 5.0).with("earring", JSONObject().put("type", "puce"))
         fun pendant() = default().with("jewel", "pendentif").with("halo", 1).with("pave", false).with("cut", "poire").with("gem", "saphir").with("center", 8.0)
+        /**
+         * Collier monté (05/12/2026, demande de Sébastien d'après des colliers de créatrice) : rangs de perles de pierre
+         * sur clous à œil, festons, pampilles, cabochon serti ou breloque. Lu par engine/src/necklace.js (cfg.necklace).
+         */
+        fun necklace() = Ring(JSONObject().put("jewel", "collier").put("metal", "acier-dore").put("necklace", JSONObject("""{
+            "rows":[{"type":"chapelet","length":420,"front":0.62,"chain":"forcat","spacer":false,"step":14,
+              "pattern":[{"gem":"perle","d":6,"shape":"ronde"},{"gem":"cornaline","d":6,"shape":"ronde"}]}],
+            "swags":{"count":4,"drop":12,"levels":2,"span":0.45,"style":"chaine","chain":"fine","row":0,"beads":1,"gem":"perle","d":4},
+            "dangles":{"count":0,"len":30,"graded":true,"at":"centre","chain":"fine","gem":"perle","d":5,"shape":"goutte"},
+            "focal":{"type":"cabochon","gem":"labradorite","cut":"cabochon-poire","w":10,"frame":"dentelle","motif":"libellule","size":22,"flip":false,"row":0},
+            "deco":{"type":"aucun","size":7,"at":"festons"},"clasp":{"ext":50},"bust":true}""")))
         val CREATIONS: List<Triple<String, String, Ring>> by lazy { listOf(Triple("libre", "Création libre", free()), Triple("chevaliere", "Chevalière", signet()),
-            Triple("pendentif", "Pendentif", pendant()), Triple("jonc", "Jonc ou bracelet", bangle()), Triple("creole", "Créole (boucle)", hoop()), Triple("boucle", "Boucles d’oreilles", earring()), Triple("dessin", "Dessin", drawing())) }
+            Triple("pendentif", "Pendentif", pendant()), Triple("jonc", "Jonc ou bracelet", bangle()), Triple("creole", "Créole (boucle)", hoop()), Triple("boucle", "Boucles d’oreilles", earring()), Triple("dessin", "Dessin", drawing()), Triple("collier", "Collier", necklace())) }
 
         fun side(th: Double, d: Double, label: String): JSONObject = JSONObject().put("th", th).put("d", d).put("label", label).put("cut", "rond")
     }

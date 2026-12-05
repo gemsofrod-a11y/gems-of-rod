@@ -110,6 +110,8 @@ class EditorModel(start: Project) {
     var copilotBusy by mutableStateOf(false)
     /** Mode Dessin sur la bague : rayon du fil tracé au doigt (mm). */
     var penR by mutableStateOf(0.5)
+    /** Collier : rang dont les réglages sont affichés (étape 1). */
+    var neckRow by mutableIntStateOf(0)
 
     val canUndo get() = index > 0
     val canRedo get() = index < history.size - 1
@@ -126,6 +128,7 @@ class EditorModel(start: Project) {
      * pas tout le chaton). « Tout le chaton » élargit ensuite la sélection si besoin (widen).
      */
     fun pick(tag: String, name: String) {
+        if (ring.jewel == "collier") { pickNecklace(tag, name); return }
         selTag = tag; prong = null
         if (tag.isEmpty()) { selectTags = emptyList(); selectName = ""; moveTarget = null; return }
         selectTags = listOf(tag)
@@ -146,6 +149,25 @@ class EditorModel(start: Project) {
             side != null -> "side$side"
             tag.endsWith(":main") || tag.startsWith("halo") || tag == "plateau" || tag == "gravure" || tag.endsWith(":signet") -> "head"
             else -> null
+        }
+    }
+    /**
+     * Collier : toucher une pièce ouvre l'étape qui la règle (un rang → ses perles, un feston → les festons,
+     * la pièce centrale → l'étape 3) et la surligne ; pas de panneau de sélection propre (rien ne se déplace au gizmo).
+     */
+    private fun pickNecklace(tag: String, name: String) {
+        selTag = ""; prong = null; moveTarget = null
+        if (tag.isEmpty()) { selectTags = emptyList(); selectName = ""; return }
+        val group = when {
+            tag.startsWith("row:") -> "row:" + tag.removePrefix("row:").substringBefore(':')
+            tag.startsWith("deco:") -> "deco"
+            else -> tag.substringBefore(':')
+        }
+        selectTags = listOf(group); selectName = name.substringBefore(" ·").replaceFirstChar { it.uppercase() }
+        when (group.substringBefore(':')) {
+            "row" -> { stage = 1; neckRow = (group.removePrefix("row:").toIntOrNull() ?: 1) - 1 }
+            "swag", "dangle" -> stage = 2
+            "focal", "deco", "clasp" -> stage = 3
         }
     }
     /** Le chaton (central ou ajouté) auquel appartient l'élément sélectionné, ou null. */
@@ -302,7 +324,7 @@ fun EditorOverlay(m: EditorModel, state: EngineState, onCamera: (String) -> Unit
             val k = m.ring.numAt("reference.scale", 1.0).toFloat()
             Image(ref.asImageBitmap(), null, Modifier.fillMaxSize().graphicsLayer(scaleX = k, scaleY = k, alpha = m.ring.numAt("reference.opacity", 0.45).toFloat()), contentScale = ContentScale.Fit)
         }
-        ToolRail(m.tool, Modifier.align(Alignment.CenterStart).padding(start = 10.dp)) { t -> m.tool = t }
+        ToolRail(m.tool, Modifier.align(Alignment.CenterStart).padding(start = 10.dp), necklace = m.ring.jewel == "collier") { t -> m.tool = t }
         LinkChip(state, Modifier.align(Alignment.TopStart).padding(start = 82.dp, top = 10.dp, end = 78.dp))
         Column(Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("iso" to "ISO", "face" to "FACE", "profil" to "PROFIL", "dessus" to "DESSUS").forEach { (id, l) ->
@@ -349,9 +371,10 @@ private fun LinkChip(s: EngineState, modifier: Modifier) {
 }
 
 @Composable
-private fun ToolRail(tool: String, modifier: Modifier, onTool: (String) -> Unit) {
+private fun ToolRail(tool: String, modifier: Modifier, necklace: Boolean = false, onTool: (String) -> Unit) {
     Column(modifier.clip(RoundedCornerShape(14.dp)).background(C.panel.copy(alpha = 0.85f)).border(1.dp, C.line, RoundedCornerShape(14.dp)).padding(5.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        TOOLS.forEach { (id, label, icon) ->
+        // collier : assemblage articulé posé sur le buste — rien à déplacer, étirer ou courber au gizmo
+        TOOLS.filter { !necklace || it.first == "choisir" }.forEach { (id, label, icon) ->
             val on = id == tool
             Column(Modifier.width(52.dp).clip(RoundedCornerShape(10.dp)).background(if (on) C.gold.copy(alpha = 0.15f) else Color.Transparent).clickable { onTool(id) }.padding(vertical = 5.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
@@ -367,7 +390,14 @@ private fun InfoLine(m: EditorModel, s: EngineState, modifier: Modifier) {
     val r = m.ring; val size = r.num("size", 54.0)
     val ring = r.sizeInfo?.let { if (r.jewel == "bague") "Tour de doigt ${fmt(size, 1)} · Ø int. ${fmt(RingSizes.diameterMm(size))} mm" else it.third.replaceFirstChar { c -> c.uppercase() } } ?: if (r.jewel == "boucle") "Boucles d’oreilles · la paire" else if (r.jewel == "dessin") "Dessin à plat" else "Bélière ${bailLabelUi(r)} · ouverture ${fmt(r.numAt("bail.size", 4.4))} mm"
     val stones = s.stones.entries.sortedByDescending { it.key }.joinToString(" · ") { "${it.value} × ${fmt(it.key)} mm" }.ifEmpty { "aucune pierre" }
-    val text = when (r.mode to m.stage) {
+    val neck = s.necklace
+    val text = if (r.jewel == "collier") {
+        if (neck == null) "Collier" else when (m.stage) {
+            1 -> neck.lengths.joinToString(" + ") { "${fmt(it / 10, 1)} cm" } + " · ${neck.beads} perles"
+            2 -> "Largeur ${fmt(neck.width / 10, 1)} cm · tombée ${fmt(neck.drop / 10, 1)} cm"
+            else -> "${neck.beads} perles · ${fmt(neck.width / 10, 1)} × ${fmt(neck.drop / 10, 1)} cm"
+        }
+    } else when (r.mode to m.stage) {
         "chevaliere" to 1 -> "Plateau ${fmt(r.numAt("signet.w", 11.0), 1)} × ${fmt(if ((r.at("signet.shape") as? String) in listOf("rond", "carre")) r.numAt("signet.w", 11.0) else r.numAt("signet.l", 13.0), 1)} mm · hauteur ${fmt(r.numAt("signet.h", 2.4), 1)} mm"
         "chevaliere" to 3 -> {
             val n = r.elements.count { isEngraving(it.optString("type")) }

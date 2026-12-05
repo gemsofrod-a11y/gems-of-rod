@@ -175,6 +175,8 @@ fun PickerScreen(kind: String, catalog: Catalog, current: String, onBack: () -> 
         "motif" -> Triple("Ajouter un élément", "motifs", catalog.motifs.map { Entry(it.id, it.label, "", it.family) })
         "gravure" -> Triple("Motif à graver", "gravures", catalog.engravings.map { Entry(it.id, it.label, "", it.family) })
         "gravureType" -> Triple("Changer de motif", "gravures", catalog.engravings.map { Entry(it.id, it.label, "", it.family) })
+        // collier : breloques suspendues (motifs de bijouterie qui pendent seuls)
+        "breloque" -> Triple("Breloque", "motifs", catalog.motifs.filter { it.family in listOf("Feuillages", "Fleurs", "Animaux", "Ornements") && it.id !in catalog.neck.charmExclude }.map { Entry(it.id, it.label, "", it.family) })
         "pierre" -> Triple("Ajouter une pierre", "motifs", catalog.motifs.filter { it.family == "Pierres" }.map { Entry(it.id, it.label, "", "Pierres d’ornement") })
         else -> Triple("Serti de la pierre centrale", "settings", catalog.settings.map { Entry(it.id, it.label, "", "Serti") })
     }
@@ -205,6 +207,43 @@ fun PickerScreen(kind: String, catalog: Catalog, current: String, onBack: () -> 
 
 // ---------------- Rapport technique ----------------
 
+/** Rapport d'un collier : nomenclature de montage (perles, chaînes, apprêts), poids estimé, accroches contrôlées. */
+@Composable
+private fun NecklaceReport(project: Project, catalog: Catalog, report: Report, n: fr.gemsofrod.cad.NeckInfo, goldPrice: Double, onCopy: (String) -> Unit) {
+    val r = project.ring; val price = Pricing.pricePerGram(r.str("metal", "acier-dore"), goldPrice)
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Kpi("Longueur", n.lengths.joinToString(" + ") { fmt(it / 10, 1) } + " cm", "fermoir compris", Modifier.weight(1f))
+            Kpi("Perles", "${n.beads}", "${fmt(n.stoneGrams)} g de pierre", Modifier.weight(1f))
+            Kpi("Métal", "≈ ${fmt(report.grams)} g", report.metal, Modifier.weight(1f))
+        }
+        Card("Nomenclature de montage") {
+            n.lines.forEach { (a, b, q) -> TableRow(a, b, if (q.isBlank()) "" else "× $q", "") }
+            Text("Chaînes et apprêts s’achètent au mètre et à la pièce ; prévoir 10 % de chaîne en plus pour la coupe.", color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(top = 6.dp))
+        }
+        Card("Contrôles de montage") {
+            Check(report.floating.isEmpty(), "Accroches", if (report.floating.isEmpty()) "Chaque pièce pend à son anneau, sa boucle ou sa bélière" else "Pièces décrochées : ${report.floating.joinToString()}")
+            Check(true, "Tombée sur le buste", "Largeur ${fmt(n.width / 10, 1)} cm · tombée ${fmt(n.drop / 10, 1)} cm sous la base du cou")
+        }
+        Card("Chiffrage indicatif") {
+            Line("Métal · ≈ ${fmt(report.grams)} g${price?.let { " (${fmt(it)} €/g)" } ?: ""}", price?.let { "${fmt(report.grams * it, 0)} €" } ?: "prix des apprêts à saisir")
+            Line("Perles de pierre (${n.beads})", "à chiffrer")
+            Line("Montage (clous, anneaux, fermoir)", "à saisir")
+            Text("Poids du métal estimé pièce par pièce (chaînes au mètre, clous, apprêts, pièces coulées). Acompte de ${Pricing.DEPOSIT_PERCENT} % à la commande · devis valable ${Pricing.QUOTE_VALIDITY_DAYS} jours.", color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(top = 6.dp))
+            Gap(10)
+            GoldButton("Copier le récapitulatif") {
+                onCopy(buildString {
+                    appendLine("${project.name}${if (project.client.isNotBlank()) " — " + project.client else ""}")
+                    appendLine(catalog.summary(r))
+                    n.lines.forEach { (a, b, q) -> appendLine("• $a : $b${if (q.isNotBlank()) " × $q" else ""}") }
+                    append("Métal ≈ ${fmt(report.grams)} g (${report.metal}) · ${n.beads} perles")
+                })
+            }
+        }
+        Gap(24)
+    }
+}
+
 @Composable
 fun ReportScreen(project: Project, catalog: Catalog, report: Report?, error: String?, goldPrice: Double, onGoldPrice: (Double) -> Unit, onBack: () -> Unit, onCopy: (String) -> Unit) {
     val r = project.ring
@@ -219,6 +258,7 @@ fun ReportScreen(project: Project, catalog: Catalog, report: Report?, error: Str
             }
             return
         }
+        if (r.jewel == "collier" && report.necklace != null) { NecklaceReport(project, catalog, report, report.necklace, goldPrice, onCopy); return }
         val metal = r.str("metal", "jaune")
         val lines = report.metals.ifEmpty { listOf(MetalWeight(metal, report.metal, report.grams)) }
         val metalCost = lines.sumOf { it.grams * (Pricing.pricePerGram(it.key, goldPrice) ?: 0.0) }

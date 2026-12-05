@@ -67,6 +67,18 @@ Règles :
   {type: "texte", text, font, textSize, on, engraved} ; « graver » = engraved true ; on = "libre" : posé partout
   (projecteur : th = point de départ sur l'anneau, absent = plateau ; off = déplacement mm, rot3 = orientation en degrés) ;
   déformations : bend (−1 à 1), wave (mm) et waveN, shear (°), taper (−0,9 à 0,9).
+- Collier (jewel = collier, metal = acier-dore, laiton-dore, gold-filled, acier, argent, argent-dore, jaune, rose ou gris) :
+  necklace = {rows: [{type (chapelet, espacees, enfile, chaine), length (300 à 900 mm, fermoir compris), front (0,1 à 1 :
+  part perlée devant), chain (forcat, fine, gourmette, boules), spacer, step (mm, perles espacées),
+  pattern: [{gem (perle de pierre : quartz-rose, cristal, citrine, amethyste, quartz-fume, prasiolite, aigue-marine, peridot,
+  grenat, cornaline, agate, agate-grise, aventurine, jade, amazonite, chrysoprase, prehnite, jaspe-rouge, jaspe-dalmatien,
+  oeil-de-tigre, onyx, obsidienne, hematite, labradorite, pierre-de-lune, lapis, turquoise, malachite, rhodochrosite,
+  rhodonite, perle, perle-grise, nacre, corail, ambre, verre-dore), d (Ø mm), shape (ronde, facettee, rondelle, olive,
+  goutte, briolette)}]}] (1 à 4 rangs) ; swags = festons {count (0 à 9), levels (1 à 3), drop, span (0,1 à 0,9), row,
+  style (chaine, mixte, perles), chain, beads, gem, d} ; dangles = pampilles {count (0 à 15), len, graded, at (centre, rang,
+  festons, focal), chain, gem, d, shape} ; focal = pièce centrale {type (aucun, cabochon, breloque), gem et cut (catalogues
+  des pierres et tailles), w, frame (clos, dentelle, perle, soleil, filigrane), flip, motif et size (breloque), row} ;
+  deco = petites breloques {type (aucun ou un motif), size, at (festons, rang)} ; clasp = {ext (rallonge, mm)} ; bust.
 - Pierres sur une épaule : th entre 0,35 et 1,1 (épaule droite positive, gauche négative), espacées d'au moins
   (diamètre + 0,2 mm) / rayon du dessus de l'anneau (≈ 10 mm) radians pour qu'elles ne se touchent pas."""
 
