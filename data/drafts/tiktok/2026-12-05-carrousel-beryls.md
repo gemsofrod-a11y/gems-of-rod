@@ -285,3 +285,30 @@ Gems of Rod, l'art de révéler les gemmes.
 
 #beryl #emeraude #aiguemarine #heliodore #gemsofrod
 ```
+
+## Instruction unique (tout le carrousel d'un coup)
+
+Plus rapide, mais les diapositives peuvent être moins homogènes que pas à pas.
+
+```
+Act as an expert graphic designer for a French luxury gemstone house. Create a set of 8 separate TikTok photo carousel slides, each exactly 1080x1350 pixels (4:5 vertical), generated one image per slide, all in one identical style.
+
+Shared brand style for every slide:
+- Background: #121212 onyx black (except slide 8)
+- Text: #F5F0E6 ivory; accent: #C9A96E champagne gold
+- Headlines in an elegant high-contrast serif (Didot or Cormorant style), body in a thin clean sans-serif
+- Quiet luxury, editorial, studio jewellery photography: one photorealistic faceted gemstone under a soft spotlight
+- Body slides 2 to 7: headline top left, body below, stone large in the lower two thirds, small gold slide number top right
+
+French text must be reproduced exactly, with every accent, ellipsis and « » quotation mark.
+
+Slide 1 (cover, thin gold frame inset 40px): headline "Une seule pierre, six couleurs" (the word "six" in gold), body "Émeraude, aigue-marine, héliodore… toutes sont des béryls.", six gems fanned in an arc: green, ice blue, golden yellow, peach pink, colourless, raspberry red.
+Slide 2: "Le béryl, une même recette" / "Béryllium, aluminium, silicium, oxygène. Dureté 7,5 à 8 sur l'échelle de Mohs." / a rough hexagonal beryl crystal beside a gold line drawing of its six-sided shape.
+Slide 3: "Émeraude, le vert du chrome" / "Le chrome ou le vanadium lui donnent son vert profond." / an emerald-cut emerald, deep green.
+Slide 4: "Aigue-marine, le bleu de l'eau" / "Le fer lui donne son bleu. Du latin aqua marina, « eau de mer »." / an ice blue aquamarine, faint water ripple in the background.
+Slide 5: "Héliodore, le cadeau du soleil" / "Le fer encore, sous une autre forme : une couleur d'or." / a golden yellow heliodor in warm light, small gold caption "7,04 ct, taillé à l'atelier Gems of Rod" (if a photo of the stone is attached, use that exact stone).
+Slide 6: "Morganite, le rose du manganèse" / "Baptisée en 1911 en hommage au banquier J. P. Morgan." / a peach pink morganite.
+Slide 7: "Goshénite et béryl rouge" / "L'une incolore, l'autre rouge et parmi les béryls les plus rares." / a colourless goshenite and a small raspberry red beryl side by side, tiny gold labels "goshénite" and "béryl rouge".
+Slide 8 (closing, inverted): full #C9A96E gold background, thin onyx frame, small onyx line drawing of a hexagonal crystal, headline "Une famille, mille lumières", body "Gems of Rod, l'art de révéler les gemmes.", all in onyx.
+
+Constraints: no watermarks, no logos other than the written name "Gems of Rod", identical style across all 8 slides.
