@@ -1,0 +1,61 @@
+capture medaille : 346042 octets · ResumedActivity=ActivityRecord{1d1fd80 u0 fr.gemsofrod.cad/.MainActivity t8}
+capture cadre-coeur : 612501 octets · ResumedActivity=ActivityRecord{40af95c u0 fr.gemsofrod.cad/.MainActivity t9}
+capture grappe : 401869 octets · ResumedActivity=ActivityRecord{d1b9655 u0 fr.gemsofrod.cad/.MainActivity t10}
+capture tennis : 441509 octets · ResumedActivity=ActivityRecord{d8c0104 u0 fr.gemsofrod.cad/.MainActivity t11}
+capture gourmette : 386317 octets · ResumedActivity=ActivityRecord{62d1f18 u0 fr.gemsofrod.cad/.MainActivity t12}
+capture manchette : 483376 octets · ResumedActivity=ActivityRecord{1cf81e7 u0 fr.gemsofrod.cad/.MainActivity t13}
+capture jonc-ouvert : 421913 octets · ResumedActivity=ActivityRecord{cb42307 u0 fr.gemsofrod.cad/.MainActivity t14}
+capture boucle : 294942 octets · ResumedActivity=ActivityRecord{58a953f u0 fr.gemsofrod.cad/.MainActivity t15}
+capture creole-ornee : 340551 octets · ResumedActivity=ActivityRecord{4287d75 u0 fr.gemsofrod.cad/.MainActivity t16}
+capture dessin-feuille : 166958 octets · ResumedActivity=ActivityRecord{3693d76 u0 fr.gemsofrod.cad/.MainActivity t17}
+capture dessin : 309091 octets · ResumedActivity=ActivityRecord{6e5926d u0 fr.gemsofrod.cad/.MainActivity t18}
+capture gravure-partout : 401816 octets · ResumedActivity=ActivityRecord{8282790 u0 fr.gemsofrod.cad/.MainActivity t19}
+capture pendentif : 585175 octets · ResumedActivity=ActivityRecord{a265665 u0 fr.gemsofrod.cad/.MainActivity t20}
+capture belieres : 588124 octets · ResumedActivity=ActivityRecord{95526c7 u0 fr.gemsofrod.cad/.MainActivity t21}
+capture gravure-corps : 394009 octets · ResumedActivity=ActivityRecord{c3b958a u0 fr.gemsofrod.cad/.MainActivity t22}
+capture copilote : 405192 octets · ResumedActivity=ActivityRecord{936d171 u0 fr.gemsofrod.cad/.MainActivity t23}
+capture jonc : 431030 octets · ResumedActivity=ActivityRecord{90c9ecc u0 fr.gemsofrod.cad/.MainActivity t24}
+capture tresse : 444703 octets · ResumedActivity=ActivityRecord{192e0b3 u0 fr.gemsofrod.cad/.MainActivity t25}
+capture pave-plateau : 374217 octets · ResumedActivity=ActivityRecord{b1dcc0c u0 fr.gemsofrod.cad/.MainActivity t26}
+capture tulipe : 439661 octets · ResumedActivity=ActivityRecord{876ab67 u0 fr.gemsofrod.cad/.MainActivity t27}
+capture epaisseurs : 325604 octets · ResumedActivity=ActivityRecord{8ceea16 u0 fr.gemsofrod.cad/.MainActivity t28}
+capture image-gravee : 347937 octets · ResumedActivity=ActivityRecord{8b275fd u0 fr.gemsofrod.cad/.MainActivity t29}
+capture gravure : 381234 octets · ResumedActivity=ActivityRecord{ffbcf30 u0 fr.gemsofrod.cad/.MainActivity t30}
+capture gravure-texte : 364882 octets · ResumedActivity=ActivityRecord{9228bf5 u0 fr.gemsofrod.cad/.MainActivity t31}
+capture gravure-catalogue : 1574364 octets · ResumedActivity=ActivityRecord{6d01e01 u0 fr.gemsofrod.cad/.MainActivity t32}
+capture chevaliere-corps : 614831 octets · ResumedActivity=ActivityRecord{5e4f002 u0 fr.gemsofrod.cad/.MainActivity t33}
+capture marquise : 350350 octets · ResumedActivity=ActivityRecord{f2eac16 u0 fr.gemsofrod.cad/.MainActivity t34}
+capture metaux : 358446 octets · ResumedActivity=ActivityRecord{ae90353 u0 fr.gemsofrod.cad/.MainActivity t35}
+capture projets : 784438 octets · ResumedActivity=ActivityRecord{55e72db u0 fr.gemsofrod.cad/.MainActivity t36}
+capture libre : 323857 octets · ResumedActivity=ActivityRecord{ceda0ce u0 fr.gemsofrod.cad/.MainActivity t37}
+capture libre-catalogue : 1565560 octets · ResumedActivity=ActivityRecord{2e0ed46 u0 fr.gemsofrod.cad/.MainActivity t38}
+capture libre-motif : 356018 octets · ResumedActivity=ActivityRecord{9e1436a u0 fr.gemsofrod.cad/.MainActivity t39}
+capture libre-composition : 375811 octets · ResumedActivity=ActivityRecord{ac1adbd u0 fr.gemsofrod.cad/.MainActivity t40}
+capture chaton-ajoute : 354417 octets · ResumedActivity=ActivityRecord{73a3211 u0 fr.gemsofrod.cad/.MainActivity t41}
+capture chaton-railbas : 326172 octets · ResumedActivity=ActivityRecord{78a2c6d u0 fr.gemsofrod.cad/.MainActivity t42}
+capture pierres : 364694 octets · ResumedActivity=ActivityRecord{6a3d463 u0 fr.gemsofrod.cad/.MainActivity t43}
+capture selection : 515877 octets · ResumedActivity=ActivityRecord{12a3da6 u0 fr.gemsofrod.cad/.MainActivity t44}
+capture courbure : 375197 octets · ResumedActivity=ActivityRecord{2650159 u0 fr.gemsofrod.cad/.MainActivity t45}
+capture chevaliere-plateau : 443522 octets · ResumedActivity=ActivityRecord{2534435 u0 fr.gemsofrod.cad/.MainActivity t46}
+capture chevaliere : 348821 octets · ResumedActivity=ActivityRecord{20a0199 u0 fr.gemsofrod.cad/.MainActivity t47}
+capture chevaliere-pierre : 381703 octets · ResumedActivity=ActivityRecord{efbcb81 u0 fr.gemsofrod.cad/.MainActivity t48}
+capture chaton : 467550 octets · ResumedActivity=ActivityRecord{acdd311 u0 fr.gemsofrod.cad/.MainActivity t49}
+capture couronne : 399258 octets · ResumedActivity=ActivityRecord{31ce0c6 u0 fr.gemsofrod.cad/.MainActivity t50}
+capture corps : 399351 octets · ResumedActivity=ActivityRecord{a01a3bc u0 fr.gemsofrod.cad/.MainActivity t51}
+capture decoration : 399708 octets · ResumedActivity=ActivityRecord{26153a9 u0 fr.gemsofrod.cad/.MainActivity t52}
+capture deplacer : 378297 octets · ResumedActivity=ActivityRecord{c7695a6 u0 fr.gemsofrod.cad/.MainActivity t53}
+capture echelle : 342706 octets · ResumedActivity=ActivityRecord{ae04df6 u0 fr.gemsofrod.cad/.MainActivity t54}
+capture trilogie : 411189 octets · ResumedActivity=ActivityRecord{cc6eebe u0 fr.gemsofrod.cad/.MainActivity t55}
+capture mesurer : 406354 octets · ResumedActivity=ActivityRecord{923f8e3 u0 fr.gemsofrod.cad/.MainActivity t56}
+capture rapport : 209307 octets · ResumedActivity=ActivityRecord{55c9b7c u0 fr.gemsofrod.cad/.MainActivity t57}
+capture vues : 621411 octets · ResumedActivity=ActivityRecord{5e2e5f1 u0 fr.gemsofrod.cad/.MainActivity t58}
+capture rendu : 670671 octets · ResumedActivity=ActivityRecord{5922a5a u0 fr.gemsofrod.cad/.MainActivity t59}
+capture export : 193569 octets · ResumedActivity=ActivityRecord{d910d3c u0 fr.gemsofrod.cad/.MainActivity t60}
+toucher « Échelle » en 108 766
+toucher « FACE » en 961 571
+toucher « Déplacer » en 108 622
+toucher « DESSUS » en 978 801
+toucher « Ajouter un élément (68 motifs) » : bouton introuvable
+toucher « Papillon » : bouton introuvable
+toucher « + Ajouter un élément » : bouton introuvable
+toucher « Fleur de cerisier » : bouton introuvable
