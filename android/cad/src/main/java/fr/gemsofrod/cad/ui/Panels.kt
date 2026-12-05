@@ -51,16 +51,26 @@ import kotlin.math.abs
 /** Panneau de l'étape en cours, quand rien n'est sélectionné. */
 @Composable
 internal fun StagePanel(m: EditorModel, cat: Catalog, state: EngineState, onPicker: (String) -> Unit) {
+    if (m.ring.jewel == "dessin") {                      // mode Dessin : dessin, attache, décor
+        when (m.stage) {
+            1 -> DrawingPanel(m) { onPicker("dessin") }
+            2 -> AttachPanel(m)
+            else -> { EngravePanel(m, cat, onPicker); Label("Métal"); Chips(cat.metals.map { it.id to it.label }, m.ring.str("metal", "jaune")) { m.edit(m.ring.with("metal", it)) } }
+        }
+        return
+    }
     when (m.ring.mode to m.stage) {
         "chevaliere" to 1 -> PlateauPanel(m, cat)
         "chevaliere" to 2 -> { SignetBody(m, cat); CorpsPanel(m, cat, onPicker, withSides = false, state = state) }
         "chevaliere" to 3 -> { FacePanel(m, cat, onPicker); EngravePanel(m, cat, onPicker); OrnamentStones(m, cat, onPicker); ElementsPanel(m, cat, withChatons = false, onPicker) }
-        "libre" to 1 -> { Text("Commencez par l’anneau : style, profil, tour de doigt. Les éléments se posent dessus à l’étape suivante.", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp)); CorpsPanel(m, cat, onPicker, withSides = false, state = state) }
+        "libre" to 1 -> if (m.ring.jewel == "jonc") BraceletPanel(m, cat, onPicker, state) else { Text("Commencez par l’anneau : style, profil, tour de doigt. Les éléments se posent dessus à l’étape suivante.", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp)); CorpsPanel(m, cat, onPicker, withSides = false, state = state) }
         "libre" to 2 -> ElementsPanel(m, cat, withChatons = true, onPicker)
-        "libre" to 3 -> { OrnamentStones(m, cat, onPicker); EngravePanel(m, cat, onPicker); Label("Pavé automatique (facultatif)"); DecorPanel(m, cat, onPicker) }
-        "bague" to 1 -> ChatonPanel(m, cat, state, onPicker)
-        "bague" to 2 -> if (m.ring.jewel == "pendentif") BailPanel(m) else CorpsPanel(m, cat, onPicker, state = state)
-        "bague" to 3 -> if (m.ring.jewel == "pendentif") { Text("Pendentif : halo et pierre se règlent à l’étape Chaton ; gravures sur un plateau ou un anneau seulement.", color = C.text2, fontSize = 12.sp); Label("Métal"); Chips(cat.metals.map { it.id to it.label }, m.ring.str("metal", "jaune")) { m.edit(m.ring.with("metal", it)) } }
+        "libre" to 3 -> { if (m.ring.jewel == "creole") CharmPanel(m, cat); OrnamentStones(m, cat, onPicker); EngravePanel(m, cat, onPicker); Label("Pavé automatique (facultatif)"); DecorPanel(m, cat, onPicker) }
+        "bague" to 1 -> if (m.ring.jewel == "pendentif") PendantMainPanel(m, cat, state, onPicker) else ChatonPanel(m, cat, state, onPicker)
+        "bague" to 2 -> if (m.ring.jewel == "pendentif") { BailPanel(m); if (m.ring.at("medal.on") != true) FramePanel(m) } else if (m.ring.jewel == "boucle") EarringPanel(m, cat) else CorpsPanel(m, cat, onPicker, state = state)
+        "bague" to 3 -> if (m.ring.jewel == "pendentif" || m.ring.jewel == "boucle") { Text(if (m.ring.jewel == "pendentif") "Pendentif : pierres et motifs posés autour de la pierre (ou sur la médaille), gravures partout." else "Boucles : gravures posées partout (chaton, attache).", color = C.text2, fontSize = 12.sp)
+            if (m.ring.jewel == "pendentif") ElementsPanel(m, cat, withChatons = m.ring.at("medal.on") != true, onPicker)
+            EngravePanel(m, cat, onPicker); Label("Métal"); Chips(cat.metals.map { it.id to it.label }, m.ring.str("metal", "jaune")) { m.edit(m.ring.with("metal", it)) } }
             else { DecorPanel(m, cat, onPicker); OrnamentStones(m, cat, onPicker); EngravePanel(m, cat, onPicker); ElementsPanel(m, cat, withChatons = false, onPicker) }
         else -> { DecorPanel(m, cat, onPicker); OrnamentStones(m, cat, onPicker); EngravePanel(m, cat, onPicker); ElementsPanel(m, cat, withChatons = false, onPicker) }
     }
@@ -193,9 +203,16 @@ internal fun isStoneMotif(type: String) = type.startsWith("pierre-") || type == 
 @Composable
 internal fun ElementEditor(m: EditorModel, cat: Catalog, onPicker: (String) -> Unit) {
     val k = m.elemIndex; val e = m.ring.elements.getOrNull(k) ?: return
+    if (e.optString("type") == "fil") {                 // fil dessiné sur la bague (mode Dessin)
+        PartMetal(cat, m.ring, e.optString("metal").ifBlank { null }) { v -> m.edit(m.ring.withElement(k, "metal", v)) }
+        ValueSlider("Épaisseur du fil", e.num("r", 0.5) * 2, 0.5..3.0, "mm Ø", step = 0.05) { m.edit(m.ring.withElement(k, "r", it / 2)) }
+        Text("Fil tracé au doigt sur le métal. Outil Déplacer : flèches et anneaux pour le décaler ou le tourner ; corbeille rouge pour le retirer.", color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(top = 6.dp))
+        return
+    }
     val mo = cat.motif(e.optString("type"))
     ElementLook(m, cat, k)                               // miroir et métal en haut : visibles sans faire défiler
     PlateOrRing(m, k)
+    if (m.ring.mode == "libre") ValueSlider("Répéter tout autour", e.num("repeat", 1.0), 1.0..24.0, "fois", 0, if (e.num("repeat", 1.0) > 1) "copies réparties sur tout le tour (jonc décoré partout)" else null, step = 1.0) { m.edit(m.ring.withElement(k, "repeat", if (it <= 1.0) null else it.toInt())) }
     if (isStoneMotif(mo.id)) {                           // pierre d'ornement : la pierre d'abord
         val ctx = LocalContext.current; val g = cat.gem(e.optString("gem", "diamant"))
         PickRow("Pierre", g.name, Thumbs.get(ctx, "gems", g.id)) { onPicker("elemGem:$k") }
@@ -466,6 +483,120 @@ internal fun BailPanel(m: EditorModel) {
     if (type in setOf("effilee", "cannelee", "pavee")) ValueSlider("Effilement", r.numAt("bail.taper", 0.45) * 100, 25.0..100.0, "% en bas", 0, "100 % = bande droite", step = 5.0) { m.edit(r.with("bail.taper", it / 100)) }
     ValueSlider("Hauteur au-dessus du pendentif", r.numAt("bail.gap", 0.9), 0.3..3.0, "mm", 1, step = 0.1) { m.edit(r.with("bail.gap", it)) }
     if (type == "pavee") ValueSlider("Ø des diamants", r.numAt("bail.stone", 1.1), 0.8..2.0, "mm", 2, "${fmt(carats(r.numAt("bail.stone", 1.1)), 3)} ct / pierre · plus la bélière est grande, plus elle en reçoit", step = 0.05) { m.edit(r.with("bail.stone", it)) }
+}
+
+/** Boucles d'oreilles (phase 3, 01/12/2026, demande de Sébastien) : l'attache soudée au chaton. Vendues par paire. */
+@Composable
+internal fun EarringPanel(m: EditorModel, cat: Catalog) {
+    val r = m.ring; val e = r.json().optJSONObject("earring") ?: JSONObject(); val type = e.optString("type", "puce")
+    fun set(key: String, v: Any?) = m.edit(r.with("earring", JSONObject(e.toString()).also { if (v == null) it.remove(key) else it.put(key, v) }))
+    Label("Attache")
+    Chips(listOf("puce" to "Puce", "dormeuse" to "Dormeuse", "pendante" to "Pendante"), type) { set("type", it) }
+    Text(when (type) {
+        "puce" -> "Tige Ø 0,8 × 11 mm soudée sur une pastille sous le chaton ; la poussette est un apprêt du commerce."
+        "dormeuse" -> "Crochet qui passe dans l’oreille et redescend derrière ; fermoir à levier en option."
+        else -> "Une petite pierre (ou une bille) sur tige à l’oreille, puis la pierre principale suspendue en dessous."
+    }, color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
+    when (type) {
+        "dormeuse" -> {
+            ValueSlider("Hauteur du crochet", e.optDouble("hook", 12.0), 6.0..20.0, "mm", 1, step = 0.5) { set("hook", it) }
+            ValueSlider("Épaisseur du fil", e.optDouble("wire", 0.8), 0.6..1.2, "mm Ø", step = 0.05) { set("wire", it) }
+            Toggle("Fermoir à levier", e.optBoolean("lever"), "Ferme le crochet derrière l’oreille") { set("lever", it) }
+        }
+        "pendante" -> {
+            Label("Tête (à l’oreille)"); Chips(listOf("pierre" to "Petite pierre", "bille" to "Bille d’or"), e.optString("top", "pierre")) { set("top", it) }
+            ValueSlider(if (e.optString("top", "pierre") == "bille") "Ø de la bille" else "Ø de la petite pierre", e.optDouble("topD", 3.5), 2.0..6.0, "mm", 1, step = 0.1) { set("topD", it) }
+            if (e.optString("top", "pierre") != "bille") { Label("Pierre de la tête"); Chips(listOf("diamant", "saphir", "rubis", "emeraude").map { it to cat.gem(it).name }, e.optString("topGem", r.str("gem", "diamant"))) { set("topGem", it) } }
+            ValueSlider("Longueur de la liaison", e.optDouble("len", 8.0), 2.0..30.0, "mm", 1, step = 0.5) { set("len", it) }
+            ValueSlider("Épaisseur du fil", e.optDouble("wire", 0.8), 0.6..1.2, "mm Ø", step = 0.05) { set("wire", it) }
+        }
+    }
+    Text("Vendues par paire : le rapport et le PDF comptent deux boucles.", color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(top = 6.dp))
+}
+
+/** Créole ornée : breloque suspendue (anneau + petite pierre en serti clos) en bas de la créole. */
+@Composable
+internal fun CharmPanel(m: EditorModel, cat: Catalog) {
+    val r = m.ring; val c = r.json().optJSONObject("charm") ?: JSONObject()
+    fun set(key: String, v: Any?) = m.edit(r.with("charm", JSONObject(c.toString()).put(key, v)))
+    Label("Créole ornée")
+    Toggle("Breloque suspendue", c.optBoolean("on"), "Anneau et petite pierre en serti clos en bas de la créole") { set("on", it) }
+    if (c.optBoolean("on")) {
+        ValueSlider("Ø de la pierre", c.optDouble("d", 4.0), 2.0..8.0, "mm", 1, step = 0.1) { set("d", it) }
+        Chips(listOf("diamant", "saphir", "rubis", "emeraude").map { it to cat.gem(it).name }, c.optString("gem", "diamant")) { set("gem", it) }
+    }
+    Text("Pierres tout autour : « Pavé automatique » ci-dessous, ou pierres d’ornement posées une à une.", color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
+}
+
+/** Bracelets (phase 4, 01/12/2026, demande de Sébastien) : jonc, jonc ouvert à têtes, manchette, tennis, gourmette. */
+@Composable
+internal fun BraceletPanel(m: EditorModel, cat: Catalog, onPicker: (String) -> Unit, state: EngineState) {
+    val r = m.ring; val b = r.json().optJSONObject("bracelet") ?: JSONObject(); val type = b.optString("type", "jonc")
+    fun set(key: String, v: Any?) = m.edit(r.with("bracelet", JSONObject(b.toString()).also { if (v == null) it.remove(key) else it.put(key, v) }))
+    Label("Modèle de bracelet")
+    Chips(listOf("jonc" to "Jonc", "ouvert" to "Jonc ouvert", "manchette" to "Manchette", "tennis" to "Tennis", "gourmette" to "Gourmette"), type) { v ->
+        var n = r.with("bracelet", JSONObject(b.toString()).put("type", v))
+        if (v == "manchette" && r.str("profile", "confort") == "confort") n = n.with("profile", "plat")
+        m.edit(n)
+    }
+    Text(when (type) {
+        "ouvert" -> "Jonc ouvert en haut, les deux têtes face à face : billes ou pierres en serti clos."
+        "manchette" -> "Bande large ouverte dessous pour passer le poignet ; gravures et pierres à poser ensuite."
+        "tennis" -> "Rang de pierres en paniers à 4 griffes tout autour du poignet."
+        "gourmette" -> "Mailles gourmette soudées et plaque gravable en haut (gravure « Partout » à l’étape Décor)."
+        else -> "Jonc fermé : style, profil et diamètre ci-dessous ; motifs et pierres tout autour à l’étape suivante."
+    }, color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
+    ValueSlider("Diamètre intérieur", r.num("innerD", 60.0), 50.0..75.0, "mm", 1, "tour de poignet ≈ ${fmt(r.num("innerD", 60.0) * Math.PI, 0)} mm", step = 0.5) { m.edit(r.with("innerD", it)) }
+    when (type) {
+        "ouvert", "manchette" -> {
+            ValueSlider("Ouverture", b.optDouble("gap", 25.0), 8.0..45.0, "mm", 0, step = 1.0) { set("gap", it) }
+            if (type == "manchette") ValueSlider("Largeur de la manchette", b.optDouble("width", 22.0), 6.0..45.0, "mm", 1, step = 0.5) { set("width", it) }
+            Label("Têtes"); Chips(listOf("bille" to "Billes", "pierre" to "Pierres", "aucun" to "Sans"), b.optString("ends", if (type == "ouvert") "bille" else "aucun")) { set("ends", it) }
+            if (b.optString("ends", if (type == "ouvert") "bille" else "aucun") != "aucun") ValueSlider("Ø des têtes", b.optDouble("endD", 6.0), 3.0..14.0, "mm", 1, step = 0.1) { set("endD", it) }
+            if (b.optString("ends") == "pierre") Chips(listOf("diamant", "saphir", "rubis", "emeraude").map { it to cat.gem(it).name }, b.optString("endGem", "diamant")) { set("endGem", it) }
+        }
+        "tennis" -> {
+            ValueSlider("Ø des pierres", b.optDouble("stone", 2.5), 1.5..6.0, "mm", 2, "${fmt(carats(b.optDouble("stone", 2.5)), 3)} ct / pierre", step = 0.05) { set("stone", it) }
+            Chips(listOf("diamant", "saphir", "rubis", "emeraude").map { it to cat.gem(it).name }, b.optString("gem", "diamant")) { set("gem", it) }
+        }
+        "gourmette" -> {
+            ValueSlider("Épaisseur des mailles", b.optDouble("wire", 1.2), 0.6..2.5, "mm", step = 0.05) { set("wire", it) }
+            ValueSlider("Longueur de la plaque", b.optDouble("plateL", 30.0), 12.0..60.0, "mm", 0, step = 1.0) { set("plateL", it) }
+            ValueSlider("Largeur de la plaque", b.optDouble("plateW", 8.0), 5.0..20.0, "mm", 1, step = 0.5) { set("plateW", it) }
+        }
+    }
+    if (type == "jonc" || type == "ouvert" || type == "manchette") { Gap(4); CorpsPanel(m, cat, onPicker, withSides = false, state = state) }
+}
+
+/** Pendentif, étape 1 (phase 5, 01/12/2026) : pièce principale — une pierre sertie, ou une médaille sans pierre. */
+@Composable
+internal fun PendantMainPanel(m: EditorModel, cat: Catalog, state: EngineState, onPicker: (String) -> Unit) {
+    val r = m.ring; val md = r.json().optJSONObject("medal") ?: JSONObject(); val isMedal = md.optBoolean("on")
+    fun set(key: String, v: Any?) = m.edit(r.with("medal", JSONObject(md.toString()).put(key, v)))
+    Label("Pièce principale"); Chips(listOf("pierre" to "Pierre sertie", "medaille" to "Médaille sans pierre"), if (isMedal) "medaille" else "pierre") { set("on", it == "medaille") }
+    if (!isMedal) { ChatonPanel(m, cat, state, onPicker); return }
+    Label("Forme de la médaille")
+    Chips(listOf("rond" to "Ronde", "ovale" to "Ovale", "coeur" to "Cœur", "carre" to "Carrée", "ecusson" to "Écusson"), md.optString("shape", "rond")) { set("shape", it) }
+    ValueSlider("Largeur", md.optDouble("w", 16.0), 6.0..35.0, "mm", 1, step = 0.5) { set("w", it) }
+    if (md.optString("shape", "rond") !in listOf("rond", "carre")) ValueSlider("Hauteur", md.optDouble("l", 20.0), 6.0..45.0, "mm", 1, step = 0.5) { set("l", it) }
+    ValueSlider("Épaisseur", md.optDouble("t", 1.2), 0.6..3.0, "mm", step = 0.05) { set("t", it) }
+    Toggle("Rebord en relief", md.optBoolean("rim"), "Fil d’encadrement autour de la face") { set("rim", it) }
+    Text("La face se grave à l’étape Décor : texte, monogramme, image ou motif (« Posé sur : Partout »).", color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(top = 4.dp))
+}
+
+/** Pendentif, étape 2 : cadre de forme libre autour de la pierre (relié par des rayons), simple ou double. */
+@Composable
+internal fun FramePanel(m: EditorModel) {
+    val r = m.ring; val f = r.json().optJSONObject("frame") ?: JSONObject(); val shape = f.optString("shape", "aucun")
+    fun set(key: String, v: Any?) = m.edit(r.with("frame", JSONObject(f.toString()).put(key, v)))
+    Label("Cadre autour de la pierre")
+    Chips(listOf("aucun" to "Sans", "cercle" to "Cercle", "ovale" to "Ovale", "coeur" to "Cœur", "etoile" to "Étoile", "goutte" to "Goutte", "losange" to "Losange"), shape) { set("shape", it) }
+    if (shape != "aucun") {
+        ValueSlider("Taille du cadre", f.optDouble("size", 18.0), 8.0..45.0, "mm", 1, "le cadre reste toujours autour de la pierre", step = 0.5) { set("size", it) }
+        ValueSlider("Épaisseur du fil", f.optDouble("wire", 1.0), 0.6..2.5, "mm Ø", step = 0.05) { set("wire", it) }
+        ValueSlider("Rayons de liaison", f.optDouble("spokes", 4.0), 2.0..8.0, "", 0, step = 1.0) { set("spokes", it.toInt()) }
+        Toggle("Double cadre", f.optBoolean("double"), "Un second contour à l’intérieur du premier") { set("double", it) }
+    }
 }
 
 // ---------------- Ma bibliothèque (lot 5) ----------------

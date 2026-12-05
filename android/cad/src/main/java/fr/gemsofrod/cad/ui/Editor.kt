@@ -27,6 +27,7 @@ import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Draw
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -81,7 +82,7 @@ import org.json.JSONObject
 val TOOLS = listOf(
     Triple("choisir", "Choisir", Icons.Outlined.NearMe), Triple("deplacer", "Déplacer", Icons.Outlined.OpenWith),
     Triple("echelle", "Échelle", Icons.Outlined.OpenInFull), Triple("epaisseur", "Épaisseur", Icons.Outlined.LineWeight),
-    Triple("courber", "Courber", Icons.Outlined.Gesture), Triple("mesurer", "Mesurer", Icons.Filled.Straighten),
+    Triple("courber", "Courber", Icons.Outlined.Gesture), Triple("dessin", "Dessiner", Icons.Filled.Draw), Triple("mesurer", "Mesurer", Icons.Filled.Straighten),
 )
 private val CHATON = listOf("stone:main", "low:main", "top:main", "prong:main", "halo:main", "halostone", "halograin")
 
@@ -107,6 +108,8 @@ class EditorModel(start: Project) {
     /** Copilote (lot 5) : échanges de la session et requête en cours. */
     val copilotLog = mutableStateListOf<Pair<Boolean, String>>()
     var copilotBusy by mutableStateOf(false)
+    /** Mode Dessin sur la bague : rayon du fil tracé au doigt (mm). */
+    var penR by mutableStateOf(0.5)
 
     val canUndo get() = index > 0
     val canRedo get() = index < history.size - 1
@@ -115,7 +118,7 @@ class EditorModel(start: Project) {
     fun redo() { if (canRedo) { index++; project = project.copy(ring = ring) } }
 
     /** Ce que le moteur doit savoir de l'interface (outil, sélection, flèches). */
-    fun view(): JSONObject = JSONObject().put("thickness", tool == "mesurer" && thickness).put("tool", tool).put("select", JSONArray(selectTags)).put("moveTarget", moveTarget ?: JSONObject.NULL).put("step", step)
+    fun view(): JSONObject = JSONObject().put("thickness", tool == "mesurer" && thickness).put("penR", penR).put("tool", tool).put("select", JSONArray(selectTags)).put("moveTarget", moveTarget ?: JSONObject.NULL).put("step", step)
 
     /**
      * Un toucher dans la vue 3D sélectionne exactement l'élément touché : une griffe, le rail haut,
@@ -275,6 +278,7 @@ fun EditorScreen(m: EditorModel, catalog: Catalog, state: EngineState, onViewpor
                     "courber" -> BendPanel(m)
                     "mesurer" -> MeasurePanel(m, state, onPicker)
                     "copilote" -> CopilotPanel(m, catalog)
+                    "dessin" -> PenPanel(m)
                     else -> if (m.selKind.isNotEmpty()) SelectionPanel(m, catalog, state, onPicker) else StagePanel(m, catalog, state, onPicker)
                 }
             }
@@ -361,7 +365,7 @@ private fun ToolRail(tool: String, modifier: Modifier, onTool: (String) -> Unit)
 @Composable
 private fun InfoLine(m: EditorModel, s: EngineState, modifier: Modifier) {
     val r = m.ring; val size = r.num("size", 54.0)
-    val ring = "Tour de doigt ${fmt(size, 1)} · Ø int. ${fmt(RingSizes.diameterMm(size))} mm"
+    val ring = r.sizeInfo?.let { if (r.jewel == "bague") "Tour de doigt ${fmt(size, 1)} · Ø int. ${fmt(RingSizes.diameterMm(size))} mm" else it.third.replaceFirstChar { c -> c.uppercase() } } ?: if (r.jewel == "boucle") "Boucles d’oreilles · la paire" else if (r.jewel == "dessin") "Dessin à plat" else "Bélière ${bailLabelUi(r)} · ouverture ${fmt(r.numAt("bail.size", 4.4))} mm"
     val stones = s.stones.entries.sortedByDescending { it.key }.joinToString(" · ") { "${it.value} × ${fmt(it.key)} mm" }.ifEmpty { "aucune pierre" }
     val text = when (r.mode to m.stage) {
         "chevaliere" to 1 -> "Plateau ${fmt(r.numAt("signet.w", 11.0), 1)} × ${fmt(if ((r.at("signet.shape") as? String) in listOf("rond", "carre")) r.numAt("signet.w", 11.0) else r.numAt("signet.l", 13.0), 1)} mm · hauteur ${fmt(r.numAt("signet.h", 2.4), 1)} mm"
@@ -526,7 +530,7 @@ private fun MovePanel(m: EditorModel, cat: Catalog, onPicker: (String) -> Unit) 
     if (target == null) return
     if (target == "head" && m.selKind !in listOf("chaton", "")) Text(if (m.ring.mode == "chevaliere") "Le plateau se déplace en entier : le corps le suit." else "Cet élément se déplace avec tout son chaton.", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
     val engraving = target.startsWith("elem") && isEngraving(m.ring.elements.getOrNull(m.elemIndex)?.optString("type") ?: "")
-    if (engraving) { EngraveButton(m, m.elemIndex); Text("Le calque glisse sur le métal : flèches X, Y, Z ; anneau vert = tourner le dessin, bleu = faire le tour du doigt (du plateau vers le corps), rouge = glisser en travers de l’anneau.", color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(bottom = 4.dp)) }
+    if (engraving) { EngraveButton(m, m.elemIndex); Text(if (m.ring.elements.getOrNull(m.elemIndex)?.optString("on") == "libre") "Partout : flèches = déplacer le projecteur, anneaux = l’orienter ; le dessin épouse le métal qu’il touche (flancs, côtés, épaules…)." else "Le calque glisse sur le métal : flèches X, Y, Z ; anneau vert = tourner le dessin, bleu = faire le tour du doigt (du plateau vers le corps), rouge = glisser en travers de l’anneau. Pour graver n’importe où, choisissez « Posé sur : Partout ».", color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(bottom = 4.dp)) }
     if (target.startsWith("elem") && !engraving) Row(Modifier.padding(bottom = 4.dp)) { Chip("+ Ajouter un élément", false) { onPicker("motif") } }   // en haut : visible sans faire défiler
     if (target.startsWith("elem") && !engraving) ElementLook(m, cat, m.elemIndex)          // miroir et métal aussi avec l'outil Déplacer
     if (target.startsWith("side")) SideMetal(m, cat)
@@ -631,10 +635,14 @@ private fun BendPanel(m: EditorModel) {
 
 @Composable
 private fun MeasurePanel(m: EditorModel, s: EngineState, onPicker: (String) -> Unit) {
-    val size = m.ring.num("size", 54.0)
-    val rows = listOf(
-        "Diamètre intérieur" to "${fmt(RingSizes.diameterMm(size))} mm", "Tour de doigt" to "${fmt(size, 1)} mm (FR ${fmt(size, 1)} · US ${RingSizes.usLabel(size)} · UK ${RingSizes.uk(size)})",
-        "Largeur de la tête" to if (s.headWidth > 0) "${fmt(s.headWidth)} mm" else "—", "Hauteur au-dessus du doigt" to "${fmt(s.headHeight)} mm",
+    val size = m.ring.num("size", 54.0); val rr = m.ring
+    val sizeRows = when (rr.jewel) {
+        "pendentif" -> emptyList()
+        "jonc", "creole" -> listOf("Diamètre intérieur" to "${fmt(rr.num("innerD", 60.0), 1)} mm") + (if (rr.jewel == "jonc") listOf("Tour de poignet" to "≈ ${fmt(rr.num("innerD", 60.0) * Math.PI, 0)} mm") else emptyList())
+        else -> listOf("Diamètre intérieur" to "${fmt(RingSizes.diameterMm(size))} mm", "Tour de doigt" to "${fmt(size, 1)} mm (FR ${fmt(size, 1)} · US ${RingSizes.usLabel(size)} · UK ${RingSizes.uk(size)})")
+    }
+    val rows = sizeRows + listOf(
+        "Largeur de la tête" to if (s.headWidth > 0) "${fmt(s.headWidth)} mm" else "—", (if (rr.jewel == "bague") "Hauteur au-dessus du doigt" else "Hauteur de la pièce") to "${fmt(s.headHeight)} mm",
         "Encombrement (L × H × P)" to "${fmt(s.size[0])} × ${fmt(s.size[1])} × ${fmt(s.size[2])} mm",
     ) + (if (s.splitGap > 0) listOf("Écart des branches" to "${fmt(s.splitGap)} mm") else emptyList())
     rows.forEach { (a, b) ->
@@ -717,4 +725,16 @@ private fun CopilotPanel(m: EditorModel, cat: fr.gemsofrod.cad.Catalog) {
         if (m.canUndo) Chip("Annuler", false) { m.undo() }
         Chip("Clé API", false) { keyEdit = true }
     }
+}
+
+internal fun bailLabelUi(r: Ring): String = BAILS.firstOrNull { it.first == ((r.at("bail.type") as? String) ?: "anneau") }?.second?.lowercase() ?: "anneau"
+
+/** Dessiner sur la bague (mode Dessin, 01/12/2026) : un trait au doigt ou au stylet sur le métal devient un fil soudé. */
+@Composable
+private fun PenPanel(m: EditorModel) {
+    val wires = m.ring.elements.withIndex().filter { it.value.optString("type") == "fil" }
+    Text("Tracez directement sur le métal, au doigt ou au stylet : le trait suit la surface et devient un fil soudé, à moitié noyé dans le métal. Un trait commencé hors du métal fait tourner la vue.",
+        color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
+    ValueSlider("Épaisseur du fil", m.penR * 2, 0.5..3.0, "mm Ø", step = 0.05) { m.penR = it / 2 }
+    Text("${wires.size} fil(s) dessiné(s) · « Annuler » en haut retire le dernier trait. Chaque fil se sélectionne ensuite pour être déplacé, tourné ou supprimé.", color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(top = 6.dp))
 }

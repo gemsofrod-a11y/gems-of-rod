@@ -64,7 +64,9 @@ Règles :
   une pierre d'ornement isolée est un élément de type pierre-grains, pierre-clos, pierre-griffes ou pierre-etoile
   (size = diamètre) ; plusieurs pierres = plusieurs éléments avec des th différents et un label chacun ;
   gravures : {type: "gravure", pattern, on (plateau, anneau, interieur), size, engraved} ou
-  {type: "texte", text, font, textSize, on, engraved} ; « graver » = engraved true.
+  {type: "texte", text, font, textSize, on, engraved} ; « graver » = engraved true ; on = "libre" : posé partout
+  (projecteur : th = point de départ sur l'anneau, absent = plateau ; off = déplacement mm, rot3 = orientation en degrés) ;
+  déformations : bend (−1 à 1), wave (mm) et waveN, shear (°), taper (−0,9 à 0,9).
 - Pierres sur une épaule : th entre 0,35 et 1,1 (épaule droite positive, gauche négative), espacées d'au moins
   (diamètre + 0,2 mm) / rayon du dessus de l'anneau (≈ 10 mm) radians pour qu'elles ne se touchent pas."""
 

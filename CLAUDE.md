@@ -473,7 +473,14 @@ gradins, ceinturon : le corps prend la longueur du plateau et monte sous son bor
 hexagone, navette) ; **gravures en calque** (`engine/src/engrave.js`) : 41 motifs (effets naturels — écorce, bois,
 martelé, sablé, craquelé… —, ornements, symboles et héraldique) ou un **texte libre** (15 polices : romaines,
 anglaise, calligraphie, gothique, Didot, Art déco… ; `scripts/fonts.mjs`, polices OFL), posés en calque bleu sur le
-plateau, le dessus ou l'intérieur de l'anneau, placés aux flèches (gizmo complet depuis le 30/11/2026 : flèches X/Y/Z glissent sur le métal, anneau vert = tourner le dessin, bleu = faire le tour du doigt — du plateau vers le corps —, rouge = travers de l'anneau ; le calque est découpé au bord réel du corps), puis bouton **« Graver »** : le métal est
+plateau, le dessus ou l'intérieur de l'anneau, placés aux flèches (gizmo complet depuis le 30/11/2026 : flèches X/Y/Z glissent sur le métal, anneau vert = tourner le dessin, bleu = faire le tour du doigt — du plateau vers le corps —, rouge = travers de l'anneau ; le calque est découpé au bord réel du corps), puis bouton **« Graver »** (réactivité, 01/12/2026, Sébastien trouvait l'app lente avec les calques : `cad.load` ne traite
+que la dernière demande, un calque qui change est refait seul via `ring.redoCalque` et gardé en mémoire, une gravure
+creusée glisse en aperçu calque (`cfg.preview`) et n'est recreusée qu'au lâcher ou ½ s après le dernier cran, liaisons
+contrôlées une fois le geste fini — jamais en baissant la finesse des maillages) ; **« Partout »** (01/12/2026, demande de Sébastien :
+« faire des designs où j'ai envie sur la bague ») : `on: 'libre'`, le calque est un projecteur orienté au gizmo (6 axes)
+projeté sur le métal par lancer de rayons (BVH), découpé au bord réel du métal, creusé là où il touche ; **déformations**
+`bend`, `wave`/`waveN`, `shear`, `taper` (bords redécoupés tous les 0,15 mm) ; taille affichée selon le bijou
+(`Ring.sizeInfo` : rien pour un pendentif, Ø intérieur pour jonc/créole) dans le PDF, l'atelier et le récapitulatif) : le métal est
 réellement creusé (manifold) ou le motif sort en relief ; **pierres au détail** sur les chevalières (posées sur le
 plateau ou l'anneau) et sur les bagues. Améliorations d'après le logiciel Drakon (30/11/2026, Sébastien a choisi tous les lots, à livrer
 dans l'ordre) : **lot 1 fabrication** (`engine/src/fab.js`) — sièges et trous de dégagement sous chaque pierre
@@ -493,7 +500,24 @@ intérieur) ; ajourés (motifs voronoï, dentelle, quadrillage, écailles ; opti
 l'app encode le MP4 par MediaCodec, `VideoEncoder.kt`), « Ma bibliothèque » (éléments, chatons, compositions gardés,
 `Library.kt`), copilote IA (`Copilot.kt`, bouton ✦ : demande en français tapée ou dictée, Claude renvoie la création
 modifiée, annulable ; SDK Java officiel d'Anthropic, modèle `claude-opus-5-5`, clé API de Sébastien gardée hors
-sauvegardes ; **seule partie de l'app qui va sur internet** — permission INTERNET ajoutée pour elle seule).
+sauvegardes ; **seule partie de l'app qui va sur internet** — permission INTERNET ajoutée pour elle seule). **Mode Dessin**
+(01/12/2026, demande de Sébastien : dessiner au stylet et créer le métal d'après ses tracés, « les deux ») : case « Dessin »
+de l'accueil → `DrawScreen` (`ui/Draw.kt`, feuille quadrillée au mm, 15 à 60 mm, symétrie, remplir une forme fermée,
+annuler/rétablir) → `jewel: 'dessin'` + `cfg.drawing` ; le moteur (`engine/src/draw.js`) lisse les tracés (Chaikin) et en
+fait des fils ronds (tubes) ou plats (contour extrudé, manifold) et des plaques ; étapes Dessin / Attache (pendentif avec
+toute la gamme de bélières, tige de puce, broche, motif seul) / Décor (gravures « Partout ») ; et sur une bague, outil
+**Dessiner** de l'atelier : le trait suit le métal (lancer de rayons) et devient un élément `fil` soudé à la surface.
+**Boucles d'oreilles** (phase 3, 01/12/2026) : `jewel: 'boucle'` +
+`cfg.earring` (`type` puce / dormeuse / pendante, crochet `hook`, fermoir `lever`, tête `top` pierre ou bille, `topD`, liaison
+`len`, fil `wire`) — chaton au choix, attache soudée, vendues par paire (PDF : quantité 2) ; créole ornée : breloque
+`cfg.charm` (anneau + pierre en serti clos) et pavé. **Bracelets** (phase 4, 01/12/2026) : `cfg.bracelet.type`
+jonc / ouvert (têtes billes ou pierres) / manchette (`width`, ouverture `gap`) / tennis (paniers à 4 griffes fusionnés par
+manifold) / gourmette (mailles soudées + plaque gravable) ; jonc décoré partout : `repeat` d'un élément tout autour.
+**Pendentifs** (phase 5, 01/12/2026) : médaille sans pierre (`cfg.medal` :
+rond, ovale, cœur, carré, écusson, rebord, gravée « Partout »), cadres de forme libre autour de la pierre (`cfg.frame` :
+cercle, ovale, cœur, étoile, goutte, losange, double, rayons ; toujours au-delà du halo), pierres libres autour (`sides`
+à plat, reliées par une barrette), motifs posés à plat (`px`/`pz`, angle `th`) ; la bélière se soude au haut du cadre ou de
+la médaille (creux du cœur sur l'axe).
 
 ---
 

@@ -12,6 +12,7 @@ import FONTS from './fonts.json' with { type: 'json' };
 
 let CSG = null;
 export function setEngraveCSG(wasm) { CSG = wasm; }
+export const csg = () => CSG;                          // moteur booléen (mode Dessin : fils plats et plaques)
 export const engraveReady = () => !!CSG;
 // Les objets manifold (solides, sections) vivent dans la mémoire WASM : on les libère dès qu'ils ne servent plus,
 // sinon une longue séance (ou les 1 500 cas de npm test) finit par la saturer.
@@ -379,8 +380,39 @@ export function engraveSection(E, frameOutline = null) {
   // la section rendue est toujours une copie à libérer par l'appelant (celle du cache reste en mémoire)
   cs = frame ? cs : cs.translate([0, 0]);
   if (E.mirror) cs = swap(cs, cs.mirror([1, 0]));
-  const a = (d.rot || 0) + ((E.rot3 || [])[1] || 0); if (a && !frame) cs = swap(cs, cs.rotate(a));
+  // posé partout (projection) : la rotation 3D du gizmo oriente déjà le calque, seule « Rotation » tourne le dessin
+  const a = (d.rot || 0) + (E.on === 'libre' ? 0 : ((E.rot3 || [])[1] || 0)); if (a && !frame) cs = swap(cs, cs.rotate(a));
+  if (!frame && hasDistort(E)) { const c2 = distort(cs, E); if (c2) cs = swap(cs, c2); }
   return { cs, frame };
+}
+// ---------- Déformations (demande de Sébastien, 01/12/2026 : « je ne peux pas faire de distorsions ») ----------
+// shear : inclinaison (°) · bend : courbure (−1 à 1, 1 = demi-cercle) · wave : ondulation (mm) sur waveN ondes ·
+// taper : évasement (−0,9 à 0,9 : le haut s'élargit, le bas se resserre).
+// Les bords sont d'abord redécoupés tous les 0,15 mm : une ligne droite se courbe vraiment (pas de facettes).
+export const hasDistort = E => !!(E.shear || E.bend || E.wave || E.taper);
+function distort(cs, E) {
+  const b = cs.bounds(), w = Math.max(0.5, b.max[0] - b.min[0]), h = Math.max(0.5, b.max[1] - b.min[1]);
+  const cx = (b.min[0] + b.max[0]) / 2, cy = (b.min[1] + b.max[1]) / 2;
+  const sh = Math.tan((E.shear || 0) * Math.PI / 180), bend = Math.max(-1, Math.min(1, E.bend || 0)), R = bend ? w / (bend * Math.PI) : 0;
+  const A = E.wave || 0, nW = Math.max(0.5, E.waveN || 2), tp = Math.max(-0.9, Math.min(0.9, E.taper || 0));
+  const f = ([x0, y0]) => {
+    let x = x0 - cx, y = y0 - cy;
+    x *= 1 + tp * (2 * y / h);                               // évasement : largeur × (1 + taper) en haut, × (1 − taper) en bas
+    x += sh * y;                                             // inclinaison
+    y += A * Math.sin(2 * Math.PI * nW * (x / w + 0.5));     // ondulation
+    if (R) { const t = x / R; [x, y] = [(R + y) * Math.sin(t), (R + y) * Math.cos(t) - R]; }   // courbure en arc
+    return [x + cx, y + cy];
+  };
+  const polys = cs.toPolygons().map(poly => {
+    const out = [];
+    for (let i = 0; i < poly.length; i++) {
+      const p = poly[i], q = poly[(i + 1) % poly.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.max(1, Math.ceil(L / 0.15));
+      for (let k = 0; k < n; k++) out.push(f([p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n]));
+    }
+    return out;
+  });
+  if (!polys.length) return null;
+  return new CSG.CrossSection(polys, 'Positive');
 }
 
 // ---------- Surface d'accueil ----------
@@ -399,6 +431,25 @@ function placer(surf, E, depth, H, mode) {
   // relief : de −0,25 (soudé) à +depth ; calque : un film de 0,03 mm à 0,01 au-dessus.
   const base = mode === 'creux' ? -depth : mode === 'relief' ? -0.25 : 0.012;
   const pu = E.px || 0, pw = E.z || 0, off = E.off || [0, 0, 0];
+  if (surf.kind === 'libre') {                        // posé partout : projeté le long de −N sur le métal, épouse ce qu'il touche
+    const { P, U, W, N, hit } = surf, cache = new Map(), d0 = surf.d0 ?? 0;
+    return v => {
+      const key = Math.round(v[0] * 4000) + ',' + Math.round(v[1] * 4000);
+      let h = cache.get(key);
+      if (!h) {
+        const at = (x, y) => hit(P.clone().addScaledVector(U, x).addScaledVector(W, -y));
+        h = at(v[0], v[1]);
+        // point juste au bord du métal : ramené vers le centre du dessin jusqu'au métal (pas de pointe dans le vide)
+        for (let k = 1; !h && k <= 12; k++) h = at(v[0] * (1 - k * 0.02), v[1] * (1 - k * 0.02));
+        if (!h) h = { p: P.clone().addScaledVector(U, v[0]).addScaledVector(W, -v[1]).addScaledVector(N, -d0), n: N };
+        cache.set(key, h);
+      }
+      // calque : posé selon la normale du métal (il épouse) ; creux et relief : le long de l'axe du projecteur, comme le burin
+      // du graveur — sur un arrondi, la gravure ne fait pas le tour du bord et ne détache aucun éclat de métal
+      const n = mode === 'calque' ? h.n : N;
+      v[0] = h.p.x + n.x * (base + v[2]); v[1] = h.p.y + n.y * (base + v[2]); v[2] = h.p.z + n.z * (base + v[2]);
+    };
+  }
   if (surf.kind === 'plateau') {
     const M = surf.M;
     const side = 10 * Math.sin((E.rot3 || [])[0] * Math.PI / 180 || 0);   // anneau rouge : glisse le long du doigt
@@ -444,8 +495,26 @@ export function engraveSolid(E, surf, mode, frameOutline) {
   // ajouré : le jour traverse tout le métal (8 mm sous la surface : anneau, plateau et dessous)
   const d = { ...ENGRAVE_DEFAULTS, ...E }, depth = E.through && mode !== 'relief' ? 8 : Math.max(0.1, Math.min(1.2, d.depth));
   const H = mode === 'creux' ? depth + 1 : mode === 'relief' ? depth + 0.25 : 0.03;
+  // posé partout : le dessin s'arrête là où il n'y a plus de métal sous le projecteur (relevé tous les ~0,1 mm, bords lissés)
+  if (surf.kind === 'libre') {
+    const b = cs.bounds(), span = Math.max(b.max[0] - b.min[0], b.max[1] - b.min[1]), st = Math.max(0.12, span / 80), rects = [];
+    const { P, U, W, hit } = surf, at = (x, y) => !!hit(P.clone().addScaledVector(U, x).addScaledVector(W, -y));
+    for (let y = b.min[1] - st; y <= b.max[1] + st; y += st) {
+      let run = null;
+      for (let x = b.min[0] - st; x <= b.max[0] + 2 * st; x += st) {
+        const ok = x <= b.max[0] + st && at(x + st / 2, y + st / 2);
+        if (ok && run === null) run = x;
+        if (!ok && run !== null) { rects.push([[run, y], [x, y], [x, y + st * 1.02], [run, y + st * 1.02]]); run = null; }
+      }
+    }
+    if (!rects.length) { free(cs); return null; }
+    let mask = new CSG.CrossSection(rects, 'Positive');
+    mask = swap(mask, mask.offset(-st * 0.3, 'Round')); mask = swap(mask, mask.offset(st * 0.3, 'Round'));   // escaliers adoucis
+    const c2 = cs.intersect(mask); free(mask); cs = swap(cs, c2);
+    if (cs.isEmpty()) { free(cs); return null; }
+  }
   // anneau : le motif s'arrête au bord du métal (un dessin plus large que le corps ne déborde plus dans le vide)
-  if (surf.kind !== 'plateau' && surf.f) {
+  if (surf.kind !== 'plateau' && surf.kind !== 'libre' && surf.f) {
     const inner = surf.kind === 'interieur', r3 = E.rot3 || [0, 0, 0], off = E.off || [0, 0, 0];
     const th0 = (E.th ?? (inner ? Math.PI : 0)) - r3[2] * Math.PI / 180, p0 = surf.f(th0), R0 = inner ? p0.r - p0.b : p0.r + p0.b;
     const arc0 = off[0] * Math.cos(th0) - off[1] * Math.sin(th0), W = (E.z || 0) + off[2] + p0.a * Math.sin(r3[0] * Math.PI / 180);
@@ -459,7 +528,7 @@ export function engraveSolid(E, surf, mode, frameOutline) {
     if (cs.isEmpty()) { free(cs); return null; }
   }
   let man = cs.extrude(H); free(cs);
-  if (surf.kind !== 'plateau') man = swap(man, man.refineToLength(0.35));
+  if (surf.kind !== 'plateau') man = swap(man, man.refineToLength(surf.kind === 'libre' ? 0.25 : 0.35));
   man = swap(man, man.warp(placer(surf, E, depth, H, mode)));
   // man : à libérer par l'appelant (free) une fois la géométrie tirée ou le métal creusé
   return { man, geo: () => toGeo(man, mode !== 'calque') };

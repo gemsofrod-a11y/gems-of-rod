@@ -54,7 +54,7 @@ internal fun isEngraving(type: String) = type == "gravure" || type == "texte" ||
 private fun JSONObject.d(k: String, def: Double) = if (has(k)) optDouble(k, def) else def
 
 /** Support par défaut : le plateau d'une chevalière, sinon le flanc de l'anneau (le dessus porte le chaton). */
-private fun defaultOn(r: Ring) = if (r.mode == "chevaliere") "plateau" else "anneau"
+private fun defaultOn(r: Ring) = if (r.jewel == "pendentif" || r.jewel == "dessin" || r.jewel == "boucle" || (r.at("bracelet.type") as? String) in listOf("gourmette", "tennis")) "libre" else if (r.mode == "chevaliere") "plateau" else "anneau"
 
 internal fun addEngraving(m: EditorModel, cat: Catalog, pattern: String?) {
     val r = m.ring; val text = pattern == null
@@ -116,7 +116,7 @@ internal fun EngravePanel(m: EditorModel, cat: Catalog, onPicker: (String) -> Un
         }
     }
 }
-private fun onLabel(on: String) = when (on) { "plateau" -> "plateau"; "interieur" -> "intérieur de l’anneau"; else -> "dessus de l’anneau" }
+private fun onLabel(on: String) = when (on) { "plateau" -> "plateau"; "interieur" -> "intérieur de l’anneau"; "libre" -> "posé librement"; else -> "dessus de l’anneau" }
 
 @Composable
 private fun GoldButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
@@ -180,14 +180,33 @@ internal fun EngraveEditor(m: EditorModel, cat: Catalog, onPicker: (String) -> U
         ValueSlider("Épaisseur du trait", e.d("line", 0.3), 0.15..0.8, "mm", hint = if (e.d("line", 0.3) < 0.25) "trait fin : à valider avec le graveur" else null, step = 0.01) { set("line", it) }
     }
     Label("Posé sur")
-    val supports = listOfNotNull(if (r.mode == "chevaliere") "plateau" to "Plateau" else null, "anneau" to "Dessus de l’anneau", "interieur" to "Intérieur de l’anneau")
+    val supports = listOfNotNull("libre" to "Partout", if (r.mode == "chevaliere") "plateau" to "Plateau" else null, "anneau" to "Dessus de l’anneau", "interieur" to "Intérieur de l’anneau")
     val on = e.optString("on", defaultOn(r))
-    Chips(supports, on) { v -> m.edit(r.withElement(k, "on", v).withElement(k, "th", if (v == "interieur") PI else if (v == "anneau" && r.mode != "libre") 0.9 else 0.0)) }
-    if (on == "plateau") {
+    Chips(supports, on) { v ->
+        // « Partout » : le calque devient un projecteur placé au gizmo ; il part de là où il était (plateau ou anneau)
+        val th: Any? = when (v) { "interieur" -> PI; "anneau" -> if (r.mode != "libre") 0.9 else 0.0
+            "libre" -> if (on == "plateau" || (on != "anneau" && on != "interieur" && r.mode == "chevaliere")) null else e.d("th", 0.0); else -> 0.0 }
+        m.edit(r.withElement(k, "on", v).withElement(k, "th", th).withElement(k, "off", org.json.JSONArray(listOf(0.0, 0.0, 0.0))).withElement(k, "rot3", org.json.JSONArray(listOf(0.0, 0.0, 0.0))))
+        if (v == "libre") m.tool = "deplacer"
+    }
+    if (on == "libre") {
+        Text("Partout : le calque est un projecteur. Les flèches X, Y, Z le déplacent, les trois anneaux l’orientent ; le dessin épouse le métal qu’il rencontre — dessus, flancs, côtés du plateau, épaules, bélière.",
+            color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(top = 4.dp, bottom = 2.dp))
+    } else if (on == "plateau") {
         ValueSlider("Position en largeur", e.d("px", 0.0), -8.0..8.0, "mm", step = 0.05) { set("px", it) }
     } else ValueSlider("Position sur l’anneau", Math.toDegrees(e.d("th", if (on == "interieur") PI else 0.0)), -180.0..180.0, "° du sommet", 0, step = 1.0) { set("th", Math.toRadians(it)) }
-    ValueSlider("Décalage le long du doigt", e.d("z", 0.0), -8.0..8.0, "mm", step = 0.05) { set("z", it) }
-    ValueSlider("Rotation", e.d("rot", 0.0), -180.0..180.0, "°", 0, step = 5.0) { set("rot", it) }
+    if (on != "libre") ValueSlider("Décalage le long du doigt", e.d("z", 0.0), -8.0..8.0, "mm", step = 0.05) { set("z", it) }
+    ValueSlider("Rotation du dessin", e.d("rot", 0.0), -180.0..180.0, "°", 0, step = 5.0) { set("rot", it) }
+    // Déformations (demande de Sébastien, 01/12/2026) : le dessin se plie avant d'être posé sur le métal
+    Label("Déformer")
+    ValueSlider("Courbure", e.d("bend", 0.0) * 100, -100.0..100.0, "%", 0, "100 % = le dessin s’enroule en demi-cercle", step = 5.0) { set("bend", if (it == 0.0) null else it / 100) }
+    ValueSlider("Ondulation", e.d("wave", 0.0), 0.0..2.5, "mm", 2, step = 0.05) { set("wave", if (it == 0.0) null else it) }
+    if (e.d("wave", 0.0) > 0) ValueSlider("Nombre d’ondes", e.d("waveN", 2.0), 0.5..8.0, "", 1, step = 0.5) { set("waveN", it) }
+    ValueSlider("Inclinaison", e.d("shear", 0.0), -50.0..50.0, "°", 0, step = 1.0) { set("shear", if (it == 0.0) null else it) }
+    ValueSlider("Évasement", e.d("taper", 0.0) * 100, -90.0..90.0, "%", 0, "le haut s’élargit, le bas se resserre (ou l’inverse)", step = 5.0) { set("taper", if (it == 0.0) null else it / 100) }
+    if (listOf("bend", "wave", "shear", "taper").any { e.has(it) }) Chip("Annuler les déformations", false) {
+        var rr = m.ring; listOf("bend", "wave", "waveN", "shear", "taper").forEach { key -> rr = rr.withElement(k, key, null) }; m.edit(rr)
+    }
     Toggle("Miroir", e.optBoolean("mirror"), if (text) "Lettres inversées pour cachet : l’empreinte se lit à l’endroit" else "Motif retourné gauche ↔ droite") { set("mirror", it) }
     Label("Gravure")
     Chips(listOf("creux" to "En creux", "relief" to "En relief"), if (e.optBoolean("relief")) "relief" else "creux") { set("relief", it == "relief") }

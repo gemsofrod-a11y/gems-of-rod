@@ -18,7 +18,7 @@ adb install -r "$APK"
 adb shell settings put system screen_off_timeout 1800000
 # l'appli Google de l'émulateur plante parfois (SIGILL) et ramène le lanceur au premier plan
 adb shell pm disable-user --user 0 com.google.android.googlequicksearchbox > /dev/null 2>&1 || true
-for d in belieres gravure-corps copilote pendentif jonc tresse pave-plateau tulipe epaisseurs image-gravee gravure gravure-texte gravure-catalogue chevaliere-corps marquise metaux projets libre libre-catalogue libre-motif libre-composition chaton-ajoute chaton-railbas pierres selection courbure chevaliere-plateau chevaliere chevaliere-pierre chaton couronne corps decoration deplacer echelle trilogie mesurer rapport vues rendu export; do
+for d in medaille cadre-coeur grappe tennis gourmette manchette jonc-ouvert boucle creole-ornee dessin-feuille dessin gravure-partout pendentif belieres gravure-corps copilote jonc tresse pave-plateau tulipe epaisseurs image-gravee gravure gravure-texte gravure-catalogue chevaliere-corps marquise metaux projets libre libre-catalogue libre-motif libre-composition chaton-ajoute chaton-railbas pierres selection courbure chevaliere-plateau chevaliere chevaliere-pierre chaton couronne corps decoration deplacer echelle trilogie mesurer rapport vues rendu export; do
   adb shell am force-stop fr.gemsofrod.cad
   adb shell am start -W -n fr.gemsofrod.cad/.MainActivity --es demo "$d" > /dev/null
   # le moteur 3D (WebGL logiciel dans l'émulateur) a besoin de temps pour la première image

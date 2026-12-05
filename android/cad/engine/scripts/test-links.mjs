@@ -197,6 +197,77 @@ for (const [lb, E, down] of [['plateau', { on: 'plateau' }, false], ['plateau �
     if (down && b.getCenter(new THREE.Vector3()).y > top - 1) return 'le calque n\'est pas descendu sur le corps';
     if (!down && b.min.y < top - 1) return 'le calque a quitté le plateau';
   }); }
+// Posé partout (01/12/2026) : projecteur orienté au gizmo, le calque épouse le métal (plateau, flanc, côté, épaule),
+// se creuse dans le métal, et les déformations (courbure, ondulation, inclinaison, évasement) gardent un dessin valable
+for (const [lb, E] of [['plateau', {}], ['flanc', { th: 1.25 }], ['côté de la tête', { rot3: [90, 0, 0], off: [0, -3.5, 0] }], ['épaule tournée', { th: -1.0, rot3: [0, 0, 25] }],
+  ['déformé', { th: 1.1, bend: 0.6, wave: 0.4, waveN: 2, shear: 20, taper: 0.3 }]]) for (const engraved of [false, true]) for (const body of ['monobloc', 'pose']) {
+  nGrav++;
+  run(`posé partout · ${lb}${engraved ? ' · gravé' : ''} · ${body}`, { mode: 'chevaliere', signet: { ...SIGNET_DEFAULT, face: 'lisse', body }, profile: 'plat', halo: 0, pave: false,
+    elements: [{ type: 'gravure', pattern: 'nid', size: 7, on: 'libre', engraved, ...E }] }, true, engraved, r => {
+    if (engraved) return null;
+    const b = calqueBox(r); if (b.isEmpty()) return 'calque absent';
+    // le calque colle au métal : son centre est à moins de 1 mm d'une pièce de métal
+    const c = b.getCenter(new THREE.Vector3());
+    const near = r.parts.some(p => p.kind === 'metal' && new THREE.Box3().setFromObject(p.mesh).expandByScalar(1).containsPoint(c));
+    return near ? null : 'calque loin du métal';
+  });
+}
+// Boucles d'oreilles (phase 3, 01/12/2026) : puce, dormeuse, pendante (tête pierre ou bille) ; créole avec breloque
+for (const type of ['puce', 'dormeuse', 'pendante']) for (const [lb, c] of [['griffes', { halo: 0 }], ['serti clos', { setting: 'clos', cut: 'ovale', halo: 0 }], ['halo poire', { halo: 1, cut: 'poire' }], ['cœur', { cut: 'coeur', halo: 0 }]])
+  for (const extra of [{}, { top: 'bille', lever: true, len: 14 }]) { nFab++; run(`boucle ${type} · ${lb}${extra.top ? ' · bille/levier' : ''}`, { jewel: 'boucle', center: 5, pave: false, ...c, earring: { type, ...extra } }, true, true); }
+for (const d of [3, 5]) { nFab++; run(`créole ornée · breloque Ø ${d}`, { mode: 'libre', jewel: 'creole', innerD: 16, shankStyle: 'droit', profile: 'rond', halo: 0, pave: true, charm: { on: true, d } }, true, true); }
+// Bracelets (phase 4, 01/12/2026) : jonc ouvert (billes, pierres), manchette, tennis, gourmette, jonc décoré partout
+{
+  const base = { mode: 'libre', jewel: 'jonc', innerD: 60, shankStyle: 'bombe', halo: 0, pave: false, bottomW: 3, topW: 2.4, bottomT: 2, topT: 2.2 };
+  for (const [lb, extra] of [['jonc ouvert · billes', { bracelet: { type: 'ouvert' } }], ['jonc ouvert · pierres', { bracelet: { type: 'ouvert', ends: 'pierre', endGem: 'rubis' } }],
+    ['manchette', { profile: 'plat', bracelet: { type: 'manchette', gap: 30, width: 24 } }], ['manchette · têtes billes', { profile: 'plat', bracelet: { type: 'manchette', gap: 20, ends: 'bille' } }],
+    ['tennis Ø 2,5', { bracelet: { type: 'tennis', stone: 2.5 } }], ['tennis Ø 4', { bracelet: { type: 'tennis', stone: 4 } }],
+    ['gourmette', { bracelet: { type: 'gourmette' } }], ['gourmette fine', { bracelet: { type: 'gourmette', wire: 0.7, plateL: 20 } }],
+    ['jonc décoré ×10', { elements: [{ type: 'fleur', th: 0, repeat: 10 }] }]]) { nFab++; run(`bracelet ${lb}`, { ...base, ...extra }, true, true); }
+}
+// Pendentifs (phase 5, 01/12/2026) : médaille sans pierre (formes, rebord, gravée), cadres de forme libre (simples, doubles,
+// avec halo), pierres libres autour, motifs posés à plat : tout relié à la bélière, un seul morceau de métal
+{
+  const P = { jewel: 'pendentif', halo: 0, pave: false, bail: { type: 'anneau' } };
+  const cases = [];
+  for (const shape of ['rond', 'ovale', 'coeur', 'carre', 'ecusson']) for (const rim of [false, true]) cases.push([`médaille ${shape}${rim ? ' · rebord' : ''}`, { ...P, medal: { on: true, shape, rim } }]);
+  cases.push(['médaille gravée', { ...P, medal: { on: true, shape: 'rond', rim: true }, elements: [{ type: 'texte', text: 'Léa', font: 'anglaise', on: 'libre', textSize: 3, engraved: true }] }]);
+  for (const shape of ['cercle', 'ovale', 'coeur', 'etoile', 'goutte', 'losange']) for (const dbl of [false, true]) cases.push([`cadre ${shape}${dbl ? ' double' : ''}`, { ...P, cut: 'rond', frame: { shape, double: dbl } }]);
+  cases.push(['cadre cœur + halo poire', { ...P, halo: 1, cut: 'poire', frame: { shape: 'coeur' } }]);
+  cases.push(['pierres libres ×3', { ...P, sides: [{ th: 2.2, d: 3 }, { th: 3.14, d: 3.5 }, { th: -2.2, d: 3 }] }]);
+  cases.push(['motifs autour', { ...P, elements: [{ type: 'feuille', th: 1.9 }, { type: 'feuille', th: -1.9, mirror: true }] }]);
+  cases.push(['médaille + fleur', { ...P, medal: { on: true, shape: 'rond' }, elements: [{ type: 'fleur', th: 0 }] }]);
+  for (const [lb, cfg] of cases) { nFab++; run(`pendentif ${lb}`, cfg, true, true); }
+}
+// Mode Dessin (01/12/2026) : tracés → fils ronds ou plats, plaques, attaches (bélière, tige de puce, broche) ;
+// fil dessiné au doigt sur une bague, soudé à la surface ; tout reste relié et le métal sort en un seul morceau
+{
+  const heart = Array.from({ length: 21 }, (_, i) => { const t = i / 20 * Math.PI; return [8.8 * Math.sin(t) ** 3, -0.55 * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))]; });
+  const leaf = [[0, -6], [1.5, -3], [2.5, 0], [1.5, 3], [0, 6]], zig = [[-5, 0], [-2.5, -2], [0, 0], [2.5, -2], [5, 0]];
+  for (const [lb, strokes, mirror] of [['cœur symétrique', [{ pts: heart, w: 1.1 }], true], ['feuille', [{ pts: leaf, w: 1.2 }, { pts: [[0, -6], [0, 6]], w: 0.8 }], true], ['zigzag', [{ pts: zig, w: 1 }], false],
+    ['cœur rempli', [{ pts: heart.concat(heart.slice().reverse().map(([x, y]) => [-x, y])), w: 1, fill: true }], false]])
+    for (const profile of ['rond', 'plat']) for (const use of ['pendentif', 'puce', 'broche', 'aucune']) {
+      nFab++; run(`dessin ${lb} · ${profile} · ${use}`, { mode: 'libre', jewel: 'dessin', noHead: true, halo: 0, pave: false, drawing: { strokes, mirror, profile, thick: 1, use }, bail: { type: 'anneau' } }, true, true);
+    }
+  const pts = Array.from({ length: 20 }, (_, i) => { const th = 0.6 + i * 0.03; return [Math.sin(th) * 10.4, Math.cos(th) * 10.4, (i - 10) * 0.12]; });
+  const ns = pts.map(p => { const l = Math.hypot(p[0], p[1]); return [p[0] / l, p[1] / l, 0]; });
+  for (const r of [0.3, 0.5, 1.0]) { nFab++; run(`fil dessiné sur la bague · Ø ${2 * r}`, { mode: 'libre', halo: 0, pave: false, shankStyle: 'droit', elements: [{ type: 'fil', pts, ns, r }] }, true, true); }
+}
+// Réactivité (01/12/2026) : un calque refait seul (gizmo, curseur) est identique à celui d'une reconstruction complète
+{
+  const base = { mode: 'chevaliere', signet: { ...SIGNET_DEFAULT, face: 'lisse', body: 'monobloc' }, profile: 'plat', halo: 0, pave: false };
+  for (const E0 of [{ type: 'gravure', pattern: 'martele', on: 'anneau', th: 0.9, size: 6 }, { type: 'gravure', pattern: 'fleur-de-lys', on: 'plateau', size: 7 }, { type: 'texte', text: 'GR', font: 'anglaise', on: 'plateau' },
+    { type: 'gravure', pattern: 'martele', on: 'plateau', size: 6, engraved: true }]) {
+    n++; nGrav++;
+    const E1 = { ...E0, off: [0.6, -0.2, 0.3], rot3: [0, 15, 0] }, preview = E0.engraved ? 0 : undefined;
+    const r = buildRing({ ...DEFAULT, ...base, elements: [E0], preview }, mats); r.redoCalque(E1, 0);
+    const full = buildRing({ ...DEFAULT, ...base, elements: [E1], preview }, mats);
+    const box = x => { const b = new THREE.Box3(); x.parts.filter(p => p.kind === 'calque').forEach(p => b.expandByObject(p.mesh)); return b; };
+    const a = box(r), b = box(full);
+    if (a.isEmpty() || b.isEmpty() || a.min.distanceTo(b.min) > 1e-6 || a.max.distanceTo(b.max) > 1e-6) bad.push(`calque refait seul (${E0.pattern || E0.type}${E0.engraved ? ', gravé en aperçu' : ''}) : différent de la reconstruction complète`);
+    if (r.parts.filter(p => p.kind === 'calque').length !== 1) bad.push(`calque refait seul (${E0.pattern || E0.type}) : ${r.parts.filter(p => p.kind === 'calque').length} calques au lieu d'un`);
+  }
+}
 run('motif décollé', { mode: 'libre', shankStyle: 'droit', halo: 0, pave: false, elements: [{ type: 'coeur', th: 0, h: 1.5 }] }, false);
 console.log(`${n} cas testés (dont ${nProngs} sur le nombre de griffes, ${nSmooth} sur la courbure, ${nMotifs} sur les ${MOTIFS.length} motifs, ${nGrav} sur les gravures, ${nFab} de fabrication), ${bad.length} anomalie(s)`);
 bad.forEach(b => console.log('  ✗ ' + b));

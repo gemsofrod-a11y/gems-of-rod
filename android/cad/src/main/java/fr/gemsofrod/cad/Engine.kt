@@ -71,6 +71,7 @@ class EngineBridge(private val engine: Engine) {
     @JavascriptInterface fun onReady(json: String) = engine.post { engine.ready.value = true; engine.flush() }
     @JavascriptInterface fun onState(json: String) = engine.post { engine.state.value = parseState(JSONObject(json)) }
     @JavascriptInterface fun onPick(json: String) = engine.post { JSONObject(json).let { engine.picks.tryEmit(it.optString("tag") to it.optString("name")) } }
+    @JavascriptInterface fun onStroke(json: String) = engine.post { engine.strokes.tryEmit(JSONObject(json)) }
     @JavascriptInterface fun onMove(json: String) = engine.post { JSONObject(json).let { o ->
         fun vec(k: String) = o.optJSONArray(k)?.let { a -> listOf(a.getDouble(0), a.getDouble(1), a.getDouble(2)) }
         engine.moves.tryEmit(Move(o.getString("path"), vec("value") ?: listOf(0.0, 0.0, 0.0), vec("rot"), o.optBoolean("final"))) } }
@@ -128,6 +129,8 @@ class Engine(context: Context) {
     val ready = MutableStateFlow(false)
     val state = MutableStateFlow(EngineState())
     val picks = MutableSharedFlow<Pair<String, String>>(extraBufferCapacity = 8)
+    /** Trait dessiné sur la bague (mode Dessin) : points et normales de la surface touchée. */
+    val strokes = MutableSharedFlow<JSONObject>(extraBufferCapacity = 8)
     val moves = MutableSharedFlow<Move>(extraBufferCapacity = 64)
     val reports = MutableSharedFlow<Report>(replay = 1, extraBufferCapacity = 2)
     val files = MutableSharedFlow<EngineFile>(extraBufferCapacity = 4)

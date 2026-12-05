@@ -31,6 +31,7 @@ import androidx.compose.ui.zIndex
 import fr.gemsofrod.cad.ui.C
 import fr.gemsofrod.cad.ui.EditorModel
 import fr.gemsofrod.cad.ui.EditorOverlay
+import fr.gemsofrod.cad.ui.DrawScreen
 import fr.gemsofrod.cad.ui.EditorScreen
 import fr.gemsofrod.cad.ui.ExportScreen
 import fr.gemsofrod.cad.ui.PickerScreen
@@ -106,6 +107,7 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
             p == "image" -> { imageTarget = -1; pickEngraveImage.launch(imageRequest) }
             p.startsWith("image:") -> { imageTarget = p.removePrefix("image:").toIntOrNull() ?: -1; pickEngraveImage.launch(imageRequest) }
             p == "reference" -> pickReference.launch(imageRequest)
+            p == "dessin" -> screen = "dessin"
             else -> picker = p
         }
     }
@@ -121,6 +123,14 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
         delay(400); persist()
     }
     LaunchedEffect(engine) { engine.picks.collectLatest { (tag, name) -> editor?.pick(tag, name) } }
+    LaunchedEffect(engine) {
+        engine.strokes.collect { o ->
+            val mm = editor ?: return@collect
+            val n = mm.ring.elements.count { it.optString("type") == "fil" } + 1
+            val e = org.json.JSONObject().put("type", "fil").put("label", "Fil dessiné $n").put("pts", o.getJSONArray("pts")).put("ns", o.getJSONArray("ns")).put("r", o.optDouble("r", 0.5))
+            mm.edit(mm.ring.withElements(mm.ring.elements + e))
+        }
+    }
     LaunchedEffect(engine) {
         engine.frames.collect { f ->
             if (f.index == 0) videoFrames.clear()
@@ -265,9 +275,10 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
                 }
                 screen == "projets" -> ProjectsScreen(store, refresh,
                     onOpen = { p -> editor = EditorModel(p); screen = "atelier" },
-                    onNew = { name, client, ring -> val p = Project(name = name, client = client, ring = ring); store.save(p); editor = EditorModel(p); screen = "atelier" },
+                    onNew = { name, client, ring -> val p = Project(name = name, client = client, ring = ring); store.save(p); editor = EditorModel(p); screen = if (ring.jewel == "dessin") "dessin" else "atelier" },
                     onDelete = { p -> store.delete(p); refresh++ })
                 m == null -> {}
+                screen == "dessin" -> DrawScreen(m, onDone = { screen = "atelier" })
                 screen == "atelier" -> EditorScreen(m, catalog, state, onViewport = { viewport = it }, onBack = { leaveEditor() }, onOpen = { open(it) }, onPicker = onPickerOrImage)
                 screen == "rapport" -> ReportScreen(m.project, catalog, report, reportError, goldPrice, onGoldPrice = { goldPrice = it; prefs.edit().putFloat("gold18", it.toFloat()).apply() },
                     onBack = { screen = "atelier" }, onCopy = { Exports.copy(ctx, it); toast(ctx, "Récapitulatif copié") })
@@ -284,11 +295,12 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
     }
 }
 
+private fun demoStroke(pts: List<List<Double>>, w: Double) = org.json.JSONObject().put("w", w).put("pts", org.json.JSONArray(pts.map { org.json.JSONArray(it) }))
 private fun toast(ctx: Context, msg: String) = Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
 private fun fmtFr(v: Double, d: Int = 2) = String.format(java.util.Locale.FRANCE, "%.${d}f", v)
 
 // ---- Scènes de démonstration (captures d'écran de la CI : adb shell am start … --es demo <nom>) ----
-private fun demoScreen(d: String) = when (d) { "projets" -> "projets"; "rapport", "rendu", "vues", "export" -> d; else -> "atelier" }
+private fun demoScreen(d: String) = when (d) { "projets" -> "projets"; "dessin-feuille" -> "dessin"; "rapport", "rendu", "vues", "export" -> d; else -> "atelier" }
 private fun demoProject(d: String): Project {
     val t = Ring.TEMPLATES.associate { it.first to it.third }
     val ring = when (d) {
@@ -308,6 +320,10 @@ private fun demoProject(d: String): Project {
                 org.json.JSONObject().put("type", "gravure").put("pattern", "double-filet").put("label", "Double filet").put("on", "plateau").put("engraved", true),
                 org.json.JSONObject().put("type", "texte").put("text", "Pour toujours").put("label", "Texte").put("font", "anglaise").put("on", "anneau").put("th", 0.95).put("textSize", 1.5).put("engraved", false)))
         // demande de Sébastien : calque de gravure descendu du plateau sur le corps (anneau bleu du gizmo)
+        // demande de Sébastien (01/12/2026) : graver partout (flanc de la chevalière) et déformer le dessin
+        "gravure-partout" -> Ring.signet().with("profile", "plat").with("signet.body", "monobloc").with("signet.face", "lisse")
+            .withElements(listOf(org.json.JSONObject().put("type", "gravure").put("pattern", "nid").put("label", "Nid d’abeille").put("on", "libre").put("th", 1.2).put("size", 7.0).put("bend", 0.3),
+                org.json.JSONObject().put("type", "texte").put("text", "Mon amour").put("label", "Texte").put("font", "anglaise").put("on", "libre").put("textSize", 2.0).put("rot3", org.json.JSONArray(listOf(90.0, 0.0, 0.0))).put("off", org.json.JSONArray(listOf(0.0, -3.0, 0.0))).put("wave", 0.3).put("engraved", true)))
         "gravure-corps" -> Ring.signet().with("profile", "plat").with("signet.body", "monobloc").with("signet.face", "lisse")
             .withElements(listOf(org.json.JSONObject().put("type", "gravure").put("pattern", "martele").put("label", "Martelé").put("on", "plateau").put("size", 6.0)
                 .put("rot3", org.json.JSONArray(listOf(0.0, 0.0, -45.0)))))
@@ -321,6 +337,23 @@ private fun demoProject(d: String): Project {
             .withElements(listOf(Ring.element("pierre-pave", 0.0, "Pavé de surface").put("on", "plateau").put("width", 9.5).put("length", 10.5)))
         "tulipe" -> Ring.default().with("setting", "tulipe").with("cut", "ovale").with("gem", "saphir").with("halo", 0).with("pave", false).with("shankStyle", "effile")
         // lot 4 (d'après Drakon) : pendentif à bélière, jonc ajouré, bague tressée
+        // mode Dessin (01/12/2026) : un cœur et deux volutes tracés au stylet, en pendentif
+        "dessin", "dessin-feuille" -> Ring.drawing().with("drawing", org.json.JSONObject().put("profile", "rond").put("thick", 1.0).put("use", "pendentif").put("mirror", true).put("w", 1.0).put("span", 30.0)
+            .put("strokes", org.json.JSONArray().put(demoStroke((0..20).map { i -> val t = i / 20.0 * Math.PI; listOf(8.8 * Math.pow(Math.sin(t), 3.0), -0.55 * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))) }, 1.1))
+                .put(demoStroke((0..14).map { i -> val t = i / 14.0 * 4.5; listOf(4.5 + t * 1.2, 4.0 + Math.sin(t * 1.4) * 2.2) }, 0.9))))
+        // phase 3 (01/12/2026) : boucles d'oreilles pendantes, créole ornée d'une breloque
+        "boucle" -> Ring.earring().with("halo", 1).with("cut", "poire").with("gem", "emeraude").with("center", 6.0).with("earring", org.json.JSONObject().put("type", "pendante").put("len", 8.0))
+        "creole-ornee" -> Ring.hoop().with("pave", true).with("charm", org.json.JSONObject().put("on", true).put("d", 4.0).put("gem", "saphir"))
+        // phase 4 (01/12/2026) : bracelets
+        "tennis" -> Ring.bangle().with("bracelet", org.json.JSONObject().put("type", "tennis").put("stone", 3.0))
+        "gourmette" -> Ring.bangle().with("bracelet", org.json.JSONObject().put("type", "gourmette"))
+        "manchette" -> Ring.bangle().with("profile", "plat").with("bracelet", org.json.JSONObject().put("type", "manchette").put("gap", 30.0).put("width", 24.0))
+        "jonc-ouvert" -> Ring.bangle().with("bracelet", org.json.JSONObject().put("type", "ouvert").put("ends", "pierre").put("endGem", "rubis"))
+        // phase 5 (01/12/2026) : pendentifs flexibles
+        "medaille" -> Ring.pendant().with("medal", org.json.JSONObject().put("on", true).put("shape", "rond").put("rim", true))
+            .withElements(listOf(org.json.JSONObject().put("type", "texte").put("text", "Léa").put("label", "Texte").put("font", "anglaise").put("on", "libre").put("textSize", 3.0).put("engraved", true)))
+        "cadre-coeur" -> Ring.pendant().with("cut", "rond").with("gem", "rubis").with("center", 6.0).with("frame", org.json.JSONObject().put("shape", "coeur").put("double", true)).with("bail.type", "effilee")
+        "grappe" -> Ring.pendant().with("halo", 0).with("cut", "ovale").with("gem", "emeraude").with("center", 7.0).withSides(listOf(Ring.side(2.4, 3.0, "Pierre 2"), Ring.side(3.14, 3.6, "Pierre 3"), Ring.side(-2.4, 3.0, "Pierre 4")))
         "pendentif" -> Ring.pendant()
         "belieres" -> Ring.pendant().with("bail.type", "pavee")
         "jonc" -> Ring.bangle().withElements(listOf(org.json.JSONObject().put("type", "gravure").put("pattern", "voronoi").put("label", "Voronoï").put("on", "anneau").put("th", 0.0).put("size", 7.0).put("stretch", 0.6).put("through", true).put("engraved", true)))
@@ -346,7 +379,7 @@ private fun demoProject(d: String): Project {
     }
     val name = when { d.startsWith("chevaliere") || d.startsWith("gravure") || d == "epaisseurs" || d == "image-gravee" || d == "pave-plateau" -> "Chevalière Monogramme"; d.startsWith("libre") -> "Jardin d’or"; d == "marquise" || d == "metaux" -> "Création libre"; else -> "Halo Céleste" }
     return Project(name = name, client = if (d.startsWith("chevaliere") || d.startsWith("gravure")) "M. R." else "Mme L.", ring = ring, stage = when (d) {
-        "chaton", "couronne", "interactions", "selection", "chevaliere-plateau", "tulipe" -> 1; "corps", "courbure", "libre", "libre-catalogue", "libre-motif", "chaton-ajoute", "chaton-railbas", "marquise", "metaux", "chevaliere-corps", "epaisseurs", "pendentif", "belieres", "tresse" -> 2; else -> 3 })
+        "chaton", "couronne", "interactions", "selection", "chevaliere-plateau", "tulipe" -> 1; "corps", "courbure", "libre", "libre-catalogue", "libre-motif", "chaton-ajoute", "chaton-railbas", "marquise", "metaux", "chevaliere-corps", "epaisseurs", "pendentif", "belieres", "tresse", "dessin", "boucle", "cadre-coeur" -> 2; else -> 3 })
 }
 private fun demoSetup(m: EditorModel, d: String) {
     when (d) {
@@ -365,6 +398,7 @@ private fun demoSetup(m: EditorModel, d: String) {
         "pave-plateau" -> m.pick("elem:1", "Pavé de surface")
         "copilote" -> m.tool = "copilote"
         "gravure-corps" -> { m.pick("elem:1", "Martelé"); m.tool = "deplacer" }
+        "gravure-partout" -> { m.pick("elem:1", "Nid d’abeille"); m.tool = "deplacer" }
         "gravure-texte" -> m.pick("elem:3", "Texte")          // calque bleu sélectionné : bouton « Graver », champ texte et polices
         "metaux" -> { m.pick("elem:2", "Feuille (symétrie)"); m.tool = "deplacer" }   // cas de Sébastien : miroir et métal visibles avec l’outil Déplacer
     }
