@@ -51,6 +51,7 @@ import kotlin.math.abs
 /** Panneau de l'étape en cours, quand rien n'est sélectionné. */
 @Composable
 internal fun StagePanel(m: EditorModel, cat: Catalog, state: EngineState, onPicker: (String) -> Unit) {
+    if (m.ring.jewel == "collier") { NecklacePanel(m, cat, state, onPicker); return }
     if (m.ring.jewel == "dessin") {                      // mode Dessin : dessin, attache, décor
         when (m.stage) {
             1 -> DrawingPanel(m) { onPicker("dessin") }

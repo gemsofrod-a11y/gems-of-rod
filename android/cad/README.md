@@ -115,6 +115,11 @@ projets restent dans le téléphone (`filesDir/projets`).
   la paroi, ouverte côté doigt par une fente.
 - `engrave.js` (suite) — image à graver (`type: 'image'`) : niveaux de gris seuillés, rangées réunies en rectangles,
   bords lissés ; même calque et même « Graver » que les motifs.
+- `necklace.js` — colliers montés (05/12/2026) : rangs de perles de pierre (chapelet sur clous à œil, perles
+  espacées sur chaîne, enfilées, chaîne seule) tracés sur un buste de présentation (coupes elliptiques cou → épaules,
+  longueur exacte au 0,5 mm par dichotomie), festons drapés, pampilles, cabochon serti (5 cadres) ou breloque,
+  fermoir et rallonge. Maillons, boucles et anneaux en `InstancedMesh`. Accroches contrôlées pièce par pièce
+  (`assembly()`), poids et nomenclature de montage (`report()`). Tests : `scripts/test-necklace.mjs`.
 - `geom.js` — briques communes (balayage du corps, tubes bouchés, murets, lofts) ; tout
   maillage fermé est remis à l'endroit (`orient`) avant la fusion.
 - `bridge.js` — API appelée par l'app (`window.cad.load / report / exportStl / render / views`)

@@ -17,19 +17,26 @@ data class Metal(val id: String, val label: String, val density: Double)
 /** Motif décoratif (moteur : engine/src/motifs.js) avec sa taille et son épaisseur par défaut (mm). */
 /** Motif à graver (moteur : engine/src/engrave.js). */
 data class Engraving(val id: String, val label: String, val family: String)
+/** Colliers montés (05/12/2026) : perles de pierre, montages, chaînes, cadres du cabochon, métaux d'apprêts. */
+data class Bead(val id: String, val label: String, val color: Int)
+data class NeckCatalog(val beads: List<Bead> = emptyList(), val shapes: List<Item> = emptyList(), val rows: List<Item> = emptyList(), val chains: List<Item> = emptyList(),
+                       val frames: List<Item> = emptyList(), val metals: List<Metal> = emptyList(), val charmExclude: List<String> = emptyList()) {
+    fun bead(id: String) = beads.firstOrNull { it.id == id } ?: beads.firstOrNull() ?: Bead(id, id, 0xffffff)
+    fun metal(id: String) = metals.firstOrNull { it.id == id } ?: metals.firstOrNull() ?: Metal(id, id, 8.0)
+}
 data class Motif(val id: String, val label: String, val size: Double, val thick: Double, val petals: Int, val stoneD: Double, val family: String = "Motifs")
 
 class Catalog(
     val cuts: List<Cut>, val gems: List<Gem>, val groups: List<String>, val shanks: List<Item>, val profiles: List<Item>,
     val settings: List<Item>, val accents: List<Item>, val accentCuts: List<Item>, val metals: List<Metal>,
     val motifs: List<Motif> = emptyList(), val plateaux: List<Item> = emptyList(), val fonts: List<Item> = emptyList(),
-    val bodies: List<Item> = emptyList(), val engravings: List<Engraving> = emptyList(),
+    val bodies: List<Item> = emptyList(), val engravings: List<Engraving> = emptyList(), val neck: NeckCatalog = NeckCatalog(),
 ) {
     fun engraving(id: String) = engravings.firstOrNull { it.id == id } ?: engravings.firstOrNull() ?: Engraving(id, id, "")
     fun motif(id: String) = motifs.firstOrNull { it.id == id } ?: motifs.firstOrNull() ?: Motif(id, id, 4.0, 0.7, 0, 0.0)
 
     /** Résumé de la pièce en une ligne (rendu, rapport, fiche PDF), selon le mode du projet. */
-    fun summary(r: Ring): String = when (r.mode) {
+    fun summary(r: Ring): String = when (if (r.jewel == "collier") "collier" else r.mode) {
         "chevaliere" -> {
             val s = r.at("signet") as? JSONObject ?: JSONObject()
             val shape = label(plateaux, s.optString("shape", "ovale")).lowercase()
@@ -42,8 +49,22 @@ class Catalog(
             val body = s.optString("body", "pose").let { if (it == "pose") "" else " ${label(bodies, it).lowercase()}" }
             "Chevalière$body, plateau $shape ${fmtMm(s.optDouble("w", 11.0))} × ${fmtMm(if (s.optString("shape") in listOf("rond", "carre")) s.optDouble("w", 11.0) else s.optDouble("l", 13.0))} mm · $face" + if (n > 0) " · $n gravure${if (n > 1) "s" else ""}" else ""
         }
+        "collier" -> necklaceSummary(r)
         "libre" -> (when (r.jewel) { "jonc" -> "Jonc Ø ${fmtMm(r.num("innerD", 60.0))} mm · "; "creole" -> "Créole Ø ${fmtMm(r.num("innerD", 16.0))} mm (la paire : deux pièces) · "; else -> "Création libre · " }) + r.elements.groupBy { it.optString("type") }.entries.joinToString(", ") { (t, l) -> "${l.size} × ${motif(t).label.lowercase()}" }.ifEmpty { "anneau seul" }
         else -> (if (r.jewel == "pendentif") "Pendentif · " else "") + "${gem(r.str("gem", "diamant")).name}, ${cut(r.str("cut", "rond")).label.lowercase()} ${fmtMm(r.num("center", 6.5))} mm · ${label(settings, r.str("setting", "griffes")).lowercase()}"
+    }
+    /** Collier : longueur du 1er rang, nombre de rangs, perles principales, festons, pièce centrale. */
+    fun necklaceSummary(r: Ring): String {
+        val n = r.at("necklace") as? JSONObject ?: JSONObject()
+        val rows = n.optJSONArray("rows"); val first = rows?.optJSONObject(0)
+        val parts = mutableListOf("Collier ${first?.optInt("length", 420) ?: 420} mm" + if ((rows?.length() ?: 1) > 1) " · ${rows!!.length()} rangs" else "")
+        first?.optJSONArray("pattern")?.let { a -> (0 until a.length()).map { neck.bead(a.getJSONObject(it).optString("gem", "perle")).label.lowercase() }.distinct().takeIf { it.isNotEmpty() }?.let { parts += "perles " + it.joinToString(", ") } }
+        n.optJSONObject("swags")?.optInt("count", 0)?.takeIf { it > 0 }?.let { parts += "$it festons" }
+        n.optJSONObject("dangles")?.optInt("count", 0)?.takeIf { it > 0 }?.let { parts += "$it pampilles" }
+        val f = n.optJSONObject("focal") ?: JSONObject()
+        if (f.optString("type", "cabochon") == "cabochon") parts += "${gem(f.optString("gem", "labradorite")).name.lowercase()} ${label(neck.frames, f.optString("frame", "dentelle")).lowercase()}"
+        if (f.optString("type") == "breloque") parts += "breloque ${motif(f.optString("motif", "libellule")).label.lowercase()}"
+        return parts.joinToString(" · ")
     }
     private fun fmtMm(v: Double) = String.format(java.util.Locale.FRANCE, "%.1f", v).removeSuffix(",0")
 
@@ -70,7 +91,15 @@ class Catalog(
                 Motif(j.getString("id"), j.getString("label"), j.optDouble("size", 4.0), j.optDouble("thick", 0.7), j.optInt("petals", 0), j.optDouble("stoneD", 0.0), j.optString("family", "Motifs")) } } } ?: emptyList()
             fun opt(k: String) = if (o.has(k)) items(k) else emptyList()
             val engr = o.optJSONArray("engravings")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).let { j -> Engraving(j.getString("id"), j.getString("label"), j.optString("family")) } } } ?: emptyList()
-            return Catalog(cuts, gems, groups, items("shanks"), items("profiles"), items("settings"), items("accents"), items("accentCuts"), metals, motifs, opt("plateaux"), opt("fonts"), opt("bodies"), engr)
+            val neck = o.optJSONObject("necklace")?.let { k ->
+                fun its(key: String) = k.optJSONArray(key)?.let { a -> (0 until a.length()).map { a.getJSONObject(it).let { j -> Item(j.getString("id"), j.getString("label")) } } } ?: emptyList()
+                NeckCatalog(
+                    beads = k.optJSONArray("beads")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).let { j -> Bead(j.getString("id"), j.getString("label"), j.optInt("color", 0xffffff)) } } } ?: emptyList(),
+                    shapes = its("shapes"), rows = its("rows"), chains = its("chains"), frames = its("frames"),
+                    metals = k.optJSONArray("metals")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).let { j -> Metal(j.getString("id"), j.getString("label"), j.getDouble("density")) } } } ?: emptyList(),
+                    charmExclude = k.optJSONArray("charmExclude")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList())
+            } ?: NeckCatalog()
+            return Catalog(cuts, gems, groups, items("shanks"), items("profiles"), items("settings"), items("accents"), items("accentCuts"), metals, motifs, opt("plateaux"), opt("fonts"), opt("bodies"), engr, neck)
         }
         fun load(ctx: Context) = parse(ctx.assets.open("engine/catalog.json").bufferedReader().readText())
     }

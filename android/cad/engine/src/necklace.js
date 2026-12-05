@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { cutById, gemGeometry, byAngle } from './cuts.js';
 import { gemById, gemMaterial } from './gems.js';
-import { motifParts } from './catalogue.js';
+import { motifParts, MOTIFS } from './catalogue.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -560,7 +560,7 @@ export function buildNecklace(cfg, mats, G) {
     rows.forEach((r, i) => lines.push([`Rang ${i + 1}`, `${(ROW_TYPES.find(t => t[0] === r.type) || ROW_TYPES[0])[1]} · ${fmt(T[i].L / 10)} cm · chaîne ${(CHAINS.find(c => c[0] === r.chain) || CHAINS[0])[1].toLowerCase()}`, '1']));
     beads.forEach(e => lines.push([`Perles · ${e.b.name}`, `${(BEAD_SHAPES.find(s => s[0] === e.shape) || BEAD_SHAPES[0])[1].toLowerCase()} Ø ${fmt(e.d)} mm`, `${e.n}`]));
     if (bom.focal) lines.push(['Pièce centrale', `${bom.focal.gem}, ${bom.focal.cut.toLowerCase()} ${fmt(bom.focal.w)} × ${fmt(bom.focal.L)} mm · ${bom.focal.frame.toLowerCase()}`, '1']);
-    (bom.charms || []).forEach(c => lines.push([c.name, `${c.type} · ${fmt(c.size)} mm`, '1']));
+    (bom.charms || []).forEach(c => lines.push([c.name, `${((MOTIFS.find(m => m[0] === c.type) || [])[1] || c.type).toLowerCase()} · ${fmt(c.size)} mm`, '1']));
     bom.chain.forEach((mm, c) => lines.push([`Chaîne ${(CHAINS.find(x => x[0] === c) || CHAINS[0])[1].toLowerCase()}`, `longueur totale ${fmt(mm / 10)} cm (prévoir 10 % de marge)`, '']));
     if (bom.pins) lines.push(['Clous à œil', `fil Ø ${fmt(RW * 2)} mm, longueur selon perle + 10 mm`, `${bom.pins}`]);
     if (bom.headpins) lines.push(['Clous à tête', `fil Ø ${fmt(RW * 2)} mm · 30 mm`, `${bom.headpins}`]);

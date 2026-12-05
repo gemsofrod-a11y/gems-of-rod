@@ -39,7 +39,19 @@ data class EngineState(
     val thickShare: Double = 0.0,
     /** Pièces de métal réellement évidées (0 : corps trop fin pour l'évidement demandé). */
     val hollowed: Int = 0,
+    /** Collier (05/12/2026) : nomenclature de montage, longueurs des rangs, largeur et tombée. */
+    val necklace: NeckInfo? = null,
 )
+
+/** Collier : lignes de nomenclature (élément, description, quantité), poids des perles, encombrement. */
+data class NeckInfo(val lines: List<Triple<String, String, String>>, val lengths: List<Double>, val width: Double, val drop: Double, val beads: Int, val stoneGrams: Double = 0.0) {
+    companion object {
+        fun parse(o: JSONObject?): NeckInfo? = o?.let { n -> NeckInfo(
+            lines = n.optJSONArray("lines")?.let { a -> (0 until a.length()).map { a.getJSONArray(it).let { l -> Triple(l.optString(0), l.optString(1), l.optString(2)) } } } ?: emptyList(),
+            lengths = n.optJSONArray("lengths")?.let { a -> (0 until a.length()).map { a.getDouble(it) } } ?: emptyList(),
+            width = n.optDouble("width", 0.0), drop = n.optDouble("drop", 0.0), beads = n.optInt("beads"), stoneGrams = n.optDouble("stoneGrams", 0.0)) }
+    }
+}
 
 /** Un déplacement au gizmo : décalage X/Y/Z (mm) et, pour ce qui tourne, rotation X/Y/Z (degrés). */
 data class Move(val path: String, val off: List<Double>, val rot: List<Double>?, val final: Boolean)
@@ -52,6 +64,7 @@ data class Report(
     val gemGap: Double? = null, val gemCollisions: Int = 0,
     /** Morceaux de métal après les sièges des pierres (1 attendu) ; sièges creusés ou non. */
     val pieces: Int = 1, val seats: Boolean = true,
+    val necklace: NeckInfo? = null,
 )
 /** Une image de la vidéo 360° (JPEG). */
 class VideoFrame(val index: Int, val total: Int, val w: Int, val h: Int, val jpeg: ByteArray)
@@ -105,7 +118,7 @@ class EngineBridge(private val engine: Engine) {
                 prongChoices = o.optJSONObject("prongs")?.optJSONArray("choices")?.let { a -> (0 until a.length()).map { a.getInt(it) } } ?: emptyList(),
                 gemGap = if (o.isNull("gemGap") || !o.has("gemGap")) null else o.optDouble("gemGap"), gemCollisions = o.optInt("gemCollisions"),
                 thickMin = o.optJSONObject("thickness")?.let { t -> if (t.isNull("min")) null else t.optDouble("min") }, thickShare = o.optJSONObject("thickness")?.optDouble("thinShare") ?: 0.0,
-                hollowed = o.optInt("hollowed"),
+                hollowed = o.optInt("hollowed"), necklace = NeckInfo.parse(o.optJSONObject("necklace")),
             )
         }
         fun parseReport(o: JSONObject) = Report(
@@ -114,7 +127,7 @@ class EngineBridge(private val engine: Engine) {
             stones = o.getJSONArray("stones").let { a -> (0 until a.length()).map { a.getDouble(it) } }, topT = o.optDouble("topT"), prongD = o.optDouble("prongD"),
             metals = o.optJSONArray("metals")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).let { j -> MetalWeight(j.getString("key"), j.getString("label"), j.getDouble("grams")) } } } ?: emptyList(),
             gemGap = if (o.isNull("gemGap") || !o.has("gemGap")) null else o.optDouble("gemGap"), gemCollisions = o.optInt("gemCollisions"),
-            pieces = o.optInt("pieces", 1), seats = o.optBoolean("seats", true),
+            pieces = o.optInt("pieces", 1), seats = o.optBoolean("seats", true), necklace = NeckInfo.parse(o.optJSONObject("necklace")),
         )
     }
 }

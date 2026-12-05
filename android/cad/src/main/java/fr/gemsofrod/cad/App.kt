@@ -41,6 +41,8 @@ import fr.gemsofrod.cad.ui.ReportScreen
 import fr.gemsofrod.cad.ui.ViewsScreen
 import fr.gemsofrod.cad.ui.addMotif
 import fr.gemsofrod.cad.ui.addEngraving
+import fr.gemsofrod.cad.ui.neckSet
+import fr.gemsofrod.cad.ui.neckStr
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -57,7 +59,7 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
     val ctx = LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("studio-cao", Context.MODE_PRIVATE) }
     var screen by remember { mutableStateOf(demo?.let { demoScreen(it) } ?: "projets") }
-    var picker by remember { mutableStateOf<String?>(when (demo) { "libre-catalogue" -> "motif"; "gravure-catalogue" -> "gravure"; else -> null }) }
+    var picker by remember { mutableStateOf<String?>(when (demo) { "libre-catalogue" -> "motif"; "gravure-catalogue" -> "gravure"; "collier-perles" -> "neck:bead:rows.0.pattern.0.gem"; else -> null }) }
     var editor by remember { mutableStateOf<EditorModel?>(demo?.let { EditorModel(demoProject(it)).also { m -> demoSetup(m, it) } }) }
     var refresh by remember { mutableIntStateOf(0) }
     var viewport by remember { mutableStateOf(IntRect(0, 0, 0, 0)) }
@@ -163,7 +165,7 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
             val mm = editor
             if (pdfWanted && mm != null) {       // « Plans de la bague (PDF) » : vues cotées + nomenclature, enregistrés directement
                 pdfWanted = false; exportBusy = false
-                val f = Exports.sheetPdf(ctx, mm.project, catalog, v, state.stones)
+                val f = Exports.sheetPdf(ctx, mm.project, catalog, v, state.stones, state.necklace)
                 pending = f.readBytes() to "Plans PDF"; exportMsg = "Plans PDF prêts : vues cotées et nomenclature (2 pages)"
                 savePdf.launch(Exports.safeName(mm.project, "pdf"))
             }
@@ -232,6 +234,17 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
                 picker?.startsWith("gravureType:") == true && m != null -> { val k = picker!!.removePrefix("gravureType:").toInt()
                     PickerScreen("gravureType", catalog, m.ring.elements.getOrNull(k)?.optString("pattern") ?: "", onBack = { picker = null }) { id ->
                         m.edit(m.ring.withElement(k, "pattern", id).withElement(k, "label", catalog.engraving(id).label)); picker = null } }
+                picker?.startsWith("neck:") == true && m != null -> {
+                    // collier : « neck:<liste>:<chemin dans cfg.necklace> » (perle, pierre, taille ou motif)
+                    val kind = picker!!.removePrefix("neck:").substringBefore(':'); val path = picker!!.substringAfter("neck:").substringAfter(':')
+                    val cur = m.ring.neckStr(path, "")
+                    if (kind == "bead") fr.gemsofrod.cad.ui.BeadPickerScreen(catalog, cur, onBack = { picker = null }) { id -> m.edit(m.ring.neckSet(path, id)); picker = null }
+                    else PickerScreen(if (kind == "motif") "breloque" else kind, catalog, cur, onBack = { picker = null }) { id ->
+                        var r = m.ring.neckSet(path, id)
+                        if (kind == "gem") { val g = catalog.gem(id); if (g.look != "facet" && catalog.cut(r.neckStr("focal.cut", "cabochon-ovale")).style !in listOf("cabochon", "pearl")) r = r.neckSet("focal.cut", g.cut) }
+                        m.edit(r); picker = null
+                    }
+                }
                 (picker == "motif" || picker == "pierre") && m != null -> PickerScreen(picker!!, catalog, "", onBack = { picker = null }) { id -> addMotif(m, catalog, id); picker = null }
                 picker?.startsWith("side") == true && m != null -> {
                     // pierre ou taille d'un chaton ajouté (« sideGem:k », « sideCut:k »)
@@ -286,7 +299,7 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
                     videoMsg = videoMsg, onVideo = { videoMsg = "Préparation…"; engine.turntable(720, 720, 120, ambiance) }) {
                     render?.let { val f = Exports.file(ctx, Exports.safeName(m.project, "png")); f.writeBytes(it); Exports.share(ctx, f, "image/png", m.project.name) }
                 }
-                screen == "vues" -> ViewsScreen(m.project, views, onBack = { screen = "atelier" }) { views?.let { Exports.share(ctx, Exports.sheetPdf(ctx, m.project, catalog, it), "application/pdf", m.project.name) } }
+                screen == "vues" -> ViewsScreen(m.project, views, onBack = { screen = "atelier" }) { views?.let { Exports.share(ctx, Exports.sheetPdf(ctx, m.project, catalog, it, neck = state.necklace), "application/pdf", m.project.name) } }
                 screen == "export" -> ExportScreen(m.project, exportBusy, exportMsg, shrink, sprue, { shrink = it }, { sprue = it }, m.ring.bool("seats", true), { m.edit(m.ring.with("seats", it)) }, onBack = { screen = "atelier" },
                     onMesh = { format -> exportBusy = true; exportMsg = null; engine.load(m.ring, 3, org.json.JSONObject().put("tool", "choisir")); engine.exportMesh(format, shrink, sprue); store.save(m.project.copy(ready = true)); m.project = m.project.copy(ready = true) },
                     onPdf = { exportBusy = true; exportMsg = null; pdfWanted = true; engine.load(m.ring, 3, org.json.JSONObject().put("tool", "choisir")); engine.views() }, onViews = { open("vues") })
@@ -300,7 +313,7 @@ private fun toast(ctx: Context, msg: String) = Toast.makeText(ctx, msg, Toast.LE
 private fun fmtFr(v: Double, d: Int = 2) = String.format(java.util.Locale.FRANCE, "%.${d}f", v)
 
 // ---- Scènes de démonstration (captures d'écran de la CI : adb shell am start … --es demo <nom>) ----
-private fun demoScreen(d: String) = when (d) { "projets" -> "projets"; "dessin-feuille" -> "dessin"; "rapport", "rendu", "vues", "export" -> d; else -> "atelier" }
+private fun demoScreen(d: String) = when (d) { "projets" -> "projets"; "dessin-feuille" -> "dessin"; "rapport", "rendu", "vues", "export" -> d; "collier-rapport" -> "rapport"; "collier-rendu" -> "rendu"; else -> "atelier" }
 private fun demoProject(d: String): Project {
     val t = Ring.TEMPLATES.associate { it.first to it.third }
     val ring = when (d) {
@@ -375,11 +388,20 @@ private fun demoProject(d: String): Project {
         // métal choisi partie par partie, feuille retournée en miroir
         "metaux" -> Ring.free().with("shankStyle", "droit").with("topW", 2.2).withSides(listOf(Ring.side(0.0, 4.5, "Chaton 2").put("gem", "saphir").put("cut", "marquise").put("prongs", 6).put("metal", "gris")))
             .withElements(listOf(Ring.element("saule", 0.42, "Feuille").put("rot", 20).put("metal", "rose"), Ring.element("saule", -0.42, "Feuille (symétrie)").put("rot", 160).put("mirror", true).put("metal", "rose")))
+        // colliers montés (05/12/2026, demande de Sébastien d'après des colliers de créatrice)
+        "collier", "collier-perles" -> Ring.necklace()
+        "collier-festons" -> Ring.necklace().neckSet("rows.0.pattern", org.json.JSONArray("[{\"gem\":\"quartz-rose\",\"d\":5,\"shape\":\"ronde\"},{\"gem\":\"cornaline\",\"d\":5,\"shape\":\"ronde\"}]"))
+            .neckSet("swags.count", 6).neckSet("swags.drop", 10).neckSet("dangles.count", 2).neckSet("dangles.len", 38).neckSet("dangles.gem", "quartz-rose").neckSet("dangles.d", 3).neckSet("dangles.shape", "ronde")
+            .neckSet("focal.gem", "cornaline").neckSet("focal.cut", "cabochon-ovale").neckSet("focal.w", 9).neckSet("focal.frame", "clos")
+        "collier-centre", "collier-rapport", "collier-rendu" -> Ring.necklace().neckSet("rows.0.pattern.1.gem", "agate-grise").neckSet("rows.0.pattern.1.shape", "facettee")
+            .neckSet("rows.1", org.json.JSONObject().put("type", "chaine").put("length", 470).put("chain", "fine"))
+            .neckSet("dangles.count", 5).neckSet("dangles.at", "focal").neckSet("dangles.gem", "cristal").neckSet("dangles.shape", "briolette").neckSet("dangles.len", 22)
+            .neckSet("deco.type", "feuille").neckSet("deco.size", 7)
         else -> Ring.default()
     }
-    val name = when { d.startsWith("chevaliere") || d.startsWith("gravure") || d == "epaisseurs" || d == "image-gravee" || d == "pave-plateau" -> "Chevalière Monogramme"; d.startsWith("libre") -> "Jardin d’or"; d == "marquise" || d == "metaux" -> "Création libre"; else -> "Halo Céleste" }
+    val name = when { d.startsWith("collier") -> "Collier Chapelet"; d.startsWith("chevaliere") || d.startsWith("gravure") || d == "epaisseurs" || d == "image-gravee" || d == "pave-plateau" -> "Chevalière Monogramme"; d.startsWith("libre") -> "Jardin d’or"; d == "marquise" || d == "metaux" -> "Création libre"; else -> "Halo Céleste" }
     return Project(name = name, client = if (d.startsWith("chevaliere") || d.startsWith("gravure")) "M. R." else "Mme L.", ring = ring, stage = when (d) {
-        "chaton", "couronne", "interactions", "selection", "chevaliere-plateau", "tulipe" -> 1; "corps", "courbure", "libre", "libre-catalogue", "libre-motif", "chaton-ajoute", "chaton-railbas", "marquise", "metaux", "chevaliere-corps", "epaisseurs", "pendentif", "belieres", "tresse", "dessin", "boucle", "cadre-coeur" -> 2; else -> 3 })
+        "chaton", "couronne", "interactions", "selection", "chevaliere-plateau", "tulipe" -> 1; "corps", "courbure", "libre", "libre-catalogue", "libre-motif", "chaton-ajoute", "chaton-railbas", "marquise", "metaux", "chevaliere-corps", "epaisseurs", "pendentif", "belieres", "tresse", "dessin", "boucle", "cadre-coeur", "collier-festons" -> 2; "collier", "collier-perles" -> 1; else -> 3 })
 }
 private fun demoSetup(m: EditorModel, d: String) {
     when (d) {
@@ -397,6 +419,7 @@ private fun demoSetup(m: EditorModel, d: String) {
         "image-gravee" -> m.pick("elem:1", "Image gravée")
         "pave-plateau" -> m.pick("elem:1", "Pavé de surface")
         "copilote" -> m.tool = "copilote"
+        "collier-festons" -> m.pick("swag:chaine", "Festons · chaîne")   // toucher un feston : surligné, étape 2 ouverte
         "gravure-corps" -> { m.pick("elem:1", "Martelé"); m.tool = "deplacer" }
         "gravure-partout" -> { m.pick("elem:1", "Nid d’abeille"); m.tool = "deplacer" }
         "gravure-texte" -> m.pick("elem:3", "Texte")          // calque bleu sélectionné : bouton « Graver », champ texte et polices

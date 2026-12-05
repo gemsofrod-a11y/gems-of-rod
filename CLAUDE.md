@@ -518,6 +518,18 @@ rond, ovale, cœur, carré, écusson, rebord, gravée « Partout »), cadres de 
 cercle, ovale, cœur, étoile, goutte, losange, double, rayons ; toujours au-delà du halo), pierres libres autour (`sides`
 à plat, reliées par une barrette), motifs posés à plat (`px`/`pz`, angle `th`) ; la bélière se soude au haut du cadre ou de
 la médaille (creux du cœur sur l'axe).
+**Colliers** (05/12/2026, demande de Sébastien d'après des colliers de créatrice « chapelet & festons ») : case
+« Collier » de l'accueil, `jewel: 'collier'` + `cfg.necklace`, moteur `engine/src/necklace.js`, panneaux `ui/Necklace.kt`.
+3 étapes : **rangs de perles** (1 à 4 rangs, 300 à 900 mm fermoir compris, montage chapelet sur clous à œil / chaîne et
+perles espacées / enfilées / chaîne seule, motif de 1 à 6 perles répété : 36 perles de pierre `BEADS`, 6 formes, Ø,
+intercalaires) ; **festons et pampilles** (festons drapés 1 à 3 étages, chaîne, chaîne et perles ou tout en perles ;
+pampilles au centre, le long du rang, sous les festons ou sous la pièce centrale, perle au bout) ; **pièce centrale**
+(cabochon de tout le catalogue de pierres en serti clos, dentelle, perlé, soleil ou filigrane, ou breloque du
+catalogue de motifs ; petites breloques ; rallonge ; métaux d'apprêts `NECK_METALS` dont acier doré). Posé sur un
+buste de présentation (ni pesé ni exporté). Assemblage articulé : les accroches se contrôlent pièce par pièce
+(`assembly()`, distances mesurées le long du buste), seules les pièces coulées (serti, breloques) partent en STL ;
+rapport = nomenclature de montage (perles, chaînes au cm, clous, anneaux, fermoir) et poids estimé. Tests
+`scripts/test-necklace.mjs` (339 colliers, lancés par `npm test`).
 
 ---
 

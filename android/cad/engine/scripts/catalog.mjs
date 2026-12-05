@@ -6,6 +6,7 @@ import { GEMS, GROUPS } from '../src/gems.js';
 import { SHANKS, PROFILES, SETTINGS, ACCENTS, ACCENT_CUTS, METALS, prongPlan } from '../src/ring.js';
 import { MOTIFS, MOTIF_DEFAULTS, PLATEAUX, FONT_STYLES, SIGNET_DEFAULT, SIGNET_BODIES } from '../src/motifs.js';
 import { ENGRAVINGS, ENGRAVE_DEFAULTS } from '../src/engrave.js';
+import { BEADS, BEAD_SHAPES, ROW_TYPES, CHAINS, FRAMES, NECK_METALS, CHARM_EXCLUDE } from '../src/necklace.js';
 const pair = l => l.map(([id, label]) => ({ id, label }));
 const out = {
   cuts: CUTS.map(({ id, label, family, ratio, style, points }) => ({ id, label, family, ratio, style, pointed: !!(points || []).length,
@@ -15,6 +16,9 @@ const out = {
   metals: Object.entries(METALS).map(([id, m]) => ({ id, label: m.label, density: m.density })),
   motifs: MOTIFS.map(([id, label, family]) => ({ id, label, family, ...MOTIF_DEFAULTS[id] })), plateaux: pair(PLATEAUX), fonts: pair(FONT_STYLES), signet: SIGNET_DEFAULT,
   bodies: pair(SIGNET_BODIES), engravings: ENGRAVINGS.map(([id, label, family]) => ({ id, label, family })), engraveDefaults: ENGRAVE_DEFAULTS,
+  // colliers montés (05/12/2026)
+  necklace: { beads: BEADS.map(({ id, name, color }) => ({ id, label: name, color })), shapes: pair(BEAD_SHAPES), rows: pair(ROW_TYPES), chains: pair(CHAINS), frames: pair(FRAMES),
+    metals: NECK_METALS.map(([id, label, , density]) => ({ id, label, density })), charmExclude: CHARM_EXCLUDE },
 };
 writeFileSync(new URL('../../src/main/assets/engine/catalog.json', import.meta.url), JSON.stringify(out));
-console.log(`catalog.json : ${out.cuts.length} tailles, ${out.gems.length} pierres, ${out.shanks.length} corps, ${out.settings.length} sertis, ${out.motifs.length} motifs, ${out.plateaux.length} plateaux, ${out.bodies.length} corps de chevalière, ${out.engravings.length} gravures, ${out.fonts.length} polices`);
+console.log(`catalog.json : ${out.cuts.length} tailles, ${out.gems.length} pierres, ${out.shanks.length} corps, ${out.settings.length} sertis, ${out.motifs.length} motifs, ${out.plateaux.length} plateaux, ${out.bodies.length} corps de chevalière, ${out.engravings.length} gravures, ${out.fonts.length} polices, ${out.necklace.beads.length} perles de collier`);
