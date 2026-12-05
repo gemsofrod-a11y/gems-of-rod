@@ -1,0 +1,94 @@
+// Contrôles des colliers montés (05/12/2026), lancés par test-links.mjs (et seuls : node scripts/test-necklace.mjs) :
+//  - chaque pièce accrochée l'est vraiment (anneau de jonction, boucle de clou, bélière sur son support) ;
+//  - longueur réelle de chaque rang = longueur demandée ; aucune valeur non finie ;
+//  - aucune perle ne s'enfonce dans le buste ; deux perles d'un même rang ne se chevauchent pas ;
+//  - chaque pièce à couler (serti du cabochon, breloque) fusionne en un seul morceau étanche.
+import * as THREE from 'three';
+import { DEFAULT } from '../src/ring.js';
+import { ROW_TYPES, CHAINS, FRAMES, BEAD_SHAPES, BEADS, CHARM_EXCLUDE, axes, track } from '../src/necklace.js';
+import { MOTIFS } from '../src/catalogue.js';
+
+export function necklaceCases(buildRing, mats, wasm, bad) {
+  let n = 0;
+  const pieces = list => {
+    const ms = [];
+    for (const p of list) {
+      p.mesh.updateWorldMatrix(true, false);
+      const g = p.mesh.geometry.clone().applyMatrix4(p.mesh.matrixWorld), q = g.attributes.position;
+      const m = new wasm.Mesh({ numProp: 3, vertProperties: new Float32Array(q.array), triVerts: g.index ? new Uint32Array(g.index.array) : Uint32Array.from({ length: q.count }, (_, i) => i) });
+      m.merge(); const s = new wasm.Manifold(m); if (s.volume() <= 0) { ms.forEach(x => x.delete()); s.delete(); return `« ${p.name} » retourné`; } ms.push(s);
+    }
+    const u = wasm.Manifold.union(ms); ms.forEach(x => x.delete());
+    const parts = u.decompose(), k = parts.filter(c => c.volume() > 0.01).length; parts.forEach(c => c.delete()); u.delete();
+    return k === 1 ? null : `${k} morceaux une fois fondue`;
+  };
+  function neck(label, N, { cast = false } = {}) {
+    n++;
+    let r; try { r = buildRing({ ...DEFAULT, jewel: 'collier', metal: 'acier-dore', necklace: N }, mats); } catch (e) { bad.push(`collier ${label} : ${e.message}`); return; }
+    const A = r.assembly(); if (A.floating.length) bad.push(`collier ${label} : décroché (${[...new Set(A.floating.map(f => f.name))].join(', ')})`);
+    r.group.updateMatrixWorld(true);
+    const m4 = new THREE.Matrix4();
+    for (const p of r.parts) {
+      const e = p.mesh.matrixWorld.elements; let ok = e.every(Number.isFinite);
+      if (ok && p.mesh.isInstancedMesh) for (let i = 0; i < p.mesh.count && ok; i++) { p.mesh.getMatrixAt(i, m4); ok = m4.elements.every(Number.isFinite); }
+      if (!ok) { bad.push(`collier ${label} : position non finie (${p.name})`); break; }
+    }
+    const R = r.report();
+    (N.rows || []).forEach((row, i) => { const want = Math.max(300, Math.min(900, row.length || 420)); if (Math.abs(R.lengths[i] - want) > 0.5) bad.push(`collier ${label} : rang ${i + 1} de ${R.lengths[i]} mm au lieu de ${want}`); });
+    if (!(R.metalG > 0 && Number.isFinite(R.metalG)) || !R.lines.length) bad.push(`collier ${label} : rapport vide (${R.metalG} g)`);
+    // perles hors du buste (centre de la perle au-dessus de la surface)
+    const beads = r.parts.filter(p => p.kind === 'gem' && !p.mesh.isInstancedMesh && p.tag !== 'focal' && !p.tag.startsWith('deco'));
+    for (const p of beads) {
+      const c = new THREE.Vector3().setFromMatrixPosition(p.mesh.matrixWorld), [a, b, z] = axes(c.y), k = (c.x / a) ** 2 + ((c.z - z) / b) ** 2;
+      if (k < 0.995) { bad.push(`collier ${label} : ${p.name} enfoncée dans le buste`); break; }
+    }
+    // perles d'un même rang : pas de chevauchement (centres à au moins la somme des rayons)
+    for (let i = 0; i < (N.rows || []).length; i++) {
+      const own = beads.filter(p => p.tag === `row:${i + 1}:perle`).map(p => ({ c: new THREE.Vector3().setFromMatrixPosition(p.mesh.matrixWorld), r: p.mesh.geometry.boundingSphere ? 0 : 0, g: p.mesh.geometry }));
+      own.forEach(o => { o.g.computeBoundingBox(); const s = o.g.boundingBox.getSize(new THREE.Vector3()); o.r = Math.min(s.x, s.z) / 2; });
+      for (let a = 0; a < own.length; a++) for (let b = a + 1; b < own.length; b++) if (own[a].c.distanceTo(own[b].c) < own[a].r + own[b].r - 0.15) { bad.push(`collier ${label} : perles du rang ${i + 1} qui se chevauchent`); a = own.length; break; }
+    }
+    if (cast) {
+      const groups = {}; r.parts.filter(p => p.cast).forEach(p => { (groups[p.tag] = groups[p.tag] || []).push(p); });
+      if (!Object.keys(groups).length) bad.push(`collier ${label} : aucune pièce à couler`);
+      for (const [tag, list] of Object.entries(groups)) { const why = pieces(list); if (why) bad.push(`collier ${label} · ${tag} : ${why}`); }
+    }
+    return r;
+  }
+  const P = [{ gem: 'perle', d: 6, shape: 'ronde' }, { gem: 'agate-grise', d: 6, shape: 'facettee' }];
+  // rangs : chaque montage × chaque chaîne × longueurs
+  for (const [type] of ROW_TYPES) for (const [chain] of CHAINS) for (const length of [320, 420, 600])
+    neck(`${type} · ${chain} · ${length}`, { rows: [{ type, chain, length, front: 0.6, pattern: P }] });
+  // formes et tailles de perles, intercalaires, motif de 1 à 4 perles
+  for (const [shape] of BEAD_SHAPES) for (const d of [3, 8, 12]) for (const spacer of [false, true])
+    neck(`perles ${shape} Ø ${d}${spacer ? ' + intercalaires' : ''}`, { rows: [{ type: 'chapelet', length: 450, front: 0.8, spacer, pattern: [{ gem: 'cornaline', d, shape }, { gem: 'perle', d: Math.max(3, d - 2), shape: 'ronde' }] }] });
+  for (const b of BEADS) neck(`pierre ${b.id}`, { rows: [{ type: 'enfile', length: 400, front: 1, pattern: [{ gem: b.id, d: 6 }] }] });
+  // plusieurs rangs superposés
+  neck('trois rangs', { rows: [{ type: 'chapelet', length: 380, pattern: P }, { type: 'espacees', length: 450, step: 12, pattern: P }, { type: 'chaine', length: 520, chain: 'gourmette' }] });
+  // festons : styles × étages × nombre, accrochés au 1er ou au 2e rang
+  for (const style of ['chaine', 'perles']) for (const levels of [1, 2, 3]) for (const count of [1, 4, 7]) for (const row of [0, 1])
+    neck(`festons ${style} · ${levels} étage(s) · ${count} · rang ${row + 1}`, { rows: [{ type: 'chapelet', length: 420, pattern: P }, { type: 'chaine', length: 480 }], swags: { count, levels, style, row, drop: 12, span: 0.45, beads: 2 } });
+  // pampilles : accroches × formes de perle × dégradé
+  for (const at of ['centre', 'rang', 'festons', 'focal']) for (const [shape] of BEAD_SHAPES) for (const graded of [false, true])
+    neck(`pampilles ${at} · ${shape}${graded ? ' · dégradées' : ''}`, { rows: [{ type: 'chapelet', length: 420, pattern: P }], swags: { count: 4 }, dangles: { count: 5, at, shape, graded, len: 30 }, focal: { type: 'cabochon' } });
+  // pièce centrale : chaque cadre × chaque taille de pierre usuelle, serti fondu en un seul morceau
+  for (const [frame] of FRAMES) for (const cut of ['cabochon', 'cabochon-ovale', 'cabochon-poire', 'ovale', 'coeur', 'emeraude']) for (const flip of [false, true])
+    neck(`serti ${frame} · ${cut}${flip ? ' · retourné' : ''}`, { rows: [{ type: 'chapelet', length: 420, pattern: P }], focal: { type: 'cabochon', cut, frame, w: 10, flip } }, { cast: true });
+  for (const w of [5, 16, 26]) neck(`serti dentelle · ${w} mm`, { rows: [{ type: 'chapelet', length: 450, pattern: P }], focal: { type: 'cabochon', cut: 'cabochon-ovale', frame: 'dentelle', w } }, { cast: true });
+  // breloques : tous les motifs de bijouterie (feuillages, fleurs, animaux, ornements), au centre et aux festons
+  const CHARMS = MOTIFS.filter(([id, , f]) => !CHARM_EXCLUDE.includes(id) && ['Feuillages', 'Fleurs', 'Animaux', 'Ornements'].includes(f));
+  for (const [id] of CHARMS) neck(`breloque ${id}`, { rows: [{ type: 'chapelet', length: 420, pattern: P }], focal: { type: 'breloque', motif: id, size: 20 } }, { cast: true });
+  for (const at of ['festons', 'rang']) neck(`petites breloques ${at}`, { rows: [{ type: 'chapelet', length: 420, pattern: P }], swags: { count: 4 }, deco: { type: 'feuille', size: 7, at } }, { cast: true });
+  // le tracé tient la longueur demandée sur toute la plage
+  for (let L = 300; L <= 900; L += 50) { n++; const T = track(L); if (Math.abs(2 * T.half + 12 - L) > 0.5) bad.push(`tracé ${L} mm : ${(2 * T.half + 12).toFixed(1)} mm`); }
+  return n;
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const Module = (await import('manifold-3d')).default, { buildRing } = await import('../src/ring.js'), { setCSG } = await import('../src/motifs.js');
+  const wasm = await Module(); wasm.setup(); setCSG(wasm);
+  const M = new THREE.MeshBasicMaterial(), mats = { metal: M, facetMetal: M, sel: M, selGem: M, gem: M, float: M, stone: g => new THREE.Mesh(g, M) };
+  const bad = [], t0 = Date.now(), n = necklaceCases(buildRing, mats, wasm, bad);
+  console.log(`${n} colliers testés en ${((Date.now() - t0) / 1000).toFixed(0)} s, ${bad.length} anomalie(s)`); bad.forEach(b => console.log('  ✗ ' + b));
+  process.exit(bad.length ? 1 : 0);
+}
