@@ -61,7 +61,7 @@ function rebuild({ check = true } = {}) {
   const state = { parts: ring.parts.length, stones: counts, rin: G.rin, headY: G.headY, splitGap: ring.splitGap, checking: check,
     size: [sz.x, sz.y, sz.z], headWidth: cfg.noHead ? 0 : 2 * G.outerR, headHeight: box.max.y - G.rin,
     prongs: prongPlan(G.S.cut.id, cfg.setting, cfg.prongs), hollowed: ring.hollowed || 0 };
-  if (ring.necklace) { const R = ring.report(); Object.assign(state, { headWidth: R.width, headHeight: R.drop, necklace: { lines: R.lines, lengths: R.lengths, width: R.width, drop: R.drop, beads: R.beads } }); }
+  if (ring.necklace) { const R = ring.report(); Object.assign(state, { headWidth: R.width, headHeight: R.drop, necklace: { lines: R.lines, lengths: R.lengths, width: R.width, drop: R.drop, beads: R.beads, rows: R.rows } }); }
   controls.maxDistance = ring.necklace ? 900 : 140; camera.far = ring.necklace ? 4000 : 500; camera.updateProjectionMatrix();
   send('onState', state);
   buildMs = performance.now() - t0; window.cad && (window.cad.stats = { ...window.cad.stats, builds: (window.cad.stats?.builds || 0) + 1, lastMs: buildMs });
@@ -263,7 +263,7 @@ function placeGizmo() {
   if (view.tool !== 'deplacer' || !view.moveTarget || !ring) return;
   const t = view.moveTarget, group = new THREE.Group(), handles = [];
   const boxOf = tag => { const b = new THREE.Box3(); ring.parts.filter(p => p.tag === tag || p.tag.startsWith(tag + ':')).forEach(p => b.expandByObject(p.mesh)); return b.isEmpty() ? null : b; };
-  let get, set, getR = null, setR = null, origin;
+  let get, set, getR = null, setR = null, origin, axes = 'XYZ', ringAxes = 'XYZ';
   const head = () => ({ ...(cfg.head || {}) });
   if (t === 'head') {
     get = () => (cfg.head?.off || [0, 0, 0]); set = val => { cfg.head = { ...head(), off: val }; };
@@ -283,6 +283,19 @@ function placeGizmo() {
     get = () => (cfg.elements?.[k]?.off || [0, 0, 0]); set = val => upd('off', val);
     getR = () => (cfg.elements?.[k]?.rot3 || [0, 0, 0]); setR = val => upd('rot3', val);
     origin = () => { const b = boxOf(`elem:${k + 1}`); return b ? b.getCenter(new THREE.Vector3()) : new THREE.Vector3(); };
+  } else if (t.startsWith('neckItem') || t === 'neckFocal') {
+    // collier : une pièce pend toujours de son rang — flèche X = glisser le long du rang, flèche Y = chaîne d'accroche plus longue
+    // ou plus courte, anneau bleu = incliner la pièce autour de son accroche (pas de flèche Z : la pièce reste posée sur le buste)
+    const k = t === 'neckFocal' ? -1 : +t.slice(8) - 1, N = () => ({ ...(cfg.necklace || {}) });
+    const it = () => (k < 0 ? (cfg.necklace?.focal || {}) : (cfg.necklace?.items?.[k] || {}));
+    const put = o => { const n = N(); if (k < 0) n.focal = { ...it(), ...o }; else n.items = (n.items || []).map((x, i) => i === k ? { ...x, ...o } : x); cfg.necklace = n; };
+    const lenOf = () => it().len ?? (it().type === 'chaine' ? 40 : 0);
+    get = () => [it().s || 0, -lenOf(), 0];
+    set = val => put({ s: +val[0].toFixed(1), len: Math.max(0, Math.min(300, +(-val[1]).toFixed(1))) });
+    getR = () => [0, 0, it().rot || 0]; setR = val => put({ rot: Math.max(-90, Math.min(90, Math.round(val[2]))) });
+    axes = 'XY'; ringAxes = 'Z';
+    const tag = k < 0 ? 'focal' : `item:${k + 1}`;
+    origin = () => { const b = new THREE.Box3(); ring.parts.filter(p => (p.tag === tag || p.tag.startsWith(tag + ':')) && !p.tag.startsWith(tag + ':b')).forEach(p => b.expandByObject(p.mesh)); return !b.isEmpty() ? new THREE.Vector3(b.getCenter(new THREE.Vector3()).x, b.max.y, b.max.z + 2) : new THREE.Vector3(); };
   } else if (t.startsWith('prong')) {                // une griffe seule : sa pointe se déplace, son pied reste sur le rail
     const i = +t.slice(5), prong = () => ({ ...((cfg.head || {}).prong || {}) });
     get = () => (prong()[i]?.off || [0, 0, 0]);
@@ -290,13 +303,16 @@ function placeGizmo() {
     origin = () => { const b = boxOf(`prong:main:${i}`); return b ? new THREE.Vector3(b.getCenter(new THREE.Vector3()).x, b.max.y, b.getCenter(new THREE.Vector3()).z) : new THREE.Vector3(); };
   } else return;
   const glow = m => { m.traverse(o => { if (o.material) { o.material.depthTest = false; o.material.transparent = true; } o.renderOrder = 10; }); return m; };
-  for (const [dir, col] of [[[1, 0, 0], 0xff5a52], [[0, 1, 0], 0x5fd17a], [[0, 0, 1], 0x4f9dff]]) {
+  const big = ring.necklace ? 3 : 1;                 // un collier se regarde de loin : gizmo plus grand
+  for (const [dir, col, nm] of [[[1, 0, 0], 0xff5a52, 'X'], [[0, 1, 0], 0x5fd17a, 'Y'], [[0, 0, 1], 0x4f9dff, 'Z']]) {
     const d = new THREE.Vector3(...dir);
+    if (axes.includes(nm)) {
     group.add(glow(new THREE.ArrowHelper(d, new THREE.Vector3(), 4.6, col, 1.2, 0.7)));
     const grab = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 5, 8), new THREE.MeshBasicMaterial({ visible: false }));
     grab.position.copy(d.clone().multiplyScalar(2.6)); grab.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); grab.userData.axis = d;
     group.add(grab); handles.push(grab);
-    if (getR) {                                      // anneau de rotation autour de cet axe (le tore est dans le plan XY, d'axe Z)
+    }
+    if (getR && ringAxes.includes(nm)) {                                      // anneau de rotation autour de cet axe (le tore est dans le plan XY, d'axe Z)
       const orient = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), d);
       const ringM = glow(new THREE.Mesh(new THREE.TorusGeometry(3.3, 0.07, 8, 96), new THREE.MeshBasicMaterial({ color: col, opacity: 0.85 })));
       const ringG = new THREE.Mesh(new THREE.TorusGeometry(3.3, 0.55, 8, 48), new THREE.MeshBasicMaterial({ visible: false }));
@@ -304,7 +320,7 @@ function placeGizmo() {
       ringG.userData.rotAxis = d; group.add(ringM, ringG); handles.push(ringG);
     }
   }
-  group.position.copy(origin()); v.scene.add(group);
+  group.position.copy(origin()); group.scale.setScalar(big); v.scene.add(group);
   gizmo = {
     group, handles, path: t, value: () => [...get()], rot: () => [...(getR ? getR() : [0, 0, 0])],
     set: val => { set(val); }, setRot: val => { if (setR) setR(val); },
@@ -466,7 +482,7 @@ window.cad = {
       const R = ring.report(), L = ring.assembly();
       send('onReport', { volume: R.metalVol, grams: R.metalG, metal: R.metalLabel, metals: [{ key: R.metalKey, label: R.metalLabel, grams: R.metalG }], triangles: 0, parts: L.total,
         floating: [...new Set(L.floating.map(p => p.name))], stones: ring.stones, topT: 9, prongD: 9, gemGap: null, gemCollisions: 0, pieces: 1, seats: false,
-        necklace: { lines: R.lines, stoneGrams: R.stoneG, beads: R.beads, width: R.width, drop: R.drop, lengths: R.lengths } });
+        necklace: { lines: R.lines, stoneGrams: R.stoneG, beads: R.beads, width: R.width, drop: R.drop, lengths: R.lengths, rows: R.rows } });
     } catch (e) { send('onError', 'rapport : ' + e); }
   },
   exportStl(json) { if (pendingLoad) flushLoad(); manifoldReady.then(() => this._exportStl(json), e => send('onError', 'export : ' + e)); },

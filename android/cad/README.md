@@ -118,7 +118,9 @@ projets restent dans le téléphone (`filesDir/projets`).
 - `necklace.js` — colliers montés (05/12/2026) : rangs de perles de pierre (chapelet sur clous à œil, perles
   espacées sur chaîne, enfilées, chaîne seule) tracés sur un buste de présentation (coupes elliptiques cou → épaules,
   longueur exacte au 0,5 mm par dichotomie), festons drapés, pampilles, cabochon serti (5 cadres) ou breloque,
-  fermoir et rallonge. Maillons, boucles et anneaux en `InstancedMesh`. Accroches contrôlées pièce par pièce
+  fermoir et rallonge, nombre de perles imposé par rang (`count`), éléments posés un à un (`items` : chaîne droite,
+  perle, grappe, gland, breloque, cabochon… déplacés au gizmo : X le long du rang, Y chaîne d'accroche, anneau Z
+  inclinaison) et collier libre (`mode: 'libre'`). Maillons, boucles et anneaux en `InstancedMesh`. Accroches contrôlées pièce par pièce
   (`assembly()`), poids et nomenclature de montage (`report()`). Tests : `scripts/test-necklace.mjs`.
 - `geom.js` — briques communes (balayage du corps, tubes bouchés, murets, lofts) ; tout
   maillage fermé est remis à l'endroit (`orient`) avant la fusion.

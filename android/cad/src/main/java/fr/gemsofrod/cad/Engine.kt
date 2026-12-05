@@ -44,12 +44,16 @@ data class EngineState(
 )
 
 /** Collier : lignes de nomenclature (élément, description, quantité), poids des perles, encombrement. */
-data class NeckInfo(val lines: List<Triple<String, String, String>>, val lengths: List<Double>, val width: Double, val drop: Double, val beads: Int, val stoneGrams: Double = 0.0) {
+/** Un rang tel que posé par le moteur : perles posées, maximum que sa longueur contient, longueur couverte de perles (mm). */
+data class NeckRow(val beads: Int, val max: Int, val cover: Double)
+data class NeckInfo(val lines: List<Triple<String, String, String>>, val lengths: List<Double>, val width: Double, val drop: Double, val beads: Int, val stoneGrams: Double = 0.0,
+                    val rows: List<NeckRow> = emptyList()) {
     companion object {
         fun parse(o: JSONObject?): NeckInfo? = o?.let { n -> NeckInfo(
             lines = n.optJSONArray("lines")?.let { a -> (0 until a.length()).map { a.getJSONArray(it).let { l -> Triple(l.optString(0), l.optString(1), l.optString(2)) } } } ?: emptyList(),
             lengths = n.optJSONArray("lengths")?.let { a -> (0 until a.length()).map { a.getDouble(it) } } ?: emptyList(),
-            width = n.optDouble("width", 0.0), drop = n.optDouble("drop", 0.0), beads = n.optInt("beads"), stoneGrams = n.optDouble("stoneGrams", 0.0)) }
+            width = n.optDouble("width", 0.0), drop = n.optDouble("drop", 0.0), beads = n.optInt("beads"), stoneGrams = n.optDouble("stoneGrams", 0.0),
+            rows = n.optJSONArray("rows")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).let { r -> NeckRow(r.optInt("beads"), r.optInt("max"), r.optDouble("cover", 0.0)) } } } ?: emptyList()) }
     }
 }
 

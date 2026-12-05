@@ -5,7 +5,7 @@
 //  - chaque pièce à couler (serti du cabochon, breloque) fusionne en un seul morceau étanche.
 import * as THREE from 'three';
 import { DEFAULT } from '../src/ring.js';
-import { ROW_TYPES, CHAINS, FRAMES, BEAD_SHAPES, BEADS, CHARM_EXCLUDE, axes, track } from '../src/necklace.js';
+import { ROW_TYPES, CHAINS, FRAMES, BEAD_SHAPES, BEADS, CHARM_EXCLUDE, ITEM_TYPES, beadsMax, axes, track } from '../src/necklace.js';
 import { MOTIFS } from '../src/catalogue.js';
 
 export function necklaceCases(buildRing, mats, wasm, bad) {
@@ -79,6 +79,24 @@ export function necklaceCases(buildRing, mats, wasm, bad) {
   const CHARMS = MOTIFS.filter(([id, , f]) => !CHARM_EXCLUDE.includes(id) && ['Feuillages', 'Fleurs', 'Animaux', 'Ornements'].includes(f));
   for (const [id] of CHARMS) neck(`breloque ${id}`, { rows: [{ type: 'chapelet', length: 420, pattern: P }], focal: { type: 'breloque', motif: id, size: 20 } }, { cast: true });
   for (const at of ['festons', 'rang']) neck(`petites breloques ${at}`, { rows: [{ type: 'chapelet', length: 420, pattern: P }], swags: { count: 4 }, deco: { type: 'feuille', size: 7, at } }, { cast: true });
+  // nombre de perles imposé : exactement ce nombre (impair : une au milieu), jamais plus que le rang n'en contient
+  for (const type of ['chapelet', 'espacees', 'enfile']) for (const length of [320, 600]) for (const count of [1, 2, 7, 8, 999]) {
+    const r = neck(`${type} · ${length} · ${count} perles`, { rows: [{ type, length, count, step: 10, pattern: [{ gem: 'perle', d: 6 }, { gem: 'jaspe-rouge', d: 8 }] }] });
+    if (!r) continue; const R = r.report().rows[0], got = r.parts.filter(p => p.tag === 'row:1:perle').length;
+    if (R.beads !== Math.min(count, R.max) || got !== R.beads) bad.push(`collier ${type} · ${length} · ${count} perles : ${got} posées, ${R.beads} annoncées (max ${R.max})`);
+  }
+  // éléments posés un à un : chaque type, sur une chaîne seule ou un chapelet, avec ou sans chaîne d'accroche, inclinés, en miroir
+  for (const [type] of ITEM_TYPES) for (const row of ['chaine', 'chapelet']) for (const len of [0, 30]) for (const rot of [0, 35, -35]) for (const mirror of [false, true]) {
+    if (type === 'perle-rang' && (len || rot)) continue;
+    const it = { type, s: mirror ? 40 : 8, len, rot, mirror, beads: 3, end: 'perle', d: 5, n: 5, tl: 20, motif: 'feuille', size: 12, w: 8, frame: 'perle' };
+    neck(`élément ${type} · ${row} · chaîne ${len} · ${rot}°${mirror ? ' · miroir' : ''}`, { rows: [{ type: row, length: 450, pattern: P }], swags: { count: 0 }, focal: { type: 'aucun' }, items: [it] }, { cast: type === 'breloque' || type === 'cabochon' });
+  }
+  for (const end of ['aucun', 'perle', 'breloque']) for (const len of [20, 120]) for (const d of [3, 8]) {
+    const r = neck(`chaîne droite ${len} mm · bout ${end} · perles Ø ${d}`, { rows: [{ type: 'chaine', length: 450 }], focal: { type: 'aucun' }, items: [{ type: 'chaine', len, beads: 99, d, end, motif: 'feuille' }] });
+    if (r && r.parts.filter(p => p.tag === 'item:1:perle').length !== beadsMax(len, d) + (end === 'perle' ? 1 : 0)) bad.push(`chaîne droite ${len} mm · Ø ${d} : nombre de perles hors capacité`);
+  }
+  // pièce centrale déplacée, descendue sur une chaîne, inclinée, avec ses pampilles
+  for (const type of ['cabochon', 'breloque']) for (const rot of [0, 25]) neck(`pièce centrale déplacée · ${type} · ${rot}°`, { rows: [{ type: 'chapelet', length: 450, pattern: P }], dangles: { count: 3, at: 'focal' }, focal: { type, s: 35, len: 25, rot, motif: 'libellule' } }, { cast: true });
   // le tracé tient la longueur demandée sur toute la plage
   for (let L = 300; L <= 900; L += 50) { n++; const T = track(L); if (Math.abs(2 * T.half + 12 - L) > 0.5) bad.push(`tracé ${L} mm : ${(2 * T.half + 12).toFixed(1)} mm`); }
   return n;

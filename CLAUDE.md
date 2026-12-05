@@ -529,7 +529,15 @@ catalogue de motifs ; petites breloques ; rallonge ; métaux d'apprêts `NECK_ME
 buste de présentation (ni pesé ni exporté). Assemblage articulé : les accroches se contrôlent pièce par pièce
 (`assembly()`, distances mesurées le long du buste), seules les pièces coulées (serti, breloques) partent en STL ;
 rapport = nomenclature de montage (perles, chaînes au cm, clous, anneaux, fermoir) et poids estimé. Tests
-`scripts/test-necklace.mjs` (339 colliers, lancés par `npm test`).
+`scripts/test-necklace.mjs` (533 colliers, lancés par `npm test`). Ajouts du 05/12/2026 (soir, demandes de Sébastien) :
+**nombre de perles** choisi par rang (`rows[].count`, impair = une perle au milieu, plafonné à ce que la longueur contient
+avec ces Ø — le moteur renvoie `rows[].beads/max/cover`, affichés sous le curseur) ; **éléments posés un à un**
+(`necklace.items[]` : chaîne droite avec perles enfilées au plus `beadsMax(len, d)` et bout perle/breloque, perle sur clou,
+perle enfilée sur le rang, grappe, gland, breloque, cabochon serti ; accrochés à un rang en `s` mm, chaîne d'accroche `len`,
+inclinaison `rot`, `mirror`) ; **outil Déplacer** sur le collier (pièce centrale et éléments : flèche X = le long du rang,
+Y = chaîne d'accroche, anneau Z = inclinaison ; pas de flèche Z, une pièce pend toujours de son rang) ; case
+**« Collier libre »** (`necklace.mode: 'libre'`, chaîne vierge, étapes Chaîne / Éléments / Finitions) ; **toute valeur
+de curseur se tape au clavier** dans toute l'app (`ValueSlider` : toucher le nombre ouvre un champ numérique).
 
 ---
 

@@ -112,6 +112,8 @@ class EditorModel(start: Project) {
     var penR by mutableStateOf(0.5)
     /** Collier : rang dont les réglages sont affichés (étape 1). */
     var neckRow by mutableIntStateOf(0)
+    /** Élément de collier en cours de réglage (cfg.necklace.items), -1 : aucun. */
+    var neckItem by mutableIntStateOf(-1)
 
     val canUndo get() = index > 0
     val canRedo get() = index < history.size - 1
@@ -161,14 +163,25 @@ class EditorModel(start: Project) {
         val group = when {
             tag.startsWith("row:") -> "row:" + tag.removePrefix("row:").substringBefore(':')
             tag.startsWith("deco:") -> "deco"
+            tag.startsWith("item:") -> "item:" + tag.removePrefix("item:").substringBefore(':')   // le double en miroir (« item:k:b ») choisit l'élément
             else -> tag.substringBefore(':')
         }
         selectTags = listOf(group); selectName = name.substringBefore(" ·").replaceFirstChar { it.uppercase() }
+        val free = ring.at("necklace.mode") == "libre"
         when (group.substringBefore(':')) {
-            "row" -> { stage = 1; neckRow = (group.removePrefix("row:").toIntOrNull() ?: 1) - 1 }
-            "swag", "dangle" -> stage = 2
-            "focal", "deco", "clasp" -> stage = 3
+            "row" -> { if (tool == "choisir") stage = 1; neckRow = (group.removePrefix("row:").toIntOrNull() ?: 1) - 1 }
+            "swag", "dangle" -> { if (tool == "choisir") stage = 2 }
+            "deco", "clasp" -> { if (tool == "choisir") stage = 3 }
+            // pièces qui se déplacent aux flèches (comme sur une bague) : la pièce centrale et chaque élément posé
+            "focal" -> { if (tool == "choisir") stage = 3; moveTarget = "neckFocal" }
+            "item" -> { neckItem = (group.removePrefix("item:").toIntOrNull() ?: 1) - 1; if (tool == "choisir") stage = if (free) 2 else 3; moveTarget = "neckItem${neckItem + 1}" }
         }
+    }
+    /** Choisit l'élément de collier k (liste) : surligné, réglages ouverts, prêt à être déplacé aux flèches. */
+    fun selectNeckItem(k: Int) {
+        neckItem = k
+        if (k < 0) { selectTags = emptyList(); selectName = ""; moveTarget = null; return }
+        selectTags = listOf("item:${k + 1}"); selectName = "Élément ${k + 1}"; moveTarget = "neckItem${k + 1}"
     }
     /** Le chaton (central ou ajouté) auquel appartient l'élément sélectionné, ou null. */
     val chatonOfSelection: String? get() = when {
@@ -238,6 +251,8 @@ class EditorModel(start: Project) {
             target.startsWith("prong") -> r.vec("head.prong.${target.removePrefix("prong")}.off") to null
             target.startsWith("side") -> r.sides.getOrNull(target.removePrefix("side").toInt() - 1).let { arr(it, "off") to arr(it, "rot") }
             target.startsWith("elem") -> r.elements.getOrNull(target.removePrefix("elem").toInt() - 1).let { arr(it, "off") to arr(it, "rot3") }
+            // collier : X = position le long du rang, Y = −longueur de la chaîne d'accroche, rotation Z = inclinaison
+            target.startsWith("neck") -> neckPiece(target).let { (o, def) -> listOf(o.optDouble("s", 0.0), -o.optDouble("len", def), 0.0) to listOf(0.0, 0.0, o.optDouble("rot", 0.0)) }
             else -> listOf(0.0, 0.0, 0.0) to null
         }
     }
@@ -250,8 +265,19 @@ class EditorModel(start: Project) {
             target.startsWith("prong") -> off?.let { r = r.with("head.prong.${target.removePrefix("prong")}.off", it) }
             target.startsWith("side") -> { val k = target.removePrefix("side").toInt() - 1; off?.let { r = r.withSides(put(r.sides, k, "off", it)) }; rot?.let { r = r.withSides(put(r.sides, k, "rot", it)) } }
             target.startsWith("elem") -> { val k = target.removePrefix("elem").toInt() - 1; off?.let { r = r.withElements(put(r.elements, k, "off", it)) }; rot?.let { r = r.withElements(put(r.elements, k, "rot3", it)) } }
+            target.startsWith("neck") -> {
+                val p = neckPath(target)
+                off?.let { r = r.neckSet("$p.s", Math.round(it[0] * 10) / 10.0).neckSet("$p.len", (Math.round(-it[1] * 10) / 10.0).coerceIn(0.0, 300.0)) }
+                rot?.let { r = r.neckSet("$p.rot", Math.round(it[2]).toDouble().coerceIn(-90.0, 90.0)) }
+            }
         }
         edit(r)
+    }
+    /** Chemin dans cfg.necklace de la pièce visée (« focal » ou « items.k ») et longueur par défaut de sa chaîne d'accroche. */
+    private fun neckPath(target: String) = if (target == "neckFocal") "focal" else "items.${target.removePrefix("neckItem").toInt() - 1}"
+    private fun neckPiece(target: String): Pair<JSONObject, Double> {
+        val o = ring.neckAt(neckPath(target)) as? JSONObject ?: JSONObject()
+        return o to (if (o.optString("type") == "chaine" && target != "neckFocal") 40.0 else 0.0)
     }
     /** Chaton visé par la sélection : « main » (réglages head.*) ou « sideK » (réglages du chaton ajouté K). */
     val chatonKey: String get() = chatonOfSelection ?: if (selTag.startsWith("chaton:")) selTag.removePrefix("chaton:") else "main"
@@ -373,8 +399,8 @@ private fun LinkChip(s: EngineState, modifier: Modifier) {
 @Composable
 private fun ToolRail(tool: String, modifier: Modifier, necklace: Boolean = false, onTool: (String) -> Unit) {
     Column(modifier.clip(RoundedCornerShape(14.dp)).background(C.panel.copy(alpha = 0.85f)).border(1.dp, C.line, RoundedCornerShape(14.dp)).padding(5.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        // collier : assemblage articulé posé sur le buste — rien à déplacer, étirer ou courber au gizmo
-        TOOLS.filter { !necklace || it.first == "choisir" }.forEach { (id, label, icon) ->
+        // collier : assemblage articulé posé sur le buste — on choisit et on déplace (pièce centrale, éléments), sans étirer ni courber
+        TOOLS.filter { !necklace || it.first == "choisir" || it.first == "deplacer" }.forEach { (id, label, icon) ->
             val on = id == tool
             Column(Modifier.width(52.dp).clip(RoundedCornerShape(10.dp)).background(if (on) C.gold.copy(alpha = 0.15f) else Color.Transparent).clickable { onTool(id) }.padding(vertical = 5.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
@@ -555,6 +581,7 @@ private fun Stepper2(text: String, modifier: Modifier, onStep: (Int) -> Unit) {
 
 @Composable
 private fun MovePanel(m: EditorModel, cat: Catalog, onPicker: (String) -> Unit) {
+    if (m.ring.jewel == "collier") { NeckMovePanel(m); return }
     val target = m.moveTarget
     SelBar(m, if (target == null) "Touchez un élément : motif, chaton, pierre, griffe…" else "Glissez une flèche pour déplacer, un anneau pour tourner")
     if (target == null) return

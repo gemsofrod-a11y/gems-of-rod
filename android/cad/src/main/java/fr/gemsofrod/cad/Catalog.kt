@@ -58,12 +58,14 @@ class Catalog(
         val n = r.at("necklace") as? JSONObject ?: JSONObject()
         val rows = n.optJSONArray("rows"); val first = rows?.optJSONObject(0)
         val parts = mutableListOf("Collier ${first?.optInt("length", 420) ?: 420} mm" + if ((rows?.length() ?: 1) > 1) " · ${rows!!.length()} rangs" else "")
-        first?.optJSONArray("pattern")?.let { a -> (0 until a.length()).map { neck.bead(a.getJSONObject(it).optString("gem", "perle")).label.lowercase() }.distinct().takeIf { it.isNotEmpty() }?.let { parts += "perles " + it.joinToString(", ") } }
+        if (n.optString("mode") == "libre") parts[0] = "Collier libre ${first?.optInt("length", 450) ?: 450} mm"
+        if (first?.optString("type") != "chaine") first?.optJSONArray("pattern")?.let { a -> (0 until a.length()).map { neck.bead(a.getJSONObject(it).optString("gem", "perle")).label.lowercase() }.distinct().takeIf { it.isNotEmpty() }?.let { parts += "perles " + it.joinToString(", ") } }
         n.optJSONObject("swags")?.optInt("count", 0)?.takeIf { it > 0 }?.let { parts += "$it festons" }
         n.optJSONObject("dangles")?.optInt("count", 0)?.takeIf { it > 0 }?.let { parts += "$it pampilles" }
         val f = n.optJSONObject("focal") ?: JSONObject()
         if (f.optString("type", "cabochon") == "cabochon") parts += "${gem(f.optString("gem", "labradorite")).name.lowercase()} ${label(neck.frames, f.optString("frame", "dentelle")).lowercase()}"
         if (f.optString("type") == "breloque") parts += "breloque ${motif(f.optString("motif", "libellule")).label.lowercase()}"
+        n.optJSONArray("items")?.length()?.takeIf { it > 0 }?.let { parts += if (it == 1) "1 élément" else "$it éléments" }
         return parts.joinToString(" · ")
     }
     private fun fmtMm(v: Double) = String.format(java.util.Locale.FRANCE, "%.1f", v).removeSuffix(",0")
