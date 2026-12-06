@@ -18,7 +18,11 @@ adb install -r "$APK"
 adb shell settings put system screen_off_timeout 1800000
 # l'appli Google de l'émulateur plante parfois (SIGILL) et ramène le lanceur au premier plan
 adb shell pm disable-user --user 0 com.google.android.googlequicksearchbox > /dev/null 2>&1 || true
-for d in collier-libre collier-deplacer collier-nombre projets collier collier-perles collier-festons collier-centre collier-rapport collier-rendu medaille cadre-coeur grappe tennis gourmette manchette jonc-ouvert boucle creole-ornee dessin-feuille dessin gravure-partout pendentif belieres gravure-corps copilote jonc tresse pave-plateau tulipe epaisseurs image-gravee gravure gravure-texte gravure-catalogue chevaliere-corps marquise metaux projets libre libre-catalogue libre-motif libre-composition chaton-ajoute chaton-railbas pierres selection courbure chevaliere-plateau chevaliere chevaliere-pierre chaton couronne corps decoration deplacer echelle trilogie mesurer rapport vues rendu export; do
+# journal de l'émulateur gardé en continu côté machine hôte : s'il s'arrête, la cause reste lisible (logcat-live.txt)
+adb logcat -v time > "$OUT/logcat-live.txt" 2>&1 &
+for d in projets medaille cadre-coeur grappe tennis gourmette manchette jonc-ouvert boucle creole-ornee dessin-feuille dessin gravure-partout pendentif belieres gravure-corps copilote jonc tresse pave-plateau tulipe epaisseurs image-gravee gravure gravure-texte gravure-catalogue chevaliere-corps marquise metaux projets libre libre-catalogue libre-motif libre-composition chaton-ajoute chaton-railbas pierres selection courbure chevaliere-plateau chevaliere chevaliere-pierre chaton couronne corps decoration deplacer echelle trilogie mesurer rapport vues rendu export collier-libre collier-deplacer collier-nombre collier collier-festons collier-centre collier-perles collier-rapport collier-rendu; do
+  # émulateur arrêté (plantage côté hôte) : inutile de continuer, les captures déjà faites sont publiées
+  if ! adb get-state > /dev/null 2>&1; then echo "émulateur arrêté avant « $d » : captures interrompues" | tee -a "$OUT/captures.txt"; STOPPED=1; break; fi
   adb shell am force-stop fr.gemsofrod.cad
   adb shell am start -W -n fr.gemsofrod.cad/.MainActivity --es demo "$d" > /dev/null
   # le moteur 3D (WebGL logiciel dans l'émulateur) a besoin de temps pour la première image
@@ -33,6 +37,9 @@ for d in collier-libre collier-deplacer collier-nombre projets collier collier-p
   # l'app est-elle toujours au premier plan ? (sinon : arrêt, à chercher dans crash.txt)
   echo "capture $d : $(stat -c %s "$OUT/$d.png") octets · $(adb shell dumpsys activity activities | grep -m1 -o 'ResumedActivity.*' | cut -c1-90)" | tee -a "$OUT/captures.txt"
 done
+# rapport de plantage de l'émulateur lui-même, s'il y en a un
+cp /tmp/android-runner/emu-crash* "$OUT/" 2>/dev/null || true
+if [ "${STOPPED:-0}" = 1 ]; then exit 0; fi
 adb logcat -d -s chromium:I AndroidRuntime:E > "$OUT/logcat.txt" || true
 adb logcat -d -b crash > "$OUT/crash.txt" || true
 adb logcat -d | grep -E "gemsofrod|Render process|renderer|lowmemorykiller|ActivityManager: (Process|Killing)" | tail -300 > "$OUT/app.txt" || true
