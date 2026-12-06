@@ -74,10 +74,12 @@ jobs:
           target: google_apis
           profile: pixel_6
           ram-size: 4096M
+          cores: 4
           emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -camera-back none
           disable-animations: true
           script: |
             adb install -r studio-cao.apk
+            adb shell settings put global hide_error_dialogs 1
             adb shell pm disable-user --user 0 com.google.android.googlequicksearchbox > /dev/null 2>&1 || true
             python3 .github/tuto/driver.py run "$PART" out
 
@@ -90,6 +92,7 @@ jobs:
           ffmpeg -loglevel error -i "tuto-$PART.mp4" -vf "fps=1/20,scale=240:-1,tile=8x5" -frames:v 1 "apercu/tuto-$PART-apercu.png" || true
           cp out/driver.log "apercu/tuto-$PART-journal.txt" || true
           cp out/timeline.json "apercu/tuto-$PART-timeline.json" || true
+          if [ -d out/debug ]; then (cd out && zip -qr "../apercu/tuto-$PART-debug.zip" debug); fi
 
       - uses: actions/upload-artifact@v4
         if: always()

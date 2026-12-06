@@ -157,7 +157,27 @@ class Driver:
             if hit: return hit[-1] if last else hit[0]
         self.missing += 1
         self.note(f"INTROUVABLE : « {text} »")
+        self.diag(text)
         return None
+
+    def diag(self, label):
+        """Capture d'écran, arbre de l'interface et état de l'app au moment d'un échec (dossier debug/)."""
+        if self.mode != "run": return
+        dd = os.path.join(self.out, "debug"); os.makedirs(dd, exist_ok=True)
+        tag = f"{self.now():07.1f}-" + re.sub(r"[^\w]+", "_", label)[:30]
+        try:
+            png = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=30).stdout
+            open(os.path.join(dd, tag + ".png"), "wb").write(png)
+        except Exception: pass
+        sh("shell", "uiautomator", "dump", "/sdcard/dbg.xml", timeout=30)
+        open(os.path.join(dd, tag + ".xml"), "w").write(sh("exec-out", "cat", "/sdcard/dbg.xml"))
+        top = sh("shell", "dumpsys", "activity", "activities")
+        res = [l.strip() for l in top.splitlines() if "mResumedActivity" in l or "topResumedActivity" in l]
+        self.note("  au premier plan : " + (res[0] if res else "?"))
+        if PKG not in " ".join(res):
+            self.note("  L'APP N'EST PLUS AU PREMIER PLAN")
+            crash = sh("logcat", "-b", "crash", "-d", timeout=30)
+            open(os.path.join(dd, tag + "-crash.txt"), "w").write(crash + "\n\n" + sh("logcat", "-d", "-t", "400", timeout=30))
 
     def scroll(self, direction, quick=False):
         """direction -1 : faire défiler vers le bas (le contenu monte) ; +1 : remonter."""
