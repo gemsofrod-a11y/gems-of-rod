@@ -116,7 +116,7 @@ def bague(d):
     d.slider("Largeur dessous", 3.0, 1.4, 4.5, dur=3.0)
     d.settle(3, 90)
     d.say("Attention à l’épaisseur : si je descends l’épaisseur dessous à un millimètre, l’application prévient que c’est sous le minimum conseillé.")
-    d.slider("Épaisseur dessous", 1.05, 1.0, 3.0, dur=3.0)
+    d.slider("Épaisseur dessous", 1.0, 1.0, 3.0, dur=3.0)
     d.settle(3, 90)
     d.callout_text("sous le minimum conseillé", "Alerte : trop fin")
     d.say("Pour corriger, je remonte le curseur à un virgule huit : l’alerte disparaît.")

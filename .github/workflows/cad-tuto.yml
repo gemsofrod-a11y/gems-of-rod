@@ -12,6 +12,9 @@ on:
       parts:
         description: "Parties à tourner (JSON)"
         default: '["bague", "collier"]'
+      from_run:
+        description: "Republier les vidéos d'un tournage déjà fait (numéro du run), sans retourner"
+        default: ""
 
 permissions:
   contents: write
@@ -21,7 +24,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  republier:
+    if: github.event.inputs.from_run != ''
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ github.event.inputs.from_run }}
+          github-token: ${{ github.token }}
+          path: art
+      - name: Publier (release cad-tuto)
+        run: |
+          files=$(find art -type f -size +0 \( -name 'tuto-*.mp4' -o -path '*/apercu/*' \) | sort)
+          echo "$files"
+          gh release upload cad-tuto $files --clobber -R ${{ github.repository }}
+
   tuto:
+    if: github.event.inputs.from_run == ''
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
@@ -103,4 +124,7 @@ jobs:
       - name: Publier (release cad-tuto)
         run: |
           gh release view cad-tuto > /dev/null 2>&1 || gh release create cad-tuto --title "Studio CAO — tutoriels filmés" --notes "Tutoriels vidéo de Studio CAO tournés dans l'app réelle (bague, collier)." --prerelease || true
-          for i in 1 2 3; do gh release upload cad-tuto $(ls tuto-$PART.mp4 2>/dev/null) apercu/* --clobber && break; sleep 10; done
+          # fichiers vides (journal sans incident) refusés par GitHub : on ne les envoie pas
+          files=$(find . -maxdepth 2 \( -name "tuto-$PART.mp4" -o -path "./apercu/*" \) -type f -size +0 | sort)
+          echo "$files"
+          for i in 1 2 3; do gh release upload cad-tuto $files --clobber && break; sleep 10; done

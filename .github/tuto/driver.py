@@ -136,10 +136,6 @@ class Driver:
             self.dump_fail += 1
             if self.dump_fail <= 12 or self.dump_fail % 25 == 0:
                 self.note(f"  lecture de l'écran ratée ({self.dump_fail}) : {o.strip()[-160:]!r}")
-            if self.dump_fail in (3, 15, 40, 80):          # qui empêche l'écran d'être « au repos » ? (événements d'accessibilité)
-                dd = os.path.join(self.out, "debug"); os.makedirs(dd, exist_ok=True)
-                ev = sh("shell", "timeout", "6", "uiautomator", "events", timeout=15)
-                open(os.path.join(dd, f"{self.now():07.1f}-evenements.txt"), "w").write(ev)
             time.sleep(1.5)
         return []
 
@@ -155,8 +151,8 @@ class Driver:
         if self.mode != "run": return None
         lo, hi = {"panel": PANEL, "view": VIEW, "top": (0, 420), "any": (0, H)}[region]
         def match(n):
-            s = n.desc if desc else n.text
-            ok = (s == text) if exact else (text.lower() in s.lower())
+            ss = [n.desc] if desc else [n.text, n.desc]       # un bouton-icône porte parfois son nom en description
+            ok = any((s == text) if exact else (text.lower() in s.lower()) for s in ss if s)
             return ok and n.area > 0 and lo + 10 < n.cy < hi - 10
         plan = [0] + ([] if not scroll or region not in ("panel", "any") else ([1] * 7 if up else [-1] * 4 + [1] * 9))
         for k, direction in enumerate(plan):
@@ -177,8 +173,15 @@ class Driver:
     def _resume(self):
         """L'app est revenue à l'accueil (processus relancé) : rouvrir le projet en cours par sa carte."""
         name = getattr(self, "project", None)
-        if not name or not any(n.text == "Nouveau projet" for n in self.dump_cache or []): return False
-        card = next((n for n in self.dump_cache if n.text == name and n.area > 0), None)
+        if not name: return False
+        top = sh("shell", "dumpsys", "activity", "activities")
+        if not any(PKG in l for l in top.splitlines() if "topResumedActivity" in l):
+            # l'app a été fermée (gel de plus de 5 s sous l'émulateur sans carte graphique) : la relancer
+            self.note("  reprise : app relancée")
+            sh("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity", timeout=90); time.sleep(8)
+        nodes = self.dump()
+        if not any(n.text == "Nouveau projet" for n in nodes): return False
+        card = next((n for n in nodes if n.text == name and n.area > 0), None)
         if not card: return False
         self.note(f"  reprise : projet « {name} » rouvert")
         sh("shell", "input", "tap", str(card.cx), str(card.cy)); self.settle(6, 90)
