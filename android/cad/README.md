@@ -119,8 +119,10 @@ projets restent dans le téléphone (`filesDir/projets`).
   espacées sur chaîne, enfilées, chaîne seule) tracés sur un buste de présentation (coupes elliptiques cou → épaules,
   longueur exacte au 0,5 mm par dichotomie), festons drapés, pampilles, cabochon serti (5 cadres) ou breloque,
   fermoir et rallonge, nombre de perles imposé par rang (`count`), éléments posés un à un (`items` : chaîne droite,
-  perle, grappe, gland, breloque, cabochon… déplacés au gizmo : X le long du rang, Y chaîne d'accroche, anneau Z
-  inclinaison) et collier libre (`mode: 'libre'`). Maillons, boucles et anneaux en `InstancedMesh`. Accroches contrôlées pièce par pièce
+  perle, grappe, gland, breloque, pendentif serti, station, médaille, initiale, barrette, cadenas… déplacés au gizmo :
+  X le long du rang, Y chaîne d'accroche ; pas d'inclinaison, la pièce pend d'aplomb, sens au quart de tour `turn`),
+  ponts de chaîne entre deux points (`type: 'pont'`, `a`/`b`, courbure `drop`, pièces posées dessus par `on`/`t`,
+  points choisis en touchant le buste : `anchorAt`) et collier libre (`mode: 'libre'`). Maillons, boucles et anneaux en `InstancedMesh`. Accroches contrôlées pièce par pièce
   (`assembly()`), poids et nomenclature de montage (`report()`). Tests : `scripts/test-necklace.mjs`.
 - `geom.js` — briques communes (balayage du corps, tubes bouchés, murets, lofts) ; tout
   maillage fermé est remis à l'endroit (`orient`) avant la fusion.

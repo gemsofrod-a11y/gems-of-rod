@@ -114,6 +114,35 @@ class EditorModel(start: Project) {
     var neckRow by mutableIntStateOf(0)
     /** Élément de collier en cours de réglage (cfg.necklace.items), -1 : aucun. */
     var neckItem by mutableIntStateOf(-1)
+    /**
+     * Pont de chaîne (06/12/2026) : 1 = on attend le premier point touché, 2 = le second ; pontFor = élément qu'on retend
+     * (-1 : un nouveau pont). Le point touché vient du moteur (point du rang le plus proche, ou bout d'une chaîne droite).
+     */
+    var pontPick by mutableIntStateOf(0)
+    var pontA by mutableStateOf<org.json.JSONObject?>(null)
+    var pontFor by mutableIntStateOf(-1)
+    fun startPont(forItem: Int = -1) { pontPick = 1; pontA = null; pontFor = forItem; tool = "choisir" }
+    fun cancelPont() { pontPick = 0; pontA = null; pontFor = -1 }
+    private fun pontAnchor(a: org.json.JSONObject): org.json.JSONObject? = when {
+        a.has("item") -> org.json.JSONObject().put("item", a.getInt("item"))
+        a.has("row") -> org.json.JSONObject().put("row", a.getInt("row")).put("s", a.optDouble("s", 0.0))
+        else -> null                                     // un point d'un pont ne sert pas d'extrémité
+    }
+    private fun onPontPoint(anchor: org.json.JSONObject?) {
+        val a = anchor?.let { pontAnchor(it) } ?: return
+        if (pontPick == 1) { pontA = a; pontPick = 2; return }
+        val first = pontA ?: return
+        val items = (ring.neckAt("items") as? org.json.JSONArray)?.let { arr -> (0 until arr.length()).map { arr.getJSONObject(it) } } ?: emptyList()
+        if (pontFor in items.indices) {
+            edit(ring.neckSet("items.$pontFor.a", first).neckSet("items.$pontFor.b", a)); selectNeckItem(pontFor)
+        } else {
+            val o = org.json.JSONObject().put("type", "pont").put("a", first).put("b", a).put("drop", 10.0).put("chain", "fine").put("beads", 0).put("gem", "perle").put("d", 4.0).put("shape", "ronde")
+            edit(ring.neckSet("items", org.json.JSONArray(items + o))); selectNeckItem(items.size)
+        }
+        cancelPont()
+    }
+    /** Pièce de collier renvoyée telle quelle par le moteur à la fin d'un geste aux flèches. */
+    fun setNeckPiece(target: String, o: org.json.JSONObject) { edit(ring.neckSet(neckPath(target), o)) }
 
     val canUndo get() = index > 0
     val canRedo get() = index < history.size - 1
@@ -129,8 +158,8 @@ class EditorModel(start: Project) {
      * le rail bas, la pierre, une branche du corps, une pierre de pavé, un motif… (demande de Sébastien :
      * pas tout le chaton). « Tout le chaton » élargit ensuite la sélection si besoin (widen).
      */
-    fun pick(tag: String, name: String) {
-        if (ring.jewel == "collier") { pickNecklace(tag, name); return }
+    fun pick(tag: String, name: String, anchor: org.json.JSONObject? = null) {
+        if (ring.jewel == "collier") { if (pontPick > 0) onPontPoint(anchor) else pickNecklace(tag, name); return }
         selTag = tag; prong = null
         if (tag.isEmpty()) { selectTags = emptyList(); selectName = ""; moveTarget = null; return }
         selectTags = listOf(tag)
@@ -252,7 +281,7 @@ class EditorModel(start: Project) {
             target.startsWith("side") -> r.sides.getOrNull(target.removePrefix("side").toInt() - 1).let { arr(it, "off") to arr(it, "rot") }
             target.startsWith("elem") -> r.elements.getOrNull(target.removePrefix("elem").toInt() - 1).let { arr(it, "off") to arr(it, "rot3") }
             // collier : X = position le long du rang, Y = −longueur de la chaîne d'accroche, rotation Z = inclinaison
-            target.startsWith("neck") -> neckPiece(target).let { (o, def) -> listOf(o.optDouble("s", 0.0), -o.optDouble("len", def), 0.0) to listOf(0.0, 0.0, o.optDouble("rot", 0.0)) }
+            target.startsWith("neck") -> neckPiece(target).let { (o, def) -> listOf(o.optDouble("s", 0.0), -o.optDouble("len", def), 0.0) to null }
             else -> listOf(0.0, 0.0, 0.0) to null
         }
     }
@@ -268,7 +297,6 @@ class EditorModel(start: Project) {
             target.startsWith("neck") -> {
                 val p = neckPath(target)
                 off?.let { r = r.neckSet("$p.s", Math.round(it[0] * 10) / 10.0).neckSet("$p.len", (Math.round(-it[1] * 10) / 10.0).coerceIn(0.0, 300.0)) }
-                rot?.let { r = r.neckSet("$p.rot", Math.round(it[2]).toDouble().coerceIn(-90.0, 90.0)) }
             }
         }
         edit(r)

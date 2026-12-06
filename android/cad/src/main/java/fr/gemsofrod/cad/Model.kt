@@ -137,7 +137,7 @@ class Ring(private val o: JSONObject = JSONObject()) {
               "pattern":[{"gem":"perle","d":6,"shape":"ronde"},{"gem":"cornaline","d":6,"shape":"ronde"}]}],
             "swags":{"count":4,"drop":12,"levels":2,"span":0.45,"style":"chaine","chain":"fine","row":0,"beads":1,"gem":"perle","d":4},
             "dangles":{"count":0,"len":30,"graded":true,"at":"centre","chain":"fine","gem":"perle","d":5,"shape":"goutte"},
-            "focal":{"type":"cabochon","gem":"labradorite","cut":"cabochon-poire","w":10,"frame":"dentelle","motif":"libellule","size":22,"flip":false,"row":0},
+            "focal":{"type":"cabochon","gem":"labradorite","cut":"cabochon-poire","w":10,"frame":"dentelle","motif":"libellule","size":22,"turn":0,"row":0},
             "deco":{"type":"aucun","size":7,"at":"festons"},"clasp":{"ext":50},"bust":true}""")))
         /**
          * Collier libre (05/12/2026, demande de Sébastien : « partir d'une chaîne vierge et placer ce que je veux ») :
