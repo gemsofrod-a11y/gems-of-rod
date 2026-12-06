@@ -92,6 +92,10 @@ export function necklaceCases(buildRing, mats, wasm, bad) {
     const it = { type, s: mirror ? 40 : 8, len, turn, mirror, beads: 3, end: 'perle', d: 5, n: 5, tl: 20, motif: 'feuille', size: 12, w: 8, frame: 'perle', style: 'perle', letter: 'R' };
     neck(`élément ${type} · ${row} · chaîne ${len} · ${turn}°${mirror ? ' · miroir' : ''}`, { rows: [{ type: row, length: 450, pattern: P }], swags: { count: 0 }, focal: { type: 'aucun' }, items: [it] }, { cast: CASTS.includes(type) });
   }
+  // pendentif serti d'une pierre facettée profonde (06/12/2026 : grandes poire, ovale, marquise, cœur décrochés de la chaîne)
+  for (const cut of ['poire', 'ovale', 'marquise', 'coeur', 'emeraude']) for (const w of [10.5, 25]) for (const frame of ['clos', 'perle', 'soleil']) for (const turn of [0, 180])
+    neck(`pendentif serti ${cut} ${w} mm · ${frame} · ${turn}°`, { rows: [{ type: 'chaine', length: 420, chain: 'fine' }], focal: { type: 'aucun' }, items: [{ type: 'cabochon', len: 0, gem: 'saphir-bleu', cut, w, frame, turn }] }, { cast: w === 25 && turn === 0 });
+  for (const cut of ['poire', 'marquise']) neck(`pièce centrale facettée ${cut} 30 mm`, { rows: [{ type: 'chapelet', length: 420, pattern: P }], focal: { type: 'cabochon', gem: 'saphir-bleu', cut, w: 30, frame: 'dentelle' } }, { cast: true });
   for (const end of ['aucun', 'perle', 'breloque']) for (const len of [20, 120]) for (const d of [3, 8]) {
     const r = neck(`chaîne droite ${len} mm · bout ${end} · perles Ø ${d}`, { rows: [{ type: 'chaine', length: 450 }], focal: { type: 'aucun' }, items: [{ type: 'chaine', len, beads: 99, d, end, motif: 'feuille' }] });
     if (r && r.parts.filter(p => p.tag === 'item:1:perle').length !== beadsMax(len, d) + (end === 'perle' ? 1 : 0)) bad.push(`chaîne droite ${len} mm · Ø ${d} : nombre de perles hors capacité`);

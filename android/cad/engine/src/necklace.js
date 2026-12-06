@@ -508,10 +508,13 @@ export function buildNecklace(cfg, mats, G) {
     // haut réel du contour sur l'axe (creux d'un cœur compris) : la bélière s'y soude
     const axisZ = sgn => { let best = null; for (const p of outline) if (Math.abs(p.x) < Math.min(w, L) * 0.08 && (best === null || sgn * p.z > sgn * best)) best = p.z; return best ?? sgn * L / 2; };
     const zTop = axisZ(1), zBot = axisZ(-1), yR = -pav * 0.5;
-    const topZ = zTop + e + 0.25, bailLocal = V(0, yR, topZ + 1.6);
+    // bélière à l'arrière du serti, près du buste : une pierre facettée profonde (grand pavillon) ne la décolle plus de
+    // l'anneau de la chaîne (06/12/2026 : poire, ovale, marquise ou cœur de plus de 10 mm décrochés) ; soudée au muret
+    const yBail = Math.max(-pav + 0.25, Math.min(yR, -pav + 1.0));
+    const topZ = zTop + e + 0.25, bailLocal = V(0, yBail, topZ + 1.6);
     // repère local de la pierre (couronne vers +Y, contour dans XZ, longueur selon Z) → buste : X = −R, Y = N, Z = U
     // la bélière tombe exactement sous l'anneau de jonction (0,7 mm plus bas le long du buste : les deux anneaux s'entrelacent)
-    const ph = A.phi || 0, yB = down(ph, yTop, 0.7), target = frameAt(ph, yB, pav + 1.0 + yR).p;
+    const ph = A.phi || 0, yB = down(ph, yTop, 0.7), target = frameAt(ph, yB, pav + 1.0 + yBail).p;
     let f = frameAt(ph, down(ph, yB, topZ + 1.6), pav + 1.0);
     const g = new THREE.Group(); g.matrixAutoUpdate = false;
     g.matrix.makeBasis(f.R.clone().negate(), f.n, f.U).setPosition(f.p);   // repère direct (X = −R) : pas de pièce retournée
