@@ -7,19 +7,17 @@ name: Studio CAO — tutoriel filmé
 # https://github.com/gemsofrod-a11y/gems-of-rod/releases/download/cad-tuto/tuto-bague.mp4
 # https://github.com/gemsofrod-a11y/gems-of-rod/releases/download/cad-tuto/tuto-collier.mp4
 on:
-  push:
-    branches:
-      - "**"
-    paths:
-      - ".github/tuto/**"
-      - ".github/workflows/cad-tuto.yml"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      parts:
+        description: "Parties à tourner (JSON)"
+        default: '["bague", "collier"]'
 
 permissions:
   contents: write
 
 concurrency:
-  group: cad-tuto
+  group: cad-tuto-${{ github.event.inputs.parts }}
   cancel-in-progress: true
 
 jobs:
@@ -29,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [bague, collier]
+        part: ${{ fromJSON(github.event.inputs.parts || '["bague", "collier"]') }}
     env:
       GH_TOKEN: ${{ github.token }}
       PART: ${{ matrix.part }}
@@ -86,7 +84,7 @@ jobs:
       - name: Montage (curseur, clics, encadrés, zooms, sous-titres, voix)
         run: |
           ls -la out | head -40
-          python3 .github/tuto/compose.py out "tuto-$PART.mp4"
+          if [ "$PART" != diag ]; then python3 .github/tuto/compose.py out "tuto-$PART.mp4"; fi
           # planche d'aperçu : une image toutes les 20 secondes
           mkdir -p apercu
           ffmpeg -loglevel error -i "tuto-$PART.mp4" -vf "fps=1/20,scale=240:-1,tile=8x5" -frames:v 1 "apercu/tuto-$PART-apercu.png" || true
@@ -106,4 +104,4 @@ jobs:
       - name: Publier (release cad-tuto)
         run: |
           gh release view cad-tuto > /dev/null 2>&1 || gh release create cad-tuto --title "Studio CAO — tutoriels filmés" --notes "Tutoriels vidéo de Studio CAO tournés dans l'app réelle (bague, collier)." --prerelease || true
-          for i in 1 2 3; do gh release upload cad-tuto "tuto-$PART.mp4" apercu/* --clobber && break; sleep 10; done
+          for i in 1 2 3; do gh release upload cad-tuto $(ls tuto-$PART.mp4 2>/dev/null) apercu/* --clobber && break; sleep 10; done

@@ -339,3 +339,24 @@ def collier(d):
     d.settle(3, 60)
     d.say("Le collier est terminé : chaîne, pendentif serti, pierres sur la chaîne, pont et médaille, finitions. Chaque geste peut être repris à votre rythme.")
     d.orbit(-450, 0, 5.0)
+
+
+def diag(d):
+    """Essai court : collier jusqu'au choix de la pierre du pendentif, puis état de l'app toutes les 8 s."""
+    import subprocess, time as _t
+    new_project(d, "Collier libre", "Essai", "")
+    d.tap("Suivant : Éléments"); d.settle(3, 90)
+    d.tap("+ Pendentif serti", region="panel"); d.settle(3, 90)
+    d.diag("avant-pierre")
+    d.tap("Pierre", region="panel")
+    d.diag("picker")
+    d.tap("Saphir bleu")
+    for k in range(25):
+        _t.sleep(8)
+        st = subprocess.run(["adb", "shell", "dumpsys", "activity", "processes"], capture_output=True, text=True).stdout
+        anr = [l.strip() for l in st.splitlines() if "notResponding=true" in l or "ANR" in l][:3]
+        d.note(f"essai {k} : anr={anr}")
+        if k % 3 == 0: d.diag(f"apres-{k}")
+        if k == 4: d.scroll(1)
+        if d.find("Taille", region="panel", scroll=False):
+            d.note(f"« Taille » visible à l'essai {k}"); d.diag("ok"); break
