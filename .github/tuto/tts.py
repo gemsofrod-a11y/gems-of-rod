@@ -21,10 +21,8 @@ def main(folder, model):
     out = {}
     for s in says:
         wav = os.path.join(folder, "voice", s["id"] + ".wav")
-        piper = os.environ.get("PIPER", "piper")
-        cmd = [piper, "--model", model, "--output_file", wav, "--length_scale", "1.04", "--sentence_silence", "0.25"]
-        data = os.path.join(os.path.dirname(piper), "espeak-ng-data")
-        if os.path.isdir(data): cmd += ["--espeak_data", data]
+        # piper-tts (pip) : le binaire 2023 ne lit plus les voix actuelles (phonèmes multi-caractères)
+        cmd = [sys.executable, "-m", "piper", "-m", model, "-f", wav, "--length-scale", "1.04", "--sentence-silence", "0.25"]
         r = subprocess.run(cmd, input=spoken(s["tts"]), text=True, capture_output=True)
         if r.returncode != 0:
             print(r.stdout[-2000:], r.stderr[-4000:], sep="\n", file=sys.stderr)

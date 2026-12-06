@@ -43,18 +43,17 @@ jobs:
       - name: Outils (ffmpeg, police, voix française Piper)
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core > /dev/null
-          pip install -q pillow numpy
-          curl -sSL https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_linux_x86_64.tar.gz | tar xz
+          pip install -q pillow numpy piper-tts
           mkdir -p voix
           curl -sSL -o voix/fr.onnx https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx
           curl -sSL -o voix/fr.onnx.json https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx.json
-          ls -la voix; head -c 300 voix/fr.onnx.json; echo
-          echo "Bonjour, ceci est un essai." | ./piper/piper --model voix/fr.onnx --espeak_data piper/espeak-ng-data --output_file essai.wav; ls -la essai.wav
+          ls -la voix
+          echo "Bonjour, ceci est un essai." | python3 -m piper -m voix/fr.onnx -f essai.wav; ls -la essai.wav
 
       - name: Voix de chaque phrase
         run: |
           python3 .github/tuto/driver.py collect "$PART" out
-          PIPER="$PWD/piper/piper" python3 .github/tuto/tts.py out voix/fr.onnx
+          python3 .github/tuto/tts.py out voix/fr.onnx
 
       - name: APK publiée
         run: curl -sSL -o studio-cao.apk https://github.com/gemsofrod-a11y/gems-of-rod/releases/download/cad-latest/gems-of-rod-studio-cao.apk && ls -la studio-cao.apk
