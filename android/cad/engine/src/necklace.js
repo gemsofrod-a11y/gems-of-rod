@@ -190,6 +190,7 @@ function beadMat(b, faceted) {
     case 'banded': case 'speckle': m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.0, flatShading: faceted }); break;
     default: m = new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.0, flatShading: faceted });
   }
+  if (globalThis.__softGL && m.transmission > 0) { m.transmission = 0; m.transparent = true; m.opacity = b.look === 'trans' ? 0.55 : 0.85; if (b.look === 'trans') m.color = col; }
   matCache.set(key, m); return m;
 }
 const beadVolume = (shape, d) => { const r = d / 2, k = { rondelle: 0.62, olive: 1.45, goutte: 0.75, briolette: 0.7, facettee: 0.92 }[shape] || 1; return 4 / 3 * Math.PI * r ** 3 * k; };
