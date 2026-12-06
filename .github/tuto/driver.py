@@ -157,6 +157,9 @@ class Driver:
         for k, direction in enumerate(plan):
             if direction: self.scroll(direction)
             ns = nodes if (nodes is not None and k == 0) else self.dump()
+            for _ in range(3):                     # écran illisible un instant (3D en calcul) : relire avant de conclure
+                if ns: break
+                time.sleep(2); ns = self.dump()
             hit = sorted([n for n in ns if match(n)], key=lambda n: n.cy)
             if hit: return hit[-1] if last else hit[0]
         self.missing += 1

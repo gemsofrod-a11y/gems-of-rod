@@ -194,7 +194,7 @@ def bague(d):
     d.settle(3, 60)
     d.say("Enfin, le bouton « Exporter » : les plans en PDF avec les vues cotées, et les fichiers STL, 3MF ou OBJ pour l’impression 3D en cire ou en résine.",
           tts="Enfin, le bouton Exporter : les plans en P D F avec les vues cotées, et les fichiers S T L, 3 M F ou O B J pour l’impression 3D en cire ou en résine.")
-    d.tap("Exporter", zoom=True, scroll=False)
+    d.tap_desc("Export", label="Exporter")
     d.pause(3)
     d.tap_desc("Retour", label="Retour")
     d.settle(3, 60)
