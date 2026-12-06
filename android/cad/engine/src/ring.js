@@ -719,10 +719,14 @@ export function buildRing(cfg0, mats) {
   const surf = (f, th) => { const p = f(th), n = new THREE.Vector3(Math.sin(th), Math.cos(th), 0); return { p, n, top: n.clone().multiplyScalar(p.r + p.b).add(new THREE.Vector3(p.dx, p.dy, p.z)) }; };
   // point du dessus du corps décalé de z sur la largeur : sur un profil bombé (demi-jonc, couteau, rond) le métal
   // retombe vers les bords, un grain ou une pierre posés « à plat » à côté du milieu resteraient en l'air
-  const surfAt = (f, th, z) => {
-    const { p, n } = surf(f, th), prof = style === 'facette' ? 'facette' : cfg.profile, zc = Math.max(-p.a * 0.9, Math.min(p.a * 0.9, z));
+  const topV = (p, z) => {                            // hauteur du dessus du profil au décalage z (bornée à la largeur)
+    const prof = style === 'facette' ? 'facette' : cfg.profile, zc = Math.max(-p.a * 0.9, Math.min(p.a * 0.9, z));
     let best = null; for (let i = 0; i <= 96; i++) { const [u, v] = profilePt(prof, i / 96 * Math.PI, p.a, p.b); if (!best || Math.abs(u - zc) < Math.abs(best[0] - zc)) best = [u, v]; }
-    return n.clone().multiplyScalar(p.r + best[1]).add(new THREE.Vector3(p.dx, p.dy, p.z + zc));
+    return [zc, best[1]];
+  };
+  const surfAt = (f, th, z) => {
+    const { p, n } = surf(f, th), [zc, v] = topV(p, z);
+    return n.clone().multiplyScalar(p.r + v).add(new THREE.Vector3(p.dx, p.dy, p.z + zc));
   };
 
   // ---------- Chatons ajoutés sur le corps (posés sur le corps simple) ----------
@@ -899,7 +903,7 @@ export function buildRing(cfg0, mats) {
       if (cfg.accent === 'rail' && list.length) {     // deux murets le long des pierres
         const a0 = Math.min(list[0], list[list.length - 1]) - arc / 2, a1 = Math.max(list[0], list[list.length - 1]) + arc / 2;
         for (const zz of [-1, 1]) {
-          const fr = th => { const p = f(th); return { ...p, a: 0.16 + t / 4, b: 0.3, r: p.r + p.b + 0.05, z: p.z + zz * (d / 2 + 0.12) }; };
+          const fr = th => { const p = f(th), [zc, v] = topV(p, zz * (d / 2 + 0.12)); return { ...p, a: 0.16 + t / 4, b: 0.3, r: p.r + Math.min(p.b, v + 0.12) + 0.05, z: p.z + zc }; };   // muret posé sur le métal, même bombé
           add(new THREE.Mesh(sweep(fr, 'confort', full ? {} : { th0: a0, th1: a1, closed: false, N: 80, M: 16 }), metal), 3, 'metal', 'Rail', 'grain');
         }
       }
