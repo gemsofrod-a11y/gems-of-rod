@@ -1139,6 +1139,10 @@ let shared = null;
 function renderer() {
   if (shared) return shared;
   const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  // rendu logiciel (émulateur Android des captures, SwiftShader) : pas de transmission sur les perles de collier,
+  // qui fait tomber l'émulateur — sur un vrai téléphone ou une tablette, rien ne change
+  try { const gl = r.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info'); const name = String(gl.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    globalThis.__softGL = /swiftshader|llvmpipe|softpipe|emulator|translator/i.test(name); } catch (e) { globalThis.__softGL = false; }
   r.setPixelRatio(2); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.0; r.outputColorSpace = THREE.SRGBColorSpace;
   const studio = studioEnvironment();
   const pm = new THREE.PMREMGenerator(r), env = pm.fromScene(studio, 0.02, 0.1, 100, { size: 512 }).texture; pm.dispose();

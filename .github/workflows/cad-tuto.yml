@@ -1,0 +1,106 @@
+name: Studio CAO — tutoriel filmé
+
+# Tutoriels vidéo de Studio CAO (bague, collier), tournés dans l'app réelle : l'APK publiée
+# (release cad-latest) est installée dans un émulateur, pilotée par de vrais touchers
+# (.github/tuto/scenario.py), filmée, puis montée avec curseur, clics, encadrés, zooms,
+# sous-titres et voix française (Piper, hors ligne). Vidéos publiées dans la release cad-tuto :
+# https://github.com/gemsofrod-a11y/gems-of-rod/releases/download/cad-tuto/tuto-bague.mp4
+# https://github.com/gemsofrod-a11y/gems-of-rod/releases/download/cad-tuto/tuto-collier.mp4
+on:
+  push:
+    branches:
+      - "**"
+    paths:
+      - ".github/tuto/**"
+      - ".github/workflows/cad-tuto.yml"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cad-tuto
+  cancel-in-progress: true
+
+jobs:
+  tuto:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [bague, collier]
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PART: ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Outils (ffmpeg, police, voix française Piper)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core > /dev/null
+          pip install -q pillow numpy piper-tts
+          mkdir -p voix
+          curl -sSL -o voix/fr.onnx https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx
+          curl -sSL -o voix/fr.onnx.json https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx.json
+          ls -la voix
+          echo "Bonjour, ceci est un essai." | python3 -m piper -m voix/fr.onnx -f essai.wav; ls -la essai.wav
+
+      - name: Voix de chaque phrase
+        run: |
+          python3 .github/tuto/driver.py collect "$PART" out
+          python3 .github/tuto/tts.py out voix/fr.onnx
+
+      - name: APK publiée
+        run: curl -sSL -o studio-cao.apk https://github.com/gemsofrod-a11y/gems-of-rod/releases/download/cad-latest/gems-of-rod-studio-cao.apk && ls -la studio-cao.apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Tournage dans l'émulateur
+        uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 120
+        continue-on-error: true
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: |
+            adb install -r studio-cao.apk
+            adb shell pm disable-user --user 0 com.google.android.googlequicksearchbox > /dev/null 2>&1 || true
+            python3 .github/tuto/driver.py run "$PART" out
+
+      - name: Montage (curseur, clics, encadrés, zooms, sous-titres, voix)
+        run: |
+          ls -la out | head -40
+          python3 .github/tuto/compose.py out "tuto-$PART.mp4"
+          # planche d'aperçu : une image toutes les 20 secondes
+          mkdir -p apercu
+          ffmpeg -loglevel error -i "tuto-$PART.mp4" -vf "fps=1/20,scale=240:-1,tile=8x5" -frames:v 1 "apercu/tuto-$PART-apercu.png" || true
+          cp out/driver.log "apercu/tuto-$PART-journal.txt" || true
+          cp out/timeline.json "apercu/tuto-$PART-timeline.json" || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tuto-${{ matrix.part }}
+          path: |
+            tuto-*.mp4
+            apercu
+            out/driver.log
+
+      - name: Publier (release cad-tuto)
+        run: |
+          gh release view cad-tuto > /dev/null 2>&1 || gh release create cad-tuto --title "Studio CAO — tutoriels filmés" --notes "Tutoriels vidéo de Studio CAO tournés dans l'app réelle (bague, collier)." --prerelease || true
+          for i in 1 2 3; do gh release upload cad-tuto "tuto-$PART.mp4" apercu/* --clobber && break; sleep 10; done

@@ -5,7 +5,7 @@
 //  - chaque pièce à couler (serti du cabochon, breloque) fusionne en un seul morceau étanche.
 import * as THREE from 'three';
 import { DEFAULT } from '../src/ring.js';
-import { ROW_TYPES, CHAINS, FRAMES, BEAD_SHAPES, BEADS, CHARM_EXCLUDE, axes, track } from '../src/necklace.js';
+import { ROW_TYPES, CHAINS, FRAMES, BEAD_SHAPES, BEADS, CHARM_EXCLUDE, ITEM_TYPES, beadsMax, axes, track } from '../src/necklace.js';
 import { MOTIFS } from '../src/catalogue.js';
 
 export function necklaceCases(buildRing, mats, wasm, bad) {
@@ -16,7 +16,7 @@ export function necklaceCases(buildRing, mats, wasm, bad) {
       p.mesh.updateWorldMatrix(true, false);
       const g = p.mesh.geometry.clone().applyMatrix4(p.mesh.matrixWorld), q = g.attributes.position;
       const m = new wasm.Mesh({ numProp: 3, vertProperties: new Float32Array(q.array), triVerts: g.index ? new Uint32Array(g.index.array) : Uint32Array.from({ length: q.count }, (_, i) => i) });
-      m.merge(); const s = new wasm.Manifold(m); if (s.volume() <= 0) { ms.forEach(x => x.delete()); s.delete(); return `« ${p.name} » retourné`; } ms.push(s);
+      m.merge(); let s; try { s = new wasm.Manifold(m); } catch (e) { ms.forEach(x => x.delete()); return `« ${p.name} » non étanche`; } if (s.volume() <= 0) { ms.forEach(x => x.delete()); s.delete(); return `« ${p.name} » retourné`; } ms.push(s);
     }
     const u = wasm.Manifold.union(ms); ms.forEach(x => x.delete());
     const parts = u.decompose(), k = parts.filter(c => c.volume() > 0.01).length; parts.forEach(c => c.delete()); u.delete();
@@ -72,13 +72,44 @@ export function necklaceCases(buildRing, mats, wasm, bad) {
   for (const at of ['centre', 'rang', 'festons', 'focal']) for (const [shape] of BEAD_SHAPES) for (const graded of [false, true])
     neck(`pampilles ${at} · ${shape}${graded ? ' · dégradées' : ''}`, { rows: [{ type: 'chapelet', length: 420, pattern: P }], swags: { count: 4 }, dangles: { count: 5, at, shape, graded, len: 30 }, focal: { type: 'cabochon' } });
   // pièce centrale : chaque cadre × chaque taille de pierre usuelle, serti fondu en un seul morceau
-  for (const [frame] of FRAMES) for (const cut of ['cabochon', 'cabochon-ovale', 'cabochon-poire', 'ovale', 'coeur', 'emeraude']) for (const flip of [false, true])
-    neck(`serti ${frame} · ${cut}${flip ? ' · retourné' : ''}`, { rows: [{ type: 'chapelet', length: 420, pattern: P }], focal: { type: 'cabochon', cut, frame, w: 10, flip } }, { cast: true });
+  for (const [frame] of FRAMES) for (const cut of ['cabochon', 'cabochon-ovale', 'cabochon-poire', 'ovale', 'coeur', 'emeraude']) for (const turn of [0, 90, 180, 270])
+    neck(`serti ${frame} · ${cut} · ${turn}°`, { rows: [{ type: 'chapelet', length: 420, pattern: P }], focal: { type: 'cabochon', cut, frame, w: 10, turn } }, { cast: true });
   for (const w of [5, 16, 26]) neck(`serti dentelle · ${w} mm`, { rows: [{ type: 'chapelet', length: 450, pattern: P }], focal: { type: 'cabochon', cut: 'cabochon-ovale', frame: 'dentelle', w } }, { cast: true });
   // breloques : tous les motifs de bijouterie (feuillages, fleurs, animaux, ornements), au centre et aux festons
   const CHARMS = MOTIFS.filter(([id, , f]) => !CHARM_EXCLUDE.includes(id) && ['Feuillages', 'Fleurs', 'Animaux', 'Ornements'].includes(f));
   for (const [id] of CHARMS) neck(`breloque ${id}`, { rows: [{ type: 'chapelet', length: 420, pattern: P }], focal: { type: 'breloque', motif: id, size: 20 } }, { cast: true });
   for (const at of ['festons', 'rang']) neck(`petites breloques ${at}`, { rows: [{ type: 'chapelet', length: 420, pattern: P }], swags: { count: 4 }, deco: { type: 'feuille', size: 7, at } }, { cast: true });
+  // nombre de perles imposé : exactement ce nombre (impair : une au milieu), jamais plus que le rang n'en contient
+  for (const type of ['chapelet', 'espacees', 'enfile']) for (const length of [320, 600]) for (const count of [1, 2, 7, 8, 999]) {
+    const r = neck(`${type} · ${length} · ${count} perles`, { rows: [{ type, length, count, step: 10, pattern: [{ gem: 'perle', d: 6 }, { gem: 'jaspe-rouge', d: 8 }] }] });
+    if (!r) continue; const R = r.report().rows[0], got = r.parts.filter(p => p.tag === 'row:1:perle').length;
+    if (R.beads !== Math.min(count, R.max) || got !== R.beads) bad.push(`collier ${type} · ${length} · ${count} perles : ${got} posées, ${R.beads} annoncées (max ${R.max})`);
+  }
+  // éléments posés un à un : chaque type, sur une chaîne seule ou un chapelet, avec ou sans chaîne d'accroche, inclinés, en miroir
+  const CASTS = ['breloque', 'cabochon', 'medaille', 'initiale', 'barrette', 'cadenas', 'station'];
+  for (const [type] of ITEM_TYPES) for (const row of ['chaine', 'chapelet']) for (const len of [0, 30]) for (const turn of [0, 90, 180]) for (const mirror of [false, true]) {
+    if (type === 'pont' || (['perle-rang', 'station'].includes(type) && len)) continue;
+    const it = { type, s: mirror ? 40 : 8, len, turn, mirror, beads: 3, end: 'perle', d: 5, n: 5, tl: 20, motif: 'feuille', size: 12, w: 8, frame: 'perle', style: 'perle', letter: 'R' };
+    neck(`élément ${type} · ${row} · chaîne ${len} · ${turn}°${mirror ? ' · miroir' : ''}`, { rows: [{ type: row, length: 450, pattern: P }], swags: { count: 0 }, focal: { type: 'aucun' }, items: [it] }, { cast: CASTS.includes(type) });
+  }
+  for (const end of ['aucun', 'perle', 'breloque']) for (const len of [20, 120]) for (const d of [3, 8]) {
+    const r = neck(`chaîne droite ${len} mm · bout ${end} · perles Ø ${d}`, { rows: [{ type: 'chaine', length: 450 }], focal: { type: 'aucun' }, items: [{ type: 'chaine', len, beads: 99, d, end, motif: 'feuille' }] });
+    if (r && r.parts.filter(p => p.tag === 'item:1:perle').length !== beadsMax(len, d) + (end === 'perle' ? 1 : 0)) bad.push(`chaîne droite ${len} mm · Ø ${d} : nombre de perles hors capacité`);
+  }
+  // pièce centrale déplacée, descendue sur une chaîne, inclinée, avec ses pampilles
+  for (const type of ['cabochon', 'breloque']) for (const turn of [0, 180]) neck(`pièce centrale déplacée · ${type} · ${turn}°`, { rows: [{ type: 'chapelet', length: 450, pattern: P }], dangles: { count: 3, at: 'focal' }, focal: { type, s: 35, len: 25, turn, motif: 'libellule' } }, { cast: true });
+  // médailles (4 styles), initiales (polices, lettres sans pied central), barrettes couchées, cadenas : une seule pièce coulée
+  for (const style of ['lisse', 'rebord', 'perle', 'pierre']) neck(`médaille ${style}`, { rows: [{ type: 'chaine', length: 450 }], focal: { type: 'aucun' }, items: [{ type: 'medaille', style, w: 16 }] }, { cast: true });
+  for (const font of ['didot', 'anglaise', 'baton']) for (const letter of ['A', 'U', 'Y', 'M', 'W', 'O']) neck(`initiale ${letter} · ${font}`, { rows: [{ type: 'chaine', length: 450 }], focal: { type: 'aucun' }, items: [{ type: 'initiale', letter, font, size: 14 }] }, { cast: font !== 'anglaise' });
+  // ponts : entre deux points d'un rang, d'un rang à l'autre, depuis le bout d'une chaîne droite ; pièces accrochées dessus ; miroir
+  for (const drop of [0, 12, 40]) for (const mirror of [false, true]) {
+    const items = [{ type: 'chaine', s: -30, len: 30, end: 'aucun' }, { type: 'pont', a: { item: 1 }, b: { row: 1, s: 20 }, drop, mirror, beads: 2, d: 4 },
+      { type: 'pont', a: { row: 0, s: -50 }, b: { row: 0, s: -10 }, drop, mirror }, { type: 'perle', on: 2, t: 0.5, mirror }, { type: 'breloque', on: 3, t: 0.3, motif: 'coeur', turn: 90, mirror },
+      { type: 'station', on: 2, t: 0.7 }, { type: 'perle-rang', on: 3, t: 0.8, d: 4 }, { type: 'chaine', on: 2, t: 0.4, len: 20, beads: 2, d: 3 }];
+    const r = neck(`ponts · courbure ${drop}${mirror ? ' · miroir' : ''}`, { rows: [{ type: 'chaine', length: 420 }, { type: 'chapelet', length: 480, pattern: P }], focal: { type: 'aucun' }, items }, { cast: true });
+    if (r && !r.parts.some(p => p.tag.startsWith('item:2:chaine'))) bad.push(`ponts · courbure ${drop} : pont absent`);
+    if (r) { const A = r.anchorAt([0, 0, 60], ''); if (!A || !Number.isFinite(A.s)) bad.push('point d’accroche introuvable'); }
+  }
   // le tracé tient la longueur demandée sur toute la plage
   for (let L = 300; L <= 900; L += 50) { n++; const T = track(L); if (Math.abs(2 * T.half + 12 - L) > 0.5) bad.push(`tracé ${L} mm : ${(2 * T.half + 12).toFixed(1)} mm`); }
   return n;

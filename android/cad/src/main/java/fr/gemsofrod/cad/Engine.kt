@@ -44,17 +44,23 @@ data class EngineState(
 )
 
 /** Collier : lignes de nomenclature (élément, description, quantité), poids des perles, encombrement. */
-data class NeckInfo(val lines: List<Triple<String, String, String>>, val lengths: List<Double>, val width: Double, val drop: Double, val beads: Int, val stoneGrams: Double = 0.0) {
+/** Un rang tel que posé par le moteur : perles posées, maximum que sa longueur contient, longueur couverte de perles (mm). */
+data class NeckRow(val beads: Int, val max: Int, val cover: Double)
+data class NeckInfo(val lines: List<Triple<String, String, String>>, val lengths: List<Double>, val width: Double, val drop: Double, val beads: Int, val stoneGrams: Double = 0.0,
+                    val rows: List<NeckRow> = emptyList()) {
     companion object {
         fun parse(o: JSONObject?): NeckInfo? = o?.let { n -> NeckInfo(
             lines = n.optJSONArray("lines")?.let { a -> (0 until a.length()).map { a.getJSONArray(it).let { l -> Triple(l.optString(0), l.optString(1), l.optString(2)) } } } ?: emptyList(),
             lengths = n.optJSONArray("lengths")?.let { a -> (0 until a.length()).map { a.getDouble(it) } } ?: emptyList(),
-            width = n.optDouble("width", 0.0), drop = n.optDouble("drop", 0.0), beads = n.optInt("beads"), stoneGrams = n.optDouble("stoneGrams", 0.0)) }
+            width = n.optDouble("width", 0.0), drop = n.optDouble("drop", 0.0), beads = n.optInt("beads"), stoneGrams = n.optDouble("stoneGrams", 0.0),
+            rows = n.optJSONArray("rows")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).let { r -> NeckRow(r.optInt("beads"), r.optInt("max"), r.optDouble("cover", 0.0)) } } } ?: emptyList()) }
     }
 }
 
 /** Un déplacement au gizmo : décalage X/Y/Z (mm) et, pour ce qui tourne, rotation X/Y/Z (degrés). */
-data class Move(val path: String, val off: List<Double>, val rot: List<Double>?, val final: Boolean)
+/** Pièce touchée ; anchor (collier) : point d'accroche le plus proche — { row, s }, { item } (bout d'une chaîne droite) ou { on, t } (point d'un pont). */
+data class Pick(val tag: String, val name: String, val anchor: JSONObject? = null)
+data class Move(val path: String, val off: List<Double>, val rot: List<Double>?, val final: Boolean, val neck: JSONObject? = null)
 
 data class Report(
     val volume: Double, val grams: Double, val metal: String, val triangles: Int, val parts: Int,
@@ -83,11 +89,11 @@ sealed class EngineFile {
 class EngineBridge(private val engine: Engine) {
     @JavascriptInterface fun onReady(json: String) = engine.post { engine.ready.value = true; engine.flush() }
     @JavascriptInterface fun onState(json: String) = engine.post { engine.state.value = parseState(JSONObject(json)) }
-    @JavascriptInterface fun onPick(json: String) = engine.post { JSONObject(json).let { engine.picks.tryEmit(it.optString("tag") to it.optString("name")) } }
+    @JavascriptInterface fun onPick(json: String) = engine.post { JSONObject(json).let { engine.picks.tryEmit(Pick(it.optString("tag"), it.optString("name"), it.optJSONObject("anchor"))) } }
     @JavascriptInterface fun onStroke(json: String) = engine.post { engine.strokes.tryEmit(JSONObject(json)) }
     @JavascriptInterface fun onMove(json: String) = engine.post { JSONObject(json).let { o ->
         fun vec(k: String) = o.optJSONArray(k)?.let { a -> listOf(a.getDouble(0), a.getDouble(1), a.getDouble(2)) }
-        engine.moves.tryEmit(Move(o.getString("path"), vec("value") ?: listOf(0.0, 0.0, 0.0), vec("rot"), o.optBoolean("final"))) } }
+        engine.moves.tryEmit(Move(o.getString("path"), vec("value") ?: listOf(0.0, 0.0, 0.0), vec("rot"), o.optBoolean("final"), o.optJSONObject("neck"))) } }
     @JavascriptInterface fun onReport(json: String) = engine.post { engine.reports.tryEmit(parseReport(JSONObject(json))) }
     @JavascriptInterface fun onFile(json: String) = engine.post {
         val o = JSONObject(json); val bytes = android.util.Base64.decode(o.getString("data"), android.util.Base64.DEFAULT)
@@ -141,7 +147,7 @@ class Engine(context: Context) {
     private val main = Handler(Looper.getMainLooper())
     val ready = MutableStateFlow(false)
     val state = MutableStateFlow(EngineState())
-    val picks = MutableSharedFlow<Pair<String, String>>(extraBufferCapacity = 8)
+    val picks = MutableSharedFlow<Pick>(extraBufferCapacity = 8)
     /** Trait dessiné sur la bague (mode Dessin) : points et normales de la surface touchée. */
     val strokes = MutableSharedFlow<JSONObject>(extraBufferCapacity = 8)
     val moves = MutableSharedFlow<Move>(extraBufferCapacity = 64)

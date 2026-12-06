@@ -529,7 +529,25 @@ catalogue de motifs ; petites breloques ; rallonge ; métaux d'apprêts `NECK_ME
 buste de présentation (ni pesé ni exporté). Assemblage articulé : les accroches se contrôlent pièce par pièce
 (`assembly()`, distances mesurées le long du buste), seules les pièces coulées (serti, breloques) partent en STL ;
 rapport = nomenclature de montage (perles, chaînes au cm, clous, anneaux, fermoir) et poids estimé. Tests
-`scripts/test-necklace.mjs` (339 colliers, lancés par `npm test`).
+`scripts/test-necklace.mjs` (533 colliers, lancés par `npm test`). Ajouts du 05/12/2026 (soir, demandes de Sébastien) :
+**nombre de perles** choisi par rang (`rows[].count`, impair = une perle au milieu, plafonné à ce que la longueur contient
+avec ces Ø — le moteur renvoie `rows[].beads/max/cover`, affichés sous le curseur) ; **éléments posés un à un**
+(`necklace.items[]` : chaîne droite avec perles enfilées au plus `beadsMax(len, d)` et bout perle/breloque, perle sur clou,
+perle enfilée sur le rang, grappe, gland, breloque, cabochon serti ; accrochés à un rang en `s` mm, chaîne d'accroche `len`,
+inclinaison `rot`, `mirror`) ; **outil Déplacer** sur le collier (pièce centrale et éléments : flèche X = le long du rang,
+Y = chaîne d'accroche, anneau Z = inclinaison ; pas de flèche Z, une pièce pend toujours de son rang) ; case
+**« Collier libre »** (`necklace.mode: 'libre'`, chaîne vierge, étapes Chaîne / Éléments / Finitions) ; **toute valeur
+de curseur se tape au clavier** dans toute l'app (`ValueSlider` : toucher le nombre ouvre un champ numérique). Ajouts du 06/12/2026 (retours de
+Sébastien) : **plus d'inclinaison** sur les pièces qui pendent (la pesanteur les tient d'aplomb) mais un **sens** au quart
+de tour (`turn` 0/90/180/270 : goutte ou cœur retournés, barrette horizontale) ; **anneaux selon le montage** (`needRing` :
+perle, grappe, pendentif serti et barrette accrochés directement si `len` = 0, breloque, médaille, initiale, cadenas avec
+un anneau) ; **pont de chaîne** (`type: 'pont'`, points `a`/`b` = `{row, s}` sur un rang ou `{item}` au bout d'une chaîne
+droite, `drop` = courbure) : « + Pont de chaîne » puis on touche deux points sur le buste (`EditorModel.startPont`,
+`ring.anchorAt`), courbure, chaîne et perles réglables, éléments posés dessus (`on` = numéro du pont, `t` 0–1) ;
+nouvelles pièces d'après les tendances actuelles : chaîne trombone, perles baroques, **station** (pierre sertie sur la
+chaîne), **médaille** (lisse, rebord, perlée, pierre), **initiale** (lettre extrudée, 6 polices), **barrette**,
+**cadenas**. Fluidité : résolution réduite pendant les gestes puis image fine (`bridge.js`), repli sans transmission
+sur les GPU logiciels (`__softGL`).
 
 ---
 

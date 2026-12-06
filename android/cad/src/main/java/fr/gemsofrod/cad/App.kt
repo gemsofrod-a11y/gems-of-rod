@@ -124,7 +124,7 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
         engine.load(mm.ring, if (screen == "atelier" || screen == "pick") mm.stage else 3, mm.view())
         delay(400); persist()
     }
-    LaunchedEffect(engine) { engine.picks.collectLatest { (tag, name) -> editor?.pick(tag, name) } }
+    LaunchedEffect(engine) { engine.picks.collectLatest { p -> editor?.pick(p.tag, p.name, p.anchor) } }
     LaunchedEffect(engine) {
         engine.strokes.collect { o ->
             val mm = editor ?: return@collect
@@ -152,7 +152,7 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
     LaunchedEffect(engine) {
         engine.moves.collectLatest { mv ->
             val mm = editor ?: return@collectLatest
-            if (mv.final) mm.setTransform(mv.path, mv.off, mv.rot)
+            if (mv.final) { if (mv.neck != null) mm.setNeckPiece(mv.path, mv.neck) else mm.setTransform(mv.path, mv.off, mv.rot) }
         }
     }
     var reportError by remember { mutableStateOf<String?>(null) }
@@ -241,7 +241,7 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
                     if (kind == "bead") fr.gemsofrod.cad.ui.BeadPickerScreen(catalog, cur, onBack = { picker = null }) { id -> m.edit(m.ring.neckSet(path, id)); picker = null }
                     else PickerScreen(if (kind == "motif") "breloque" else kind, catalog, cur, onBack = { picker = null }) { id ->
                         var r = m.ring.neckSet(path, id)
-                        if (kind == "gem") { val g = catalog.gem(id); if (g.look != "facet" && catalog.cut(r.neckStr("focal.cut", "cabochon-ovale")).style !in listOf("cabochon", "pearl")) r = r.neckSet("focal.cut", g.cut) }
+                        if (kind == "gem") { val cp = path.substringBeforeLast('.') + ".cut"; val g = catalog.gem(id); if (g.look != "facet" && catalog.cut(r.neckStr(cp, "cabochon-ovale")).style !in listOf("cabochon", "pearl")) r = r.neckSet(cp, g.cut) }
                         m.edit(r); picker = null
                     }
                 }
@@ -397,11 +397,28 @@ private fun demoProject(d: String): Project {
             .neckSet("rows.1", org.json.JSONObject().put("type", "chaine").put("length", 470).put("chain", "fine"))
             .neckSet("dangles.count", 5).neckSet("dangles.at", "focal").neckSet("dangles.gem", "cristal").neckSet("dangles.shape", "briolette").neckSet("dangles.len", 22)
             .neckSet("deco.type", "feuille").neckSet("deco.size", 7)
+        // nombre de perles choisi (15, une au milieu), cohérent avec leur Ø et la longueur du rang
+        "collier-nombre" -> Ring.necklace().neckSet("rows.0.count", 15).neckSet("swags.count", 0)
+        // collier libre : chaîne vierge, éléments posés un à un ; puis l'un d'eux déplacé aux flèches
+        "collier-libre", "collier-deplacer" -> Ring.necklaceFree().neckSet("items", org.json.JSONArray("""[
+            {"type":"chaine","s":0,"len":48,"beads":3,"gem":"amethyste","d":5,"shape":"ronde","end":"perle","chain":"fine"},
+            {"type":"perle","s":16,"mirror":true,"gem":"perle","d":7,"shape":"goutte"},
+            {"type":"grappe","s":30,"mirror":true,"gem":"cornaline","d":4,"n":5},
+            {"type":"gland","s":46,"mirror":true,"n":7,"tl":22},
+            {"type":"breloque","s":64,"mirror":true,"motif":"libellule","size":12,"len":10},
+            {"type":"cabochon","s":-90,"gem":"labradorite","cut":"cabochon-ovale","w":8,"frame":"perle","len":12}]"""))
+        // pont de chaîne entre deux points du rang, courbé, avec des pièces posées dessus ; médaille, initiale, stations
+        "collier-pont" -> Ring.necklaceFree().neckSet("items", org.json.JSONArray("""[
+            {"type":"pont","a":{"row":0,"s":-70},"b":{"row":0,"s":70},"drop":38,"chain":"fine","beads":6,"gem":"perle","d":4,"shape":"ronde"},
+            {"type":"medaille","on":1,"t":0.5,"len":6,"w":14,"style":"perle"},
+            {"type":"cabochon","on":1,"t":0.25,"mirror":true,"gem":"labradorite","cut":"cabochon-poire","w":7,"frame":"clos","turn":180},
+            {"type":"initiale","s":-25,"letter":"S","font":"didot","size":12},
+            {"type":"station","s":34,"mirror":true,"stone":"diamant","cut":"rond","w":3.5}]"""))
         else -> Ring.default()
     }
-    val name = when { d.startsWith("collier") -> "Collier Chapelet"; d.startsWith("chevaliere") || d.startsWith("gravure") || d == "epaisseurs" || d == "image-gravee" || d == "pave-plateau" -> "Chevalière Monogramme"; d.startsWith("libre") -> "Jardin d’or"; d == "marquise" || d == "metaux" -> "Création libre"; else -> "Halo Céleste" }
+    val name = when { d.startsWith("collier-libre") || d == "collier-deplacer" || d == "collier-pont" -> "Collier Bohème"; d.startsWith("collier") -> "Collier Chapelet"; d.startsWith("chevaliere") || d.startsWith("gravure") || d == "epaisseurs" || d == "image-gravee" || d == "pave-plateau" -> "Chevalière Monogramme"; d.startsWith("libre") -> "Jardin d’or"; d == "marquise" || d == "metaux" -> "Création libre"; else -> "Halo Céleste" }
     return Project(name = name, client = if (d.startsWith("chevaliere") || d.startsWith("gravure")) "M. R." else "Mme L.", ring = ring, stage = when (d) {
-        "chaton", "couronne", "interactions", "selection", "chevaliere-plateau", "tulipe" -> 1; "corps", "courbure", "libre", "libre-catalogue", "libre-motif", "chaton-ajoute", "chaton-railbas", "marquise", "metaux", "chevaliere-corps", "epaisseurs", "pendentif", "belieres", "tresse", "dessin", "boucle", "cadre-coeur", "collier-festons" -> 2; "collier", "collier-perles" -> 1; else -> 3 })
+        "chaton", "couronne", "interactions", "selection", "chevaliere-plateau", "tulipe" -> 1; "corps", "courbure", "libre", "libre-catalogue", "libre-motif", "chaton-ajoute", "chaton-railbas", "marquise", "metaux", "chevaliere-corps", "epaisseurs", "pendentif", "belieres", "tresse", "dessin", "boucle", "cadre-coeur", "collier-festons", "collier-libre", "collier-deplacer", "collier-pont" -> 2; "collier", "collier-perles", "collier-nombre" -> 1; else -> 3 })
 }
 private fun demoSetup(m: EditorModel, d: String) {
     when (d) {
@@ -420,6 +437,9 @@ private fun demoSetup(m: EditorModel, d: String) {
         "pave-plateau" -> m.pick("elem:1", "Pavé de surface")
         "copilote" -> m.tool = "copilote"
         "collier-festons" -> m.pick("swag:chaine", "Festons · chaîne")   // toucher un feston : surligné, étape 2 ouverte
+        "collier-libre" -> m.selectNeckItem(0)                         // chaîne droite choisie : ses réglages (perles au plus selon la longueur)
+        "collier-deplacer" -> { m.tool = "deplacer"; m.selectNeckItem(4) }   // breloque : flèches X (le long du rang) et Y (d'aplomb)
+        "collier-pont" -> m.selectNeckItem(0)   // le pont sélectionné : sa courbure et ce qui y est accroché
         "gravure-corps" -> { m.pick("elem:1", "Martelé"); m.tool = "deplacer" }
         "gravure-partout" -> { m.pick("elem:1", "Nid d’abeille"); m.tool = "deplacer" }
         "gravure-texte" -> m.pick("elem:3", "Texte")          // calque bleu sélectionné : bouton « Graver », champ texte et polices
