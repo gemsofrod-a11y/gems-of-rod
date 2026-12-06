@@ -21,8 +21,14 @@ def main(folder, model):
     out = {}
     for s in says:
         wav = os.path.join(folder, "voice", s["id"] + ".wav")
-        subprocess.run([os.environ.get("PIPER", "piper"), "--model", model, "--output_file", wav, "--length_scale", "1.04", "--sentence_silence", "0.25"],
-                       input=spoken(s["tts"]), text=True, check=True, capture_output=True)
+        piper = os.environ.get("PIPER", "piper")
+        cmd = [piper, "--model", model, "--output_file", wav, "--length_scale", "1.04", "--sentence_silence", "0.25"]
+        data = os.path.join(os.path.dirname(piper), "espeak-ng-data")
+        if os.path.isdir(data): cmd += ["--espeak_data", data]
+        r = subprocess.run(cmd, input=spoken(s["tts"]), text=True, capture_output=True)
+        if r.returncode != 0:
+            print(r.stdout[-2000:], r.stderr[-4000:], sep="\n", file=sys.stderr)
+            raise SystemExit(f"piper a échoué ({r.returncode}) sur {s['id']}")
         with wave.open(wav) as w: dur = w.getnframes() / w.getframerate()
         out[s["id"]] = {"dur": round(dur, 3), "text": s["text"]}
         print(f"{s['id']} {dur:5.1f} s  {s['text'][:70]}", flush=True)

@@ -48,7 +48,8 @@ jobs:
           mkdir -p voix
           curl -sSL -o voix/fr.onnx https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx
           curl -sSL -o voix/fr.onnx.json https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx.json
-          ls -la voix piper | head
+          ls -la voix; head -c 300 voix/fr.onnx.json; echo
+          echo "Bonjour, ceci est un essai." | ./piper/piper --model voix/fr.onnx --espeak_data piper/espeak-ng-data --output_file essai.wav; ls -la essai.wav
 
       - name: Voix de chaque phrase
         run: |
