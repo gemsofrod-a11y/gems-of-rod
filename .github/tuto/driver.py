@@ -65,7 +65,7 @@ class Driver:
             self.voice = json.load(open(p)) if os.path.exists(p) else {}
         self.say_end = 0.0
         self.rec = None
-        self.missing = 0; self.dump_fail = 0
+        self.missing = 0; self.dump_fail = 0; self.dump_cache = []
 
     # ---------------- temps et journal ----------------
     def now(self): return time.time() - self.t0
@@ -129,12 +129,17 @@ class Driver:
                     root = ET.fromstring(xml)
                     nodes = [Node(e) for e in root.iter("node")]
                     self._anr(nodes)
+                    self.dump_cache = nodes
                     return nodes
                 except ET.ParseError:
                     pass
             self.dump_fail += 1
             if self.dump_fail <= 12 or self.dump_fail % 25 == 0:
                 self.note(f"  lecture de l'écran ratée ({self.dump_fail}) : {o.strip()[-160:]!r}")
+            if self.dump_fail in (3, 15, 40, 80):          # qui empêche l'écran d'être « au repos » ? (événements d'accessibilité)
+                dd = os.path.join(self.out, "debug"); os.makedirs(dd, exist_ok=True)
+                ev = sh("shell", "timeout", "6", "uiautomator", "events", timeout=15)
+                open(os.path.join(dd, f"{self.now():07.1f}-evenements.txt"), "w").write(ev)
             time.sleep(1.5)
         return []
 
@@ -144,7 +149,7 @@ class Driver:
                 if n.text in ("Wait", "Attendre"):
                     self.note("fenêtre « ne répond pas » fermée"); sh("shell", "input", "tap", str(n.cx), str(n.cy)); time.sleep(2)
 
-    def find(self, text, region="any", exact=True, scroll=True, desc=False, nodes=None, up=False, last=False):
+    def find(self, text, region="any", exact=True, scroll=True, desc=False, nodes=None, up=False, last=False, retry=False):
         """Retrouve un bouton par son texte (ou sa description) ; fait défiler le panneau au besoin
         (vers le bas puis vers le haut, ou d'abord vers le haut si up=True)."""
         if self.mode != "run": return None
@@ -165,7 +170,19 @@ class Driver:
         self.missing += 1
         self.note(f"INTROUVABLE : « {text} »")
         self.diag(text)
+        if not retry and self._resume():           # l'app est retombée sur l'accueil : projet rouvert, on recherche
+            return self.find(text, region, exact, scroll, desc, None, up, last, retry=True)
         return None
+
+    def _resume(self):
+        """L'app est revenue à l'accueil (processus relancé) : rouvrir le projet en cours par sa carte."""
+        name = getattr(self, "project", None)
+        if not name or not any(n.text == "Nouveau projet" for n in self.dump_cache or []): return False
+        card = next((n for n in self.dump_cache if n.text == name and n.area > 0), None)
+        if not card: return False
+        self.note(f"  reprise : projet « {name} » rouvert")
+        sh("shell", "input", "tap", str(card.cx), str(card.cy)); self.settle(6, 90)
+        return True
 
     def diag(self, label):
         """Capture d'écran, arbre de l'interface et état de l'app au moment d'un échec (dossier debug/)."""
@@ -180,6 +197,9 @@ class Driver:
         open(os.path.join(dd, tag + ".xml"), "w").write(sh("exec-out", "cat", "/sdcard/dbg.xml"))
         top = sh("shell", "dumpsys", "activity", "activities")
         res = [l.strip() for l in top.splitlines() if "mResumedActivity" in l or "topResumedActivity" in l]
+        evs = [l for l in sh("logcat", "-b", "events", "-d", timeout=30).splitlines() if re.search(r"am_proc_died|am_kill|am_crash|am_anr|am_low_memory|am_proc_start", l)]
+        if evs: open(os.path.join(dd, tag + "-processus.txt"), "w").write("\n".join(evs[-60:]))
+        if any("Nouveau projet" == n.text for n in self.dump_cache or []): self.note("  L'APP EST REVENUE À L'ACCUEIL")
         self.note("  au premier plan : " + (res[0] if res else "?"))
         if PKG not in " ".join(res):
             self.note("  L'APP N'EST PLUS AU PREMIER PLAN")

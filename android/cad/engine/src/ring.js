@@ -717,6 +717,13 @@ export function buildRing(cfg0, mats) {
     add(st, ST.motif, 'gem', 'Pierre de la breloque', 'charmstone'); stones.push(d);
   }
   const surf = (f, th) => { const p = f(th), n = new THREE.Vector3(Math.sin(th), Math.cos(th), 0); return { p, n, top: n.clone().multiplyScalar(p.r + p.b).add(new THREE.Vector3(p.dx, p.dy, p.z)) }; };
+  // point du dessus du corps décalé de z sur la largeur : sur un profil bombé (demi-jonc, couteau, rond) le métal
+  // retombe vers les bords, un grain ou une pierre posés « à plat » à côté du milieu resteraient en l'air
+  const surfAt = (f, th, z) => {
+    const { p, n } = surf(f, th), prof = style === 'facette' ? 'facette' : cfg.profile, zc = Math.max(-p.a * 0.9, Math.min(p.a * 0.9, z));
+    let best = null; for (let i = 0; i <= 96; i++) { const [u, v] = profilePt(prof, i / 96 * Math.PI, p.a, p.b); if (!best || Math.abs(u - zc) < Math.abs(best[0] - zc)) best = [u, v]; }
+    return n.clone().multiplyScalar(p.r + best[1]).add(new THREE.Vector3(p.dx, p.dy, p.z + zc));
+  };
 
   // ---------- Chatons ajoutés sur le corps (posés sur le corps simple) ----------
   // toi et moi : deux chatons sur les extrémités croisées du corps
@@ -859,7 +866,7 @@ export function buildRing(cfg0, mats) {
         for (const zr of rows) {
           // anti-collision (Drakon « Gems Collisions ») : une pierre qui toucherait une pierre déjà posée
           // (branches d'un corps fendu qui se rejoignent, deux rangs du micro-pavé) n'est pas posée
-          const at = top.clone().add(new THREE.Vector3(0, 0, zr)).addScaledVector(n, star ? -accentGeo(d).userData.crown - 0.02 : -0.12 * d);
+          const at = (micro ? surfAt(f, th, zr) : top.clone()).addScaledVector(n, star ? -accentGeo(d).userData.crown - 0.02 : -0.12 * d);
           if (paved.some(q => q.distanceTo(at) < d + 0.08)) continue;
           paved.push(at);
           const s = accentObj(d);
@@ -886,7 +893,7 @@ export function buildRing(cfg0, mats) {
         for (const mth of mids) {
           const q = surf(f, mth).top;
           if (cfg.accent === 'barrette') add(rod(q.clone().add(new THREE.Vector3(0, 0, -d / 2 - 0.1)), q.clone().add(new THREE.Vector3(0, 0, d / 2 + 0.1)), 0.16, metal), 3, 'metal', 'Barrette', 'grain');
-          else if (cfg.accent !== 'rail' && !star) for (const zz of micro ? [-0.84, 0, 0.84] : [-0.38, 0.38]) add(ball(q.clone().add(new THREE.Vector3(0, 0, zz)), micro ? 0.2 : 0.25, metal), 3, 'metal', 'Grain', 'grain');
+          else if (cfg.accent !== 'rail' && !star) for (const zz of micro ? [-0.84, 0, 0.84] : [-0.38, 0.38]) add(ball(surfAt(f, mth, zz), micro ? 0.2 : 0.25, metal), 3, 'metal', 'Grain', 'grain');
         }
       });
       if (cfg.accent === 'rail' && list.length) {     // deux murets le long des pierres

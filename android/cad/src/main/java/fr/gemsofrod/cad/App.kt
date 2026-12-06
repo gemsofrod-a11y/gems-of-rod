@@ -20,6 +20,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -58,9 +59,15 @@ import kotlinx.coroutines.flow.first
 fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: String?) {
     val ctx = LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("studio-cao", Context.MODE_PRIVATE) }
-    var screen by remember { mutableStateOf(demo?.let { demoScreen(it) } ?: "projets") }
+    // Projet ouvert, gardé par Android quand il recrée l'activité (mémoire basse pendant le choix d'une
+    // photo, appli remise au premier plan après un long moment) : on rouvre alors ce projet là où il était
+    // (enregistré 0,4 s après chaque modification) au lieu de retomber sur l'accueil.
+    var openId by rememberSaveable { mutableStateOf<String?>(null) }
+    val restored = remember { if (demo == null) openId?.let { id -> store.list().firstOrNull { it.id == id } } else null }
+    var screen by remember { mutableStateOf(demo?.let { demoScreen(it) } ?: if (restored != null) "atelier" else "projets") }
     var picker by remember { mutableStateOf<String?>(when (demo) { "libre-catalogue" -> "motif"; "gravure-catalogue" -> "gravure"; "collier-perles" -> "neck:bead:rows.0.pattern.0.gem"; else -> null }) }
-    var editor by remember { mutableStateOf<EditorModel?>(demo?.let { EditorModel(demoProject(it)).also { m -> demoSetup(m, it) } }) }
+    var editor by remember { mutableStateOf<EditorModel?>(demo?.let { EditorModel(demoProject(it)).also { m -> demoSetup(m, it) } } ?: restored?.let { EditorModel(it) }) }
+    LaunchedEffect(editor) { if (demo == null) openId = editor?.project?.id }
     var refresh by remember { mutableIntStateOf(0) }
     var viewport by remember { mutableStateOf(IntRect(0, 0, 0, 0)) }
     // Origine de la boîte racine dans la fenêtre : le viewport est mesuré dans le repère de la fenêtre

@@ -27,6 +27,7 @@ def new_project(d, cell, name, client):
     d.say("Je valide avec « Créer ». L’atelier s’ouvre et le moteur 3D construit le bijou.")
     d.tap("Créer", zoom=True)
     d.settle(8, 120)
+    d.project = name                      # pour le rouvrir si l'app retombe sur l'accueil
 
 
 def bague(d):
