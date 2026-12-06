@@ -222,7 +222,8 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
         val inEditor = screen == "atelier" && picker == null && viewport.width > 0
         val web by engine.view.collectAsState()
         key(web) { AndroidView(factory = { (web.parent as? android.view.ViewGroup)?.removeView(web); web },
-            modifier = if (inEditor) Modifier.zIndex(1f).offset { IntOffset(viewport.left - origin.x, viewport.top - origin.y) }.size(with(density) { viewport.width.toDp() }, with(density) { viewport.height.toDp() })
+            // sous une liste (pierre, taille…) la vue garde sa taille, cachée derrière : pas d'image plein écran à recalculer à l'aller et au retour
+            modifier = if (inEditor || (screen == "atelier" && viewport.width > 0)) Modifier.zIndex(if (inEditor) 1f else 0f).offset { IntOffset(viewport.left - origin.x, viewport.top - origin.y) }.size(with(density) { viewport.width.toDp() }, with(density) { viewport.height.toDp() })
             else Modifier.zIndex(0f).fillMaxSize()) }
         if (inEditor && m != null) EditorOverlay(m, state, onCamera = { engine.camera(it) },
             Modifier.zIndex(1.5f).offset { IntOffset(viewport.left - origin.x, viewport.top - origin.y) }.size(with(density) { viewport.width.toDp() }, with(density) { viewport.height.toDp() }))

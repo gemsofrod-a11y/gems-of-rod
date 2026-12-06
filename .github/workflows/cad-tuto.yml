@@ -72,7 +72,6 @@ jobs:
           target: google_apis
           profile: pixel_6
           ram-size: 4096M
-          cores: 4
           emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -camera-back none
           disable-animations: true
           script: |

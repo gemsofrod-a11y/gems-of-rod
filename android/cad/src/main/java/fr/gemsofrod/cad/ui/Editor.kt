@@ -47,6 +47,7 @@ import androidx.compose.material.icons.outlined.OpenWith
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -94,6 +95,9 @@ class EditorModel(start: Project) {
     val ring: Ring get() = history[index]
     var stage by mutableIntStateOf(start.stage.coerceIn(1, 3))
     var tool by mutableStateOf("choisir")
+    /** Défilement du panneau de réglages, gardé quand on revient d'une liste (pierre, taille…) : on retrouve l'élément réglé. */
+    val panelScroll = androidx.compose.foundation.ScrollState(0)
+    var panelKey = ""
     var selectTags by mutableStateOf<List<String>>(emptyList())
     var selectName by mutableStateOf("")
     var moveTarget by mutableStateOf<String?>(null)
@@ -346,7 +350,9 @@ fun EditorScreen(m: EditorModel, catalog: Catalog, state: EngineState, onViewpor
         })
         // ---- panneau de réglages ----
         Column(Modifier.fillMaxWidth().height(318.dp).clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).background(C.panel)) {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 10.dp)) {
+            val pk = "${m.stage}|${m.tool}"
+            LaunchedEffect(pk) { if (m.panelKey != pk) { if (m.panelKey.isNotEmpty()) m.panelScroll.scrollTo(0); m.panelKey = pk } }   // nouvelle étape ou nouvel outil : en haut
+            Column(Modifier.weight(1f).verticalScroll(m.panelScroll).padding(horizontal = 18.dp, vertical = 10.dp)) {
                 when (m.tool) {
                     "deplacer" -> MovePanel(m, catalog, onPicker)
                     "echelle" -> ScalePanel(m)

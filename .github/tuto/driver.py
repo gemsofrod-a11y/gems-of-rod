@@ -65,7 +65,7 @@ class Driver:
             self.voice = json.load(open(p)) if os.path.exists(p) else {}
         self.say_end = 0.0
         self.rec = None
-        self.missing = 0
+        self.missing = 0; self.dump_fail = 0
 
     # ---------------- temps et journal ----------------
     def now(self): return time.time() - self.t0
@@ -116,10 +116,11 @@ class Driver:
     # ---------------- arbre de l'écran ----------------
     def dump(self):
         if self.mode != "run": return []
-        for k in range(3):
+        for k in range(4):
             o = sh("exec-out", "uiautomator", "dump", "/dev/tty", timeout=30)
             if "<hierarchy" not in o:                 # repli : dans un fichier
-                sh("shell", "uiautomator", "dump", "/sdcard/ui.xml", timeout=30); o = sh("exec-out", "cat", "/sdcard/ui.xml")
+                sh("shell", "rm", "-f", "/sdcard/ui.xml")
+                o2 = sh("shell", "uiautomator", "dump", "--compressed", "/sdcard/ui.xml", timeout=30); o = sh("exec-out", "cat", "/sdcard/ui.xml") or o + " | " + o2
             i = o.find("<?xml")
             if i < 0: i = o.find("<hierarchy")
             if i >= 0:
@@ -131,7 +132,10 @@ class Driver:
                     return nodes
                 except ET.ParseError:
                     pass
-            time.sleep(1)
+            self.dump_fail += 1
+            if self.dump_fail <= 12 or self.dump_fail % 25 == 0:
+                self.note(f"  lecture de l'écran ratée ({self.dump_fail}) : {o.strip()[-160:]!r}")
+            time.sleep(1.5)
         return []
 
     def _anr(self, nodes):
@@ -169,7 +173,7 @@ class Driver:
             png = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=30).stdout
             open(os.path.join(dd, tag + ".png"), "wb").write(png)
         except Exception: pass
-        sh("shell", "uiautomator", "dump", "/sdcard/dbg.xml", timeout=30)
+        sh("shell", "rm", "-f", "/sdcard/dbg.xml"); sh("shell", "uiautomator", "dump", "/sdcard/dbg.xml", timeout=30)
         open(os.path.join(dd, tag + ".xml"), "w").write(sh("exec-out", "cat", "/sdcard/dbg.xml"))
         top = sh("shell", "dumpsys", "activity", "activities")
         res = [l.strip() for l in top.splitlines() if "mResumedActivity" in l or "topResumedActivity" in l]
