@@ -98,6 +98,8 @@ jobs:
           script: |
             adb install -r studio-cao.apk
             adb shell pm disable-user --user 0 com.google.android.googlequicksearchbox > /dev/null 2>&1 || true
+            # le lanceur d'accueil de l'émulateur se fige sous swiftshader et sa fenêtre d'erreur recouvrait l'app
+            adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher > /dev/null 2>&1 || true
             python3 .github/tuto/driver.py run "$PART" out
 
       - name: Montage (curseur, clics, encadrés, zooms, sous-titres, voix)

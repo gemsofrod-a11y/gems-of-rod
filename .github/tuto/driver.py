@@ -128,7 +128,7 @@ class Driver:
                 try:
                     root = ET.fromstring(xml)
                     nodes = [Node(e) for e in root.iter("node")]
-                    self._anr(nodes)
+                    if self._anr(nodes): continue      # fenêtre d'erreur fermée : relire l'écran
                     self.dump_cache = nodes
                     return nodes
                 except ET.ParseError:
@@ -140,10 +140,17 @@ class Driver:
         return []
 
     def _anr(self, nodes):
-        if any("isn't responding" in n.text or "ne répond pas" in n.text for n in nodes):
-            for n in nodes:
-                if n.text in ("Wait", "Attendre"):
-                    self.note("fenêtre « ne répond pas » fermée"); sh("shell", "input", "tap", str(n.cx), str(n.cy)); time.sleep(2)
+        """Fenêtre « … ne répond pas » : si c'est Studio CAO, on attend ; si c'est une autre app de
+        l'émulateur (le lanceur d'accueil, par exemple), on la ferme pour qu'elle ne recouvre plus l'app."""
+        msg = next((n.text for n in nodes if "isn't responding" in n.text or "ne répond pas" in n.text), None)
+        if not msg: return False
+        ours = "Studio" in msg or "CAO" in msg or "Gems" in msg
+        want = ("Wait", "Attendre") if ours else ("Close app", "Fermer l'application")
+        for n in nodes:
+            if n.text in want:
+                self.note(f"fenêtre « {msg} » : {n.text}"); sh("shell", "input", "tap", str(n.cx), str(n.cy)); time.sleep(2)
+                return True
+        return False
 
     def find(self, text, region="any", exact=True, scroll=True, desc=False, nodes=None, up=False, last=False, retry=False):
         """Retrouve un bouton par son texte (ou sa description) ; fait défiler le panneau au besoin
