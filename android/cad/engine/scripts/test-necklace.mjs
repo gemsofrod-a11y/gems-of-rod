@@ -74,6 +74,13 @@ export function necklaceCases(buildRing, mats, wasm, bad) {
   // pièce centrale : chaque cadre × chaque taille de pierre usuelle, serti fondu en un seul morceau
   for (const [frame] of FRAMES) for (const cut of ['cabochon', 'cabochon-ovale', 'cabochon-poire', 'ovale', 'coeur', 'emeraude']) for (const turn of [0, 90, 180, 270])
     neck(`serti ${frame} · ${cut} · ${turn}°`, { rows: [{ type: 'chapelet', length: 420, pattern: P }], focal: { type: 'cabochon', cut, frame, w: 10, turn } }, { cast: true });
+  // briolette : calotte et bélière, toujours pointe en haut (quel que soit le sens demandé), en pièce centrale et en élément
+  for (const w of [5, 10, 20, 30]) for (const turn of [0, 90, 180]) neck(`briolette ${w} mm · ${turn}°`, { rows: [{ type: 'chapelet', length: 420, pattern: P }], focal: { type: 'cabochon', cut: 'briolette', w, turn } }, { cast: true });
+  for (const w of [6, 14, 25]) neck(`pendentif briolette ${w} mm`, { rows: [{ type: 'chaine', length: 420, chain: 'fine' }], focal: { type: 'aucun' }, items: [{ type: 'cabochon', len: 0, gem: 'amethyste', cut: 'briolette', w, frame: 'griffes' }] }, { cast: true });
+  // serti griffes sur les tailles facettées (une griffe par pointe)
+  for (const cut of ['rond', 'ovale', 'poire', 'marquise', 'coeur', 'trillion', 'emeraude', 'coussin']) for (const w of [5, 12, 25]) neck(`serti griffes ${cut} ${w} mm`, { rows: [{ type: 'chapelet', length: 420, pattern: P }], dangles: { count: 2, at: 'focal' }, focal: { type: 'cabochon', cut, frame: 'griffes', w } }, { cast: true });
+  // gouttes et briolettes enfilées : elles pendent
+  for (const type of ['chapelet', 'espacees', 'enfile']) for (const shape of ['goutte', 'briolette']) neck(`rang ${type} · ${shape}`, { rows: [{ type, length: 450, pattern: [{ gem: 'amethyste', d: 8, shape }, { gem: 'perle', d: 4, shape: 'ronde' }] }] });
   for (const w of [5, 16, 26]) neck(`serti dentelle · ${w} mm`, { rows: [{ type: 'chapelet', length: 450, pattern: P }], focal: { type: 'cabochon', cut: 'cabochon-ovale', frame: 'dentelle', w } }, { cast: true });
   // breloques : tous les motifs de bijouterie (feuillages, fleurs, animaux, ornements), au centre et aux festons
   const CHARMS = MOTIFS.filter(([id, , f]) => !CHARM_EXCLUDE.includes(id) && ['Feuillages', 'Fleurs', 'Animaux', 'Ornements'].includes(f));

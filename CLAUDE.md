@@ -547,7 +547,11 @@ droite, `drop` = courbure) : « + Pont de chaîne » puis on touche deux points 
 nouvelles pièces d'après les tendances actuelles : chaîne trombone, perles baroques, **station** (pierre sertie sur la
 chaîne), **médaille** (lisse, rebord, perlée, pierre), **initiale** (lettre extrudée, 6 polices), **barrette**,
 **cadenas**. Fluidité : résolution réduite pendant les gestes puis image fine (`bridge.js`), repli sans transmission
-sur les GPU logiciels (`__softGL`).
+sur les GPU logiciels (`__softGL`). Corrections du 07/12/2026 (demandes de Sébastien) : la **briolette** pend toujours
+en goutte, pointe en haut, coiffée d'une **calotte à pétales** sous la bélière (jamais de serti ni de « Sens » ;
+`briolette()`), perles goutte/briolette enfilées qui pendent elles aussi (`hangDrop`, jamais dans le buste) ; **serti
+griffes** (`FRAMES` : galerie, une griffe sur chaque pointe, les autres en miroir, `prongIdx`) ; le **serti clos épouse
+la pierre** : contour du rondiste recentré comme dans `gemGeometry` et décalé selon les normales (`rimOf`).
 
 ---
 

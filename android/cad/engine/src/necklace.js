@@ -6,7 +6,7 @@
 // Un collier est un assemblage articulé (anneaux entrelacés, boucles de clous) : la liaison se vérifie pièce par pièce
 // (le point d'accroche de chaque pièce est sur son support), pas par contact de maillages comme une bague coulée.
 import * as THREE from 'three';
-import { cutById, gemGeometry, byAngle } from './cuts.js';
+import { cutById, gemGeometry, byAngle, BRIOLETTE_PROFILE } from './cuts.js';
 import { gemById, gemMaterial } from './gems.js';
 import { motifParts, MOTIFS } from './catalogue.js';
 import { Font } from 'three/examples/jsm/loaders/FontLoader.js';
@@ -42,7 +42,7 @@ export const beadById = id => BEADS.find(b => b.id === id) || BEADS[0];
 export const BEAD_SHAPES = [['ronde', 'Ronde'], ['facettee', 'Facettée'], ['rondelle', 'Rondelle'], ['olive', 'Olive'], ['goutte', 'Goutte'], ['briolette', 'Briolette (goutte facettée)'], ['baroque', 'Baroque']];
 export const ROW_TYPES = [['chapelet', 'Chapelet (perles sur clous)'], ['espacees', 'Chaîne et perles espacées'], ['enfile', 'Perles enfilées'], ['chaine', 'Chaîne seule']];
 export const CHAINS = [['forcat', 'Forçat'], ['fine', 'Forçat fine'], ['gourmette', 'Gourmette'], ['boules', 'Boules'], ['trombone', 'Trombone']];
-export const FRAMES = [['clos', 'Serti clos'], ['dentelle', 'Dentelle'], ['perle', 'Perlé'], ['soleil', 'Soleil'], ['filigrane', 'Filigrane']];
+export const FRAMES = [['clos', 'Serti clos'], ['griffes', 'Serti griffes'], ['dentelle', 'Dentelle'], ['perle', 'Perlé'], ['soleil', 'Soleil'], ['filigrane', 'Filigrane']];
 // Métaux des colliers montés : apprêts dorés ou argentés courants en plus des métaux précieux.
 // [id, libellé, teinte (métal du moteur), densité g/cm³]
 export const NECK_METALS = [['acier-dore', 'Acier inoxydable doré', 'jaune', 7.9], ['laiton-dore', 'Laiton doré à l’or fin', 'jaune', 8.5], ['gold-filled', 'Gold-filled 14 ct', 'jaune14', 13.1],
@@ -212,6 +212,20 @@ function beadMat(b, faceted) {
 }
 const beadVolume = (shape, d) => { const r = d / 2, k = { rondelle: 0.62, olive: 1.45, goutte: 0.75, briolette: 0.7, facettee: 0.92, baroque: 1.1 }[shape] || 1; return 4 / 3 * Math.PI * r ** 3 * k; };
 const beadW = P0 => P0.d;
+const isDrop = shape => shape === 'goutte' || shape === 'briolette';
+// goutte percée en tête suspendue à un point p de la chaîne (n = normale du buste) : pointe en haut, panse vers le bas,
+// légèrement écartée du buste pour ne pas y entrer (géométrie : pointe en +0,8 d, panse en −0,8 d)
+function hangDrop(m, p, n, d, t) {
+  if (n.y > 0.45) { m.position.copy(p).addScaledVector(n, d / 2 - 0.4); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(n, t, n.clone().cross(t))); return; }   // posée sur l'épaule : couchée
+  const up = V(0, 1, 0).addScaledVector(n, -n.y).normalize(), al = Math.atan2(d / 2 + 0.6, 0.75 * d);
+  const down = up.clone().multiplyScalar(-Math.cos(al)).addScaledVector(n, Math.sin(al)), Y = down.clone().negate(), X = Y.clone().cross(n).normalize(), Z = X.clone().cross(Y);
+  const c = p.clone().addScaledVector(down, 0.8 * d), [ax, bx, zc] = axes(c.y), k = (c.x / ax) ** 2 + ((c.z - zc) / bx) ** 2, need = (1 + 0.45 * d / Math.min(ax, bx)) ** 2;
+  if (k < need) {   // là où le buste s'élargit (épaules), la goutte s'écarte davantage : jamais dans le buste
+    const f = Math.sqrt(need / k); c.x *= f; c.z = zc + (c.z - zc) * f;
+    Y.copy(p).sub(c).normalize(); X.copy(Y).cross(n).normalize(); Z.copy(X).cross(Y);
+  }
+  m.position.copy(c); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
+}
 const beadLen = (shape, d) => d * ({ rondelle: 0.62, olive: 1.45, goutte: 1.6, briolette: 1.6, baroque: 1.3 }[shape] || 1);
 const bustMat = new THREE.MeshStandardMaterial({ color: 0xe9e3d6, roughness: 0.92, metalness: 0 });
 
@@ -288,11 +302,13 @@ export function buildNecklace(cfg, mats, G) {
     const bead = (sC, P0) => {                         // perle P0 centrée en sC (des deux côtés), trou selon la tangente
       const b = beadById(P0.gem);
       for (const sg of sC === 0 ? [1] : [1, -1]) {
-        const a = tr.at(sg * sC, beadW(P0) / 2 + 0.2), m = new THREE.Mesh(beadGeo(P0.shape, P0.d, b), beadMat(b, P0.shape === 'facettee' || P0.shape === 'briolette'));
+        const drop = isDrop(P0.shape), a = tr.at(sg * sC, drop ? RL + 0.1 : beadW(P0) / 2 + 0.2), m = new THREE.Mesh(beadGeo(P0.shape, P0.d, b), beadMat(b, P0.shape === 'facettee' || P0.shape === 'briolette'));
         // l'axe Y local de la perle (le trou) suit la tangente ; chaque perle tournée sur son trou (veines variées)
-        m.position.copy(a.p); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(a.n, a.t, a.n.clone().cross(a.t))); m.rotateY(beadIdx * 2.3);
+        // goutte et briolette percées en tête : elles pendent toujours, pointe à la chaîne (07/12/2026)
+        if (drop) hangDrop(m, a.p, a.n, P0.d, a.t);
+        else { m.position.copy(a.p); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(a.n, a.t, a.n.clone().cross(a.t))); m.rotateY(beadIdx * 2.3); }
         add(m, 'gem', `${label} · perle ${b.name.toLowerCase()}`, tag + ':perle'); countBead(b, P0.shape, P0.d); beadIdx++;
-        yLow = Math.min(yLow, a.p.y - P0.d / 2); xMax = Math.max(xMax, Math.abs(a.p.x) + P0.d / 2);
+        yLow = Math.min(yLow, a.p.y - (drop ? 1.7 * P0.d : P0.d / 2)); xMax = Math.max(xMax, Math.abs(a.p.x) + P0.d / 2);
       }
     };
     // clou à œil (perle + boucles), centré en c (s ≥ 0), boucles dans le plan « à plat » ou « debout » selon k
@@ -304,7 +320,7 @@ export function buildNecklace(cfg, mats, G) {
         loops.m.push(mtx(a.p, a.t, k % 2 ? side : a.n));
       }
       for (const sg of c === 0 ? [1] : [1, -1]) {
-        const a = tr.at(sg * c, P0.d / 2 + 0.2); wires.push([a.p, a.t, 2 * hl - 2 * RL]);
+        const a = tr.at(sg * c, isDrop(P0.shape) ? RL + 0.1 : P0.d / 2 + 0.2); wires.push([a.p, a.t, 2 * hl - 2 * RL]);
         if (sp) for (const e of [-1, 1]) { const q = tr.at(sg * (c + e * (beadLen(P0.shape, P0.d) / 2 + 1.1)), 1.2); balls.m.push(new THREE.Matrix4().makeScale(1.1, 1.1, 1.1).setPosition(q.p)); bom.spacers++; }
         bom.pins++;
       }
@@ -500,18 +516,21 @@ export function buildNecklace(cfg, mats, G) {
   function setting(A, F = focal, tag = 'focal', name = 'Pièce centrale', lowLoop = dangles.count > 0 && dangles.at === 'focal') {
     const yTop = A.y;
     const cut = cutById(F.cut || 'cabochon-ovale'), w = Math.max(5, Math.min(30, F.w || 10)), geo = gemGeometry(cut, w), { crown, pav } = geo.userData;
+    if (cut.style === 'briolette') return briolette(A, F, tag, name, w);
     const L = w * cut.ratio, e = 0.45, bezH = Math.max(0.6, Math.min(crown * 0.3, 1.6)), fr = F.frame || 'clos';
-    const ext = { clos: 0.9, dentelle: 2.4, perle: 1.7, soleil: 4.8, filigrane: 2.8 }[fr] || 0.9;
+    const ext = { clos: 0.9, griffes: 0.9, dentelle: 2.4, perle: 1.7, soleil: 4.8, filigrane: 2.8 }[fr] || 0.9;
     // sens de la pierre : turn = 0 (pointe en bas), 90, 180 (pointe en haut), 270° ; flip (ancien réglage) = 180°
     const turn = (((F.turn ?? (F.flip ? 180 : 0)) % 360) + 360) % 360, ta = turn * Math.PI / 180, ca = Math.cos(ta), sa = Math.sin(ta);
-    const outline = byAngle(cut.outline(), 72).map(([x, z]) => { const X = x * w / 2, Z = z * L / 2; return V(X * ca + Z * sa, 0, -X * sa + Z * ca); });
+    // contour du rondiste de la pierre elle-même (contour recentré comme dans gemGeometry), décalé selon les normales :
+    // le serti épouse la forme, pointes et creux compris (07/12/2026)
+    const { pts: outline, dir, loc } = rimOf(geo.userData.poly, 96, (x, z) => { const X = x * w / 2, Z = z * L / 2; return V(X * ca + Z * sa, 0, -X * sa + Z * ca); });
     // haut réel du contour sur l'axe (creux d'un cœur compris) : la bélière s'y soude
     const axisZ = sgn => { let best = null; for (const p of outline) if (Math.abs(p.x) < Math.min(w, L) * 0.08 && (best === null || sgn * p.z > sgn * best)) best = p.z; return best ?? sgn * L / 2; };
-    const zTop = axisZ(1), zBot = axisZ(-1), yR = -pav * 0.5;
+    const zTop = axisZ(1), zBot = axisZ(-1), G = fr === 'griffes', yG = -pav * 0.4, kG = 0.7, pr = Math.max(0.38, Math.min(0.75, w * 0.045)), yR = G ? yG : -pav * 0.5;
     // bélière à l'arrière du serti, près du buste : une pierre facettée profonde (grand pavillon) ne la décolle plus de
     // l'anneau de la chaîne (06/12/2026 : poire, ovale, marquise ou cœur de plus de 10 mm décrochés) ; soudée au muret
-    const yBail = Math.max(-pav + 0.25, Math.min(yR, -pav + 1.0));
-    const topZ = zTop + e + 0.25, bailLocal = V(0, yBail, topZ + 1.6);
+    const yBail = Math.max(-pav + 0.25, Math.min(-pav * 0.5, -pav + 1.0));
+    const topZ = G ? zTop * kG + 0.3 + pr * 0.95 : zTop + e + 0.25, bailLocal = V(0, yBail, topZ + 1.6);
     // repère local de la pierre (couronne vers +Y, contour dans XZ, longueur selon Z) → buste : X = −R, Y = N, Z = U
     // la bélière tombe exactement sous l'anneau de jonction (0,7 mm plus bas le long du buste : les deux anneaux s'entrelacent)
     const ph = A.phi || 0, yB = down(ph, yTop, 0.7), target = frameAt(ph, yB, pav + 1.0 + yBail).p;
@@ -519,32 +538,46 @@ export function buildNecklace(cfg, mats, G) {
     const g = new THREE.Group(); g.matrixAutoUpdate = false;
     g.matrix.makeBasis(f.R.clone().negate(), f.n, f.U).setPosition(f.p);   // repère direct (X = −R) : pas de pièce retournée
     g.matrix.setPosition(f.p.clone().add(target.clone().sub(bailLocal.clone().applyMatrix4(g.matrix))));
-    const st = mats.stone(geo, gemById(F.gem || 'labradorite'), w); st.rotation.y = -ta; g.add(st);
+    const st = mats.stone(geo, gemById(F.gem || 'labradorite'), w); st.rotation.y = ta; g.add(st);   // même rotation que le contour du serti
     const mk = []; const push = (m, name) => { m.userData.cast = true; mk.push([m, name]); };
-    push(wallMesh(outline, e, -pav - 0.3, bezH, metal), `${name} · serti clos`);
-    // fond plat sous la pierre
-    const sh = new THREE.Shape(outline.map(p => new THREE.Vector2(p.x * (1 + e / w), p.z * (1 + e / w))));
-    const plate = new THREE.ExtrudeGeometry(sh, { depth: 0.5, bevelEnabled: false, curveSegments: 4 }); plate.rotateX(Math.PI / 2); plate.translate(0, -pav - 0.2, 0);   // recouvre le pied du muret (soudure franche)
-    push(new THREE.Mesh(plate, metal), `${name} · fond`);
-    const off = (k, y) => outline.map(p => { const r = Math.hypot(p.x, p.z) || 1; return V(p.x + p.x / r * k, y, p.z + p.z / r * k); });
     const perim = outline.reduce((s, p, i) => s + p.distanceTo(outline[(i + 1) % outline.length]), 0);
     const tubeM = (pts, r) => new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), Math.max(64, pts.length * 2), r, 8, true), metal);
+    const off = (k, y) => outline.map((p, i) => V(p.x + dir[i].x * k, y, p.z + dir[i].z * k));
+    if (fr === 'griffes') {
+      // serti griffes : galerie (jonc) sous le rondiste, griffes qui montent et se rabattent sur la couronne ; une griffe
+      // sur chaque pointe (poire, marquise, cœur, trillion), les autres réparties en miroir
+      const gal = outline.map((p, i) => V(p.x * kG + dir[i].x * 0.3, yG, p.z * kG + dir[i].z * 0.3));
+      push(tubeM(gal, pr * 0.95), `${name} · galerie`);
+      // tenon qui relie la galerie à la bélière, posée à l'arrière près du buste comme sur le serti clos
+      rodMeshes(V(0, yG, zTop * kG + 0.3), V(0, yBail, topZ + 0.1), pr * 0.9, metal).forEach(m => push(m, `${name} · bélière`));
+      prongIdx(cut, loc, w, L).forEach(i => {
+        const p = outline[i], d = dir[i], a0 = gal[i], a1 = V(p.x + d.x * (pr * 0.6), crown * 0.32, p.z + d.z * (pr * 0.6)), a2 = V(p.x - d.x * pr * 0.7, crown * 0.42, p.z - d.z * pr * 0.7);
+        rodMeshes(a0, a1, pr, metal).forEach(m => push(m, `${name} · griffe`)); rodMeshes(a1, a2, pr * 0.9, metal).forEach(m => push(m, `${name} · griffe`));
+        const tip = new THREE.Mesh(sphereGeo(pr * 1.05), metal); tip.position.copy(a2); push(tip, `${name} · griffe`);
+      });
+    } else {
+      push(wallMesh(outline, e, -pav - 0.3, bezH, metal, dir), `${name} · serti clos`);
+      // fond plat sous la pierre
+      const sh = new THREE.Shape(outline.map(p => { const k = 1 + e * 0.6 / (Math.hypot(p.x, p.z) || 1); return new THREE.Vector2(p.x * k, p.z * k); }));   // décalage radial : contour en étoile, jamais croisé
+      const plate = new THREE.ExtrudeGeometry(sh, { depth: 0.5, bevelEnabled: false, curveSegments: 4 }); plate.rotateX(Math.PI / 2); plate.translate(0, -pav - 0.2, 0);   // recouvre le pied du muret (soudure franche)
+      push(new THREE.Mesh(plate, metal), `${name} · fond`);
+    }
     const ballsAt = (pts, r, step) => { const out = [], cum = [0]; pts.forEach((p, i) => { if (i) cum.push(cum[i - 1] + p.distanceTo(pts[i - 1])); }); const tot = cum[cum.length - 1] + pts[0].distanceTo(pts[pts.length - 1]); const n = Math.max(6, Math.round(tot / step)); let j = 0; for (let k = 0; k < n; k++) { const s = k * tot / n; while (j < pts.length - 1 && cum[j + 1] < s) j++; out.push(pts[j]); } return out.map(p => { const m = new THREE.Mesh(sphereGeo(r), metal); m.position.copy(p); return m; }); };
     if (fr === 'clos') push(tubeM(off(e + 0.3, yR), 0.42), `${name} · jonc`);
-    if (fr === 'perle') { push(tubeM(off(e + 0.2, yR), 0.35), `${name} · jonc`); ballsAt(off(e + 1.0, yR), 0.62, 1.3).forEach(m => push(m, `${name} · perlage`)); }
+    if (fr === 'perle') { push(tubeM(off(e + 0.2, yR), 0.35), `${name} · jonc`); ballsAt(outline.map((p, i) => { const u = dir[i].clone().normalize(); return V(p.x + dir[i].x * (e + 0.2) + u.x * 0.75, yR, p.z + dir[i].z * (e + 0.2) + u.z * 0.75); }), 0.62, 1.3).forEach(m => push(m, `${name} · perlage`)); }
     if (fr === 'dentelle' || fr === 'filigrane') {
-      const nS = Math.max(8, Math.round(perim / 3.2)), scal = ph => outline.map((p, i) => { const th = i / outline.length * Math.PI * 2, r = Math.hypot(p.x, p.z) || 1, k = e + 0.5 + 1.6 * Math.abs(Math.sin(nS * th / 2 + ph)); return V(p.x + p.x / r * k, yR, p.z + p.z / r * k); });
+      const nS = Math.max(8, Math.round(perim / 3.2)), scal = ph => outline.map((p, i) => { const th = i / outline.length * Math.PI * 2, k = e + 0.5 + 1.6 * Math.abs(Math.sin(nS * th / 2 + ph)); return V(p.x + dir[i].x * k, yR, p.z + dir[i].z * k); });
       push(tubeM(off(e + 0.25, yR), 0.33), `${name} · jonc`);
       push(tubeM(scal(0), 0.3), `${name} · dentelle`);
       if (fr === 'filigrane') push(tubeM(scal(Math.PI / 2).map(p => p.multiplyScalar(1).setY(yR - 0.25)), 0.24), `${name} · filigrane`);
-      outline.forEach((p, i) => { const th = i / outline.length * Math.PI * 2; if (Math.abs(Math.sin(nS * th / 2)) > 0.985 && i % 2 === 0) { const r = Math.hypot(p.x, p.z) || 1, k = e + 2.3, m = new THREE.Mesh(sphereGeo(0.45), metal); m.position.set(p.x + p.x / r * k, yR, p.z + p.z / r * k); push(m, `${name} · grains`); } });
+      outline.forEach((p, i) => { const th = i / outline.length * Math.PI * 2; if (Math.abs(Math.sin(nS * th / 2)) > 0.985 && i % 2 === 0) { const k = e + 2.3, m = new THREE.Mesh(sphereGeo(0.45), metal); m.position.set(p.x + dir[i].x * k, yR, p.z + dir[i].z * k); push(m, `${name} · grains`); } });
     }
     if (fr === 'soleil') {
       push(tubeM(off(e + 0.3, yR), 0.4), `${name} · jonc`);
       const nR = Math.max(16, Math.round(perim / 1.6));
       for (let k = 0; k < nR; k++) {
-        const i = Math.round(k / nR * outline.length) % outline.length, p = outline[i], r = Math.hypot(p.x, p.z) || 1, len = k % 2 ? 2.4 : 3.8;
-        const a0 = V(p.x + p.x / r * (e + 0.4), yR, p.z + p.z / r * (e + 0.4)), a1 = V(p.x + p.x / r * (e + 0.4 + len), yR - 0.3, p.z + p.z / r * (e + 0.4 + len));
+        const i = Math.round(k / nR * outline.length) % outline.length, p = outline[i], d = dir[i].clone().normalize(), len = k % 2 ? 2.4 : 3.8;
+        const a0 = V(p.x + dir[i].x * (e + 0.4), yR, p.z + dir[i].z * (e + 0.4)), a1 = a0.clone().addScaledVector(d, len).setY(yR - 0.3);
         const c = new THREE.Mesh(cylGeo(0.28), metal); c.position.copy(a0).add(a1).multiplyScalar(0.5); c.quaternion.setFromUnitVectors(V(0, 1, 0), a1.clone().sub(a0).normalize()); c.scale.set(1, a0.distanceTo(a1), 1); push(c, `${name} · rayons`);
         const bl = new THREE.Mesh(sphereGeo(k % 2 ? 0.42 : 0.55), metal); bl.position.copy(a1); push(bl, `${name} · rayons`);
       }
@@ -553,7 +586,7 @@ export function buildNecklace(cfg, mats, G) {
     const bail = new THREE.Mesh(linkGeo(1.5, 1.5, 0.45), metal);
     bail.position.copy(bailLocal); bail.rotation.set(0, Math.PI / 2, 0); push(bail, `${name} · bélière`);
     // anneau du bas, soudé au jonc, pour les pampilles accrochées sous la pièce
-    const hasLow = lowLoop, lowZ = zBot - (e + 0.3 + 1.0);
+    const hasLow = lowLoop, lowZ = G ? zBot * kG - 0.3 - pr * 0.95 - 0.7 : zBot - (e + 0.3 + 1.0);
     if (hasLow) { const lo = new THREE.Mesh(linkGeo(1.0, 1.0, 0.32), metal); lo.position.set(0, yR, lowZ); lo.rotation.set(0, Math.PI / 2, 0); push(lo, `${name} · anneau des pampilles`); }
     const botZ = zBot - ext - 0.3;
     mk.forEach(([m]) => g.add(m));
@@ -570,6 +603,39 @@ export function buildNecklace(cfg, mats, G) {
     if (tag === 'focal') bom.focal = info; else (bom.settings = bom.settings || []).push({ ...info, name });
     const low = new THREE.Vector3(0, yR, lowZ - 1.0).applyMatrix4(g.matrixWorld);       // bas de l'anneau des pampilles
     return { phi: ph, y: bot.y - 1.2, p: low, off: pav + 1.0 + yR, g };
+  }
+  // briolette : pierre pointe en haut, coiffée d'une calotte de métal à pétales, bélière au-dessus — jamais de serti
+  // ni de sens réglable, elle pend toujours en goutte (demande de Sébastien, 07/12/2026)
+  function briolette(A, F, tag, name, w) {
+    const cut = cutById('briolette'), L = w * cut.ratio, geo = gemGeometry(cut, w), gem = gemById(F.gem || 'labradorite');
+    const prof = BRIOLETTE_PROFILE;     // profil de gemGeometry (r/w, y/L)
+    const rAt = y => { const t = y / L; for (let i = 0; i < prof.length - 1; i++) { const [r0, y0] = prof[i], [r1, y1] = prof[i + 1]; if (t >= y0 && t <= y1) return w * (r0 + (r1 - r0) * (t - y0) / (y1 - y0)); } return 0; };
+    const tipY = -1.0, sh = tipY - 0.55 * L, capH = Math.min(0.3 * L, 2.2 + 0.12 * L), th = Math.max(0.35, Math.min(0.55, w * 0.035)), n = 10;
+    const outer = [], inner = [];
+    for (let k = 0; k <= n; k++) { const ys = 0.55 * L - k / n * capH, r = rAt(ys); outer.push(new THREE.Vector2(r * 1.02 + th, ys + sh)); inner.push(new THREE.Vector2(Math.max(0, r * 0.97), ys + sh)); }
+    const pts = [new THREE.Vector2(0, tipY + th + 0.15), ...outer, ...inner.reverse()]; pts[pts.length - 1].x = 0; pts.reverse();   // sens du profil : faces vers l'extérieur
+    const capGeo = keep(`cap|${w}`, () => {
+      const g = new THREE.LatheGeometry(pts, 48), q = g.attributes.position, yRim = 0.55 * L - capH + sh, band = capH * 0.55;
+      for (let i = 0; i < q.count; i++) {   // bord découpé en 6 pétales (pointes vers le bas)
+        const y = q.getY(i); if (y > yRim + band) continue;
+        const ph = Math.atan2(q.getZ(i), q.getX(i)), kk = 1 - (y - yRim) / band, up = capH * 0.32 * kk * (0.5 + 0.5 * Math.cos(6 * ph));
+        const r = Math.hypot(q.getX(i), q.getZ(i)), r2 = r > 1e-6 ? Math.max(r * 0.94, r - up * 0.25) : 0;
+        q.setXYZ(i, Math.cos(ph) * r2, y + up, Math.sin(ph) * r2);
+      }
+      g.computeVertexNormals(); return g;
+    });
+    const st = mats.stone(geo, gem, w); st.position.y = sh;
+    // tige de la calotte, collée dans le haut percé de la pierre, cachée sous la calotte
+    const peg = new THREE.Mesh(cylGeo(0.3), metal); peg.position.y = tipY - capH * 0.2 + 0.4; peg.scale.y = capH * 0.4 + 0.8;
+    const M = [[new THREE.Mesh(capGeo, metal), 'calotte'], [peg, 'tige'], [st, gem.name.toLowerCase(), 'gem']];
+    const top = new THREE.Mesh(cylGeo(0.55), metal); top.position.y = tipY + th - 0.1 + 0.3; top.scale.y = 0.9; M.push([top, 'calotte']);   // col qui reçoit la bélière
+    // la goutte pend de sa bélière et s'appuie contre le buste : légère inclinaison autour de la bélière
+    const be = -Math.asin(Math.min(0.6, Math.max(0, w / 2 - 0.9) / (2 + 0.73 * L)));
+    M.forEach(([m]) => { const r = m.position.y - 1.0; m.position.set(0, 1.0 + r * Math.cos(be), r * Math.sin(be)); m.rotation.x = be; });
+    const out = flatPiece(A, M, 1.0 + L * 1.1, 1.6, name, tag);
+    const info = { gem: gem.name, cut: cut.label, w, L, frame: 'Calotte et bélière' };
+    if (tag === 'focal') bom.focal = info; else (bom.settings = bom.settings || []).push({ ...info, name });
+    return out;
   }
   // breloque : motif du catalogue suspendu par un anneau (repère du motif : x → haut, y → extérieur, z → droite)
   function charm(type, size, A, name, tag, thick, turn = 0) {
@@ -665,7 +731,8 @@ export function buildNecklace(cfg, mats, G) {
   }
   function threadBead(p, t, nn, bb, shape, d, tag, name) {   // perle enfilée sur une chaîne (trou selon la chaîne)
     const m = new THREE.Mesh(beadGeo(shape, d, bb), beadMat(bb, shape === 'facettee' || shape === 'briolette'));
-    m.position.copy(p).addScaledVector(nn, d / 2 - 0.4); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(nn, t, nn.clone().cross(t)));
+    if (isDrop(shape)) hangDrop(m, p, nn, d, t);
+    else { m.position.copy(p).addScaledVector(nn, d / 2 - 0.4); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(nn, t, nn.clone().cross(t))); }
     add(m, 'gem', `${name} · perle ${bb.name.toLowerCase()}`, tag + ':perle'); countBead(bb, shape, d);
   }
   // pièce plate suspendue (médaille, initiale, barrette, cadenas) : M = [[maillage, nom, nature]] dans un repère local
@@ -732,11 +799,11 @@ export function buildNecklace(cfg, mats, G) {
   // pierre sertie clos posée sur la chaîne (chaîne « à stations ») : pierre face au regard, deux boucles le long de la chaîne
   function station(p, t, n, it, name, tag) {
     const ws = Math.max(2, Math.min(10, it.w || 4)), cut = cutById(it.cut || 'rond'), geo = gemGeometry(cut, ws), { crown, pav } = geo.userData, L = ws * cut.ratio, e = 0.4;
-    const outline = byAngle(cut.outline(), 72).map(([x, z]) => V(z * L / 2, 0, x * ws / 2));    // la longueur suit la chaîne
+    const { pts: outline, dir } = rimOf(geo.userData.poly, 96, (x, z) => V(z * L / 2, 0, x * ws / 2));    // la longueur suit la chaîne
     const g = new THREE.Group(); g.matrixAutoUpdate = false; g.matrix.makeBasis(t, n, t.clone().cross(n)).setPosition(p.clone().addScaledVector(n, pav + 0.5));
     const st = mats.stone(geo, gemById(it.stone || 'diamant'), ws); st.rotation.y = Math.PI / 2; g.add(st);
-    const M = [[wallMesh(outline, e, -pav - 0.3, Math.max(0.5, Math.min(crown * 0.3, 1.4)), metal), 'serti clos']];
-    const sh = new THREE.Shape(outline.map(q => new THREE.Vector2(q.x * (1 + e / ws), q.z * (1 + e / ws))));
+    const M = [[wallMesh(outline, e, -pav - 0.3, Math.max(0.5, Math.min(crown * 0.3, 1.4)), metal, dir), 'serti clos']];
+    const sh = new THREE.Shape(outline.map(q => { const k = 1 + e * 0.6 / (Math.hypot(q.x, q.z) || 1); return new THREE.Vector2(q.x * k, q.z * k); }));
     const plate = new THREE.ExtrudeGeometry(sh, { depth: 0.5, bevelEnabled: false, curveSegments: 4 }); plate.rotateX(Math.PI / 2); plate.translate(0, -pav - 0.2, 0); M.push([new THREE.Mesh(plate, metal), 'fond']);
     for (const sx of [-1, 1]) { const lp = new THREE.Mesh(linkGeo(0.9, 0.9, 0.3), metal); lp.position.set(sx * (L / 2 + e + 0.9), -pav - 0.1, 0); M.push([lp, 'boucle']); }
     M.forEach(([m]) => g.add(m)); group.add(g); g.updateMatrixWorld(true);
@@ -894,13 +961,45 @@ export function buildNecklace(cfg, mats, G) {
 }
 
 // Muret du serti (contour plan à y constant, de y0 à y1, épaisseur e vers l'extérieur) — même principe que geom.wall
-function wallMesh(ring, e, y0, y1, mat) {
+function wallMesh(ring, e, y0, y1, mat, dir = null) {
   const n = ring.length, pos = [], idx = [];
-  for (let i = 0; i < n; i++) { const p = ring[i], r = Math.hypot(p.x, p.z) || 1, ox = p.x / r, oz = p.z / r; pos.push(p.x, y1, p.z, p.x, y0, p.z, p.x + ox * e, y0, p.z + oz * e, p.x + ox * e, y1, p.z + oz * e); }
+  for (let i = 0; i < n; i++) { const p = ring[i], r = Math.hypot(p.x, p.z) || 1, ox = dir ? dir[i].x : p.x / r, oz = dir ? dir[i].z : p.z / r; pos.push(p.x, y1, p.z, p.x, y0, p.z, p.x + ox * e, y0, p.z + oz * e, p.x + ox * e, y1, p.z + oz * e); }
   for (let k = 0; k < n; k++) for (let q = 0; q < 4; q++) { const k1 = (k + 1) % n, p0 = k * 4 + q, p1 = k * 4 + (q + 1) % 4, q0 = k1 * 4 + q, q1 = k1 * 4 + (q + 1) % 4; idx.push(p0, q0, p1, p1, q0, q1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
   if (signedVol(g) < 0) { const a = g.index.array; for (let i = 0; i < a.length; i += 3) { const t = a[i + 1]; a[i + 1] = a[i + 2]; a[i + 2] = t; } }
   g.computeVertexNormals(); return new THREE.Mesh(g, mat);
+}
+// contour échantillonné (rayons depuis le centre, pointes comprises) et directions de décalage vers l'extérieur
+// (normale moyenne des deux côtés, en onglet limité) ; map(x, z) place un point du contour unitaire dans le repère
+function rimOf(poly, n, map) {
+  const loc = byAngle(poly, n).filter((p, i, a) => { const q = a[(i + 1) % a.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-4; });   // points confondus (creux du cœur) écartés
+  n = loc.length; const pts = loc.map(([x, z]) => map(x, z));
+  let A = 0; pts.forEach((p, i) => { const q = pts[(i + 1) % n]; A += p.x * q.z - q.x * p.z; });
+  const sg = A >= 0 ? 1 : -1, nrm = (a, b) => { const t = b.clone().sub(a); return V(t.z * sg, 0, -t.x * sg).normalize(); };
+  const dir = pts.map((p, i) => {
+    const n1 = nrm(pts[(i - 1 + n) % n], p), n2 = nrm(p, pts[(i + 1) % n]), m = n1.clone().add(n2);
+    if (m.lengthSq() < 1e-8) return n1; m.normalize(); return m.multiplyScalar(1 / Math.max(0.5, m.dot(n1)));
+  });
+  return { pts, dir, loc };
+}
+// griffes : une sur chaque pointe de la taille, les autres en miroir (4, ou 6 au-delà de 9 mm pour les formes sans pointe)
+function prongIdx(cut, loc, w, L) {
+  const ang = ([x, z]) => Math.atan2(z * L, x * w), n = loc.length, idx = new Set();
+  const tips = (cut.points || []).map(([qx, qz]) => { let b = 0, bd = -1e9; loc.forEach((p, i) => { const d = p[0] * qx + p[1] * qz; if (d > bd) { bd = d; b = i; } }); return b; });
+  tips.forEach(i => idx.add(i));
+  if (tips.length < 3) {
+    const base = !tips.length && Math.max(w, L) >= 9 ? [0, 60, 120, 180, 240, 300].map(a => a + 30) : [45, 135, 225, 315];
+    for (const a of base) {
+      const r = a * Math.PI / 180; if (tips.some(i => Math.abs(Math.atan2(Math.sin(ang(loc[i]) - r), Math.cos(ang(loc[i]) - r))) < 0.55)) continue;
+      let b = 0, bd = 1e9; loc.forEach((p, i) => { const d = Math.abs(Math.atan2(Math.sin(ang(p) - r), Math.cos(ang(p) - r))); if (d < bd) { bd = d; b = i; } }); idx.add(b);
+    }
+  }
+  return [...idx].filter(i => i >= 0 && i < n);
+}
+// barreau rond de a à b (rayon r), boule à chaque bout pour une soudure franche
+function rodMeshes(a, b, r, mat) {
+  const c = new THREE.Mesh(cylGeo(r), mat); c.position.copy(a).add(b).multiplyScalar(0.5); c.quaternion.setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize()); c.scale.set(1, a.distanceTo(b), 1);
+  const s0 = new THREE.Mesh(sphereGeo(r), mat); s0.position.copy(a); return [c, s0];
 }
 function signedVol(g) {
   const p = g.attributes.position.array, ix = g.index ? g.index.array : null, n = ix ? ix.length : p.length / 3; let v = 0;

@@ -230,8 +230,9 @@ private fun FocalPanel(m: EditorModel, cat: Catalog, onPicker: (String) -> Unit)
             PickRow("Pierre", g.name, Thumbs.get(ctx, "gems", g.id)) { onPicker("neck:gem:focal.gem") }
             PickRow("Taille", c.label, Thumbs.get(ctx, "cuts", c.id)) { onPicker("neck:cut:focal.cut") }
             ValueSlider("Largeur de la pierre", r.neckNum("focal.w", 9.0), 5.0..30.0, "mm", 1, "longueur ${fmt(r.neckNum("focal.w", 9.0) * c.ratio, 1)} mm", step = 0.5) { set("w", it) }
-            Label("Cadre"); Chips(cat.neck.frames.map { it.id to it.label }, r.neckStr("focal.frame", "dentelle")) { set("frame", it) }
-            Label("Sens"); Chips(TURNS, "${(((r.neckNum("focal.turn", if (r.neckAt("focal.flip") == true) 180.0 else 0.0)).toInt() % 360) + 360) % 360}") { m.edit(r.neckSet("focal.turn", it.toInt()).neckSet("focal.flip", null)) }
+            if (c.id == "briolette") Text("Briolette : coiffée d’une calotte à pétales sous la bélière, elle pend toujours en goutte, pointe en haut.", color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(top = 2.dp))
+            else { Label("Cadre"); Chips(cat.neck.frames.map { it.id to it.label }, r.neckStr("focal.frame", "dentelle")) { set("frame", it) } }
+            if (c.id != "briolette") { Label("Sens"); Chips(TURNS, "${(((r.neckNum("focal.turn", if (r.neckAt("focal.flip") == true) 180.0 else 0.0)).toInt() % 360) + 360) % 360}") { m.edit(r.neckSet("focal.turn", it.toInt()).neckSet("focal.flip", null)) } }
             Text("Le serti (muret, fond, cadre, bélière) sort en un seul morceau à couler : c’est la pièce exportée en STL.", color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(top = 2.dp))
         }
         "breloque" -> {
@@ -427,8 +428,8 @@ private fun ItemEditor(m: EditorModel, cat: Catalog, k: Int, o: JSONObject, item
                 PickRow("Pierre", g.name, Thumbs.get(ctx, "gems", g.id)) { onPicker("neck:gem:$p.gem") }
                 PickRow("Taille", c.label, Thumbs.get(ctx, "cuts", c.id)) { onPicker("neck:cut:$p.cut") }
                 ValueSlider("Largeur de la pierre", o.optDouble("w", 8.0), 5.0..25.0, "mm", 1, step = 0.5) { set("w", it) }
-                Label("Cadre"); Chips(cat.neck.frames.map { it.id to it.label }, o.optString("frame", "clos")) { set("frame", it) }
-                TurnChips(o) { set("turn", it) }
+                if (c.id == "briolette") Text("Briolette : calotte à pétales et bélière, toujours en goutte, pointe en haut.", color = C.text2, fontSize = 11.5.sp)
+                else { Label("Cadre"); Chips(cat.neck.frames.map { it.id to it.label }, o.optString("frame", "clos")) { set("frame", it) }; TurnChips(o) { set("turn", it) } }
                 Text("Pendentif : sa bélière prend directement la chaîne, sans anneau en plus.", color = C.text2, fontSize = 11.5.sp)
             }
             "station" -> {
@@ -555,7 +556,7 @@ internal fun NeckMovePanel(m: EditorModel) {
             val isChain = type == "chaine"
             ValueSlider("Le long du rang (X)", off[0], -lim..lim, "mm", 1, "0 = milieu devant", step = m.step.coerceAtLeast(0.1)) { m.setTransform(target, listOf(it, off[1], 0.0), null) }
             ValueSlider(if (isChain) "Longueur de la chaîne (Y)" else "Chaîne d’accroche (Y)", -off[1], (if (isChain) 5.0 else 0.0)..300.0, "mm", 1, "plus longue = la pièce descend", step = m.step.coerceAtLeast(0.1)) { m.setTransform(target, listOf(off[0], -it, 0.0), null) }
-            if (type in listOf("cabochon", "breloque", "focal", "barrette")) TurnChips(o) { set("turn", it) }
+            if (type in listOf("cabochon", "breloque", "focal", "barrette") && o.optString("cut") != "briolette") TurnChips(o) { set("turn", it) }
         }
     }
     Label("Pas des flèches"); Chips(listOf("0.1", "0.5", "1.0", "5.0").map { it to it.replace('.', ',').removeSuffix(",0") + " mm" }, m.step.toString()) { m.step = it.toDouble() }
