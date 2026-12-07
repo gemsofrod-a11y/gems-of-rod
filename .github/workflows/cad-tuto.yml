@@ -128,6 +128,7 @@ jobs:
           mkdir -p apercu
           ffmpeg -loglevel error -i "tuto-$PART.mp4" -vf "fps=1/10,scale=240:-1,tile=8x8" -frames:v 1 "apercu/tuto-$PART-apercu.png" || true
           cp out/driver.log "apercu/tuto-$PART-journal.txt" || true
+          [ -s "apercu/tuto-$PART-journal.txt" ] || echo "Tournage sans incident." > "apercu/tuto-$PART-journal.txt"
           cp out/timeline.json "apercu/tuto-$PART-timeline.json" || true
           if [ -d out/debug ]; then (cd out && zip -qr "../apercu/tuto-$PART-debug.zip" debug); fi
 

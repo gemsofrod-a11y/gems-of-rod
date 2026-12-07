@@ -29,6 +29,18 @@ def sh(*args, check=False, timeout=60):
         return ""
 
 
+# boutons qui ne bougent jamais dans l'atelier (barre d'outils à gauche, vues à droite), mesurés sur
+# une capture de l'app : repli quand l'écran est illisible et que le bouton n'a pas encore été lu
+FIXED = {"Choisir": (108, 510), "Déplacer": (108, 648), "Échelle": (108, 792), "Épaisseur": (108, 936),
+         "Courber": (108, 1080), "Dessiner": (108, 1224), "Mesurer": (108, 1368),
+         "ISO": (948, 456), "FACE": (960, 570), "PROFIL": (972, 684), "DESSUS": (978, 799)}
+
+class Fixed:
+    def __init__(self, x, y): self.text = self.desc = ""; self.b = (x - 40, y - 40, x + 40, y + 40)
+    cx = property(lambda self: (self.b[0] + self.b[2]) // 2); cy = property(lambda self: (self.b[1] + self.b[3]) // 2)
+    area = property(lambda self: 6400)
+
+
 class Node:
     def __init__(self, e):
         self.text = (e.get("text") or "").strip()
@@ -134,7 +146,9 @@ class Driver:
                     for n in nodes:                    # positions déjà vues (repli quand l'écran est illisible)
                         if n.area > 0:
                             for k in (n.text, n.desc):
-                                if k: self.known[k] = n
+                                if k:
+                                    lst = [m for m in self.known.get(k, []) if m.b != n.b] + [n]
+                                    self.known[k] = lst[-6:]   # plusieurs positions (outil, panneau…)
                     return nodes
                 except ET.ParseError:
                     pass
@@ -175,9 +189,10 @@ class Driver:
                 time.sleep(2); ns = self.dump()
             hit = sorted([n for n in ns if match(n)], key=lambda n: n.cy)
             if hit: return hit[-1] if last else hit[0]
-            if not ns and text in self.known and match(self.known[text]):
+            seen = [m for m in self.known.get(text, []) if match(m)] or ([Fixed(*FIXED[text])] if text in FIXED and lo < FIXED[text][1] < hi else [])
+            if not ns and seen:
                 # écran illisible pendant le calcul 3D : bouton fixe (outils, vues) repris d'une lecture précédente
-                self.note(f"« {text} » : position reprise d'une lecture précédente"); return self.known[text]
+                self.note(f"« {text} » : position reprise d'une lecture précédente"); return seen[-1]
         self.missing += 1
         self.note(f"INTROUVABLE : « {text} »")
         self.diag(text)
