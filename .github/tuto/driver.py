@@ -46,6 +46,7 @@ class Node:
         self.text = (e.get("text") or "").strip()
         self.desc = (e.get("content-desc") or "").strip()
         self.cls = e.get("class") or ""
+        self.pkg = e.get("package") or ""
         self.checkable = e.get("checkable") == "true"
         self.checked = e.get("checked") == "true"
         self.clickable = e.get("clickable") == "true"
@@ -190,9 +191,11 @@ class Driver:
             hit = sorted([n for n in ns if match(n)], key=lambda n: n.cy)
             if hit: return hit[-1] if last else hit[0]
             seen = [m for m in self.known.get(text, []) if match(m)] or ([Fixed(*FIXED[text])] if text in FIXED and lo < FIXED[text][1] < hi else [])
-            if not ns and seen:
-                # écran illisible pendant le calcul 3D : bouton fixe (outils, vues) repris d'une lecture précédente
-                self.note(f"« {text} » : position reprise d'une lecture précédente"); return seen[-1]
+            app = [n for n in ns if n.pkg == PKG]
+            if seen and (len(app) < 5 or (region == "view" and text in FIXED)):
+                # écran illisible pendant le calcul 3D (lecture vide ou incomplète) : bouton fixe (outils, vues)
+                # repris d'une lecture précédente ou de sa position mesurée
+                self.note(f"« {text} » : position reprise ({len(ns)} éléments lus, dont {len(app)} de l'app)"); return seen[-1]
         self.missing += 1
         self.note(f"INTROUVABLE : « {text} »")
         self.diag(text)
