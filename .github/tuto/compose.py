@@ -6,8 +6,8 @@ Montage du tutoriel filmé : tronçons screenrecord + journal des gestes (timeli
 Sur l'image de l'app : curseur visible en permanence (il glisse jusqu'au bouton avant chaque
 toucher), onde à chaque clic, encadré doré + nom du bouton visé, zoom sur les petits boutons,
 traînée sur les glissés (curseurs, rotation 3D), encadrés d'annotation. Au-dessus : le chapitre ;
-en dessous : le sous-titre de la phrase dite. Les attentes de calcul 3D qui dépassent la phrase
-en cours passent en accéléré avec un badge (rien n'est coupé).
+en dessous : le sous-titre de la phrase dite. Montage resserré : voix et gestes à
+vitesse normale (× PACE), attentes de l'émulateur ramenées à moins d'une seconde.
 """
 import json, math, os, subprocess, sys, wave
 import numpy as np
@@ -34,18 +34,39 @@ def ease(u):
     u = max(0.0, min(1.0, u)); return u * u * (3 - 2 * u)
 
 
-# ---------------- temps : passages en accéléré ----------------
+# ---------------- temps : montage resserré ----------------
+PACE = 1.12        # voix et gestes un peu plus vifs que le tournage
+GAP = 0.6          # un temps mort ne dure jamais plus que ça à l'écran
+
 class TimeMap:
-    def __init__(self, idle, end):
-        self.pieces = []                         # (src_a, src_b, vitesse)
-        t = 0.0
-        for a, b in sorted(idle):
-            fa, fb = a + 0.8, b - 0.5
-            if fb - fa < 1.5 or fa < t: continue
-            if fa > t: self.pieces.append((t, fa, 1.0))
-            sp = max(3.0, round((fb - fa) / 2.2))
-            self.pieces.append((fa, fb, sp)); t = fb
-        self.pieces.append((t, max(end, t + 0.1), 1.0))
+    """Ne garde à vitesse normale (× PACE) que ce qui se voit ou s'entend : phrases dites, gestes
+    (visée, toucher, glissé, saisie), encadrés, titres. Entre deux, l'attente de l'émulateur passe
+    en accéléré et ne dure jamais plus de GAP secondes : on voit le résultat sans attendre."""
+    def __init__(self, tl):
+        end = tl["end"]; keep = []
+        for x in tl["says"]: keep.append((x["t"] - 0.15, x["t"] + x["dur"] + 0.25))
+        for e in tl["events"]:
+            t, ty = e["t"], e["type"]
+            if ty == "aim": keep.append((t, t + 0.85))
+            elif ty == "tap": keep.append((t - 0.1, t + 0.9))
+            elif ty == "swipe" and e.get("kind") == "scroll": keep.append((t, t + min(e["dur"], 0.5)))   # défilement : bref
+            elif ty == "swipe": keep.append((t - 0.3, t + e["dur"] + 0.5))
+            elif ty == "type": keep.append((t, t + 1.8))
+            elif ty in ("key",): keep.append((t, t + 0.8))
+            elif ty == "callout": keep.append((t, t + min(e.get("dur", 2.0), 3.0)))
+            elif ty == "chapter": keep.append((t, t + 1.6))
+        keep = sorted((max(0.0, x), min(end, y)) for x, y in keep if y > x)
+        merged = []
+        for x, y in keep:
+            if merged and x <= merged[-1][1] + 0.35: merged[-1][1] = max(merged[-1][1], y)
+            else: merged.append([x, y])
+        self.pieces = []; t = 0.0
+        for x, y in merged:
+            if x > t:
+                g = x - t
+                self.pieces.append((t, x, max(PACE, g / GAP)))
+            self.pieces.append((max(t, x), y, PACE)); t = max(t, y)
+        if end > t: self.pieces.append((t, end, max(PACE, (end - t) / 1.5)))
         self.out_starts = []; o = 0.0
         for a, b, sp in self.pieces: self.out_starts.append(o); o += (b - a) / sp
         self.total = o
@@ -270,8 +291,11 @@ def build_audio(folder, says, tm, total, path):
     for s in says:
         p = os.path.join(folder, "voice", s["id"] + ".wav")
         if not os.path.exists(p): continue
-        with wave.open(p) as w:
+        q = path + ".tmp.wav"           # voix accélérée au même rythme que l'image (sans changer sa hauteur)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", p, "-filter:a", f"atempo={PACE}", q], check=True)
+        with wave.open(q) as w:
             rate = w.getframerate(); x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768
+        os.remove(q)
         i = int(tm.out(s["t"]) * rate)
         if i + len(x) > len(buf): buf = np.concatenate([buf, np.zeros(i + len(x) - len(buf), np.float32)])
         buf[i:i + len(x)] += x
@@ -282,7 +306,7 @@ def build_audio(folder, says, tm, total, path):
 
 def main(folder, out, t_from=None, t_to=None):
     tl = json.load(open(os.path.join(folder, "timeline.json")))
-    tm = TimeMap(tl.get("idle", []), tl["end"])
+    tm = TimeMap(tl)
     g = Gestures(tl["events"]); fr = Frames(folder, tl["segments"]); bands = Bands(tl.get("part"))
     says = tl["says"]
     o0 = 0.0 if t_from is None else tm.out(t_from); o1 = tm.total if t_to is None else tm.out(t_to)
@@ -298,8 +322,7 @@ def main(folder, out, t_from=None, t_to=None):
         ct, title = g.chapter(t)
         flash = max(0.0, 1 - (t - ct) / 2.5) if ct else 0.0
         say = next((s["text"] for s in says if s["t"] <= t <= s["t"] + s["dur"] + 0.3), "")
-        canvas.paste(bands.top(title, sp if sp > 1 else 0, flash), (0, 0))
-        if sp > 1: pill(ImageDraw.Draw(img), FW / 2, 34, f"▶▶ calcul 3D en accéléré ×{sp:g}", F_BADGE, fg=INK, bg=GOLD)
+        canvas.paste(bands.top(title, 0, flash), (0, 0))
         canvas.paste(img, (0, TOP))
         canvas.paste(bands.bottom(say), (0, TOP + FH))
         enc.stdin.write(canvas.tobytes())
@@ -310,7 +333,7 @@ def main(folder, out, t_from=None, t_to=None):
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", silent, "-ss", f"{o0:.3f}", "-t", f"{o1 - o0:.3f}", "-i", audio,
                     "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "96k", out], check=True)
     os.remove(silent); os.remove(audio)
-    print(f"{out} : {(o1 - o0) / 60:.1f} min (tournage {tl['end'] / 60:.1f} min, attentes de calcul en accéléré)")
+    print(f"{out} : {(o1 - o0) / 60:.1f} min (tournage {tl['end'] / 60:.1f} min, temps morts resserrés)")
 
 
 if __name__ == "__main__":

@@ -65,7 +65,7 @@ class Driver:
             self.voice = json.load(open(p)) if os.path.exists(p) else {}
         self.say_end = 0.0
         self.rec = None
-        self.missing = 0; self.dump_fail = 0; self.dump_cache = []
+        self.missing = 0; self.dump_fail = 0; self.dump_cache = []; self.known = {}
 
     # ---------------- temps et journal ----------------
     def now(self): return time.time() - self.t0
@@ -130,6 +130,10 @@ class Driver:
                     nodes = [Node(e) for e in root.iter("node")]
                     if self._anr(nodes): continue      # fenêtre d'erreur fermée : relire l'écran
                     self.dump_cache = nodes
+                    for n in nodes:                    # positions déjà vues (repli quand l'écran est illisible)
+                        if n.area > 0:
+                            for k in (n.text, n.desc):
+                                if k: self.known[k] = n
                     return nodes
                 except ET.ParseError:
                     pass
@@ -170,6 +174,9 @@ class Driver:
                 time.sleep(2); ns = self.dump()
             hit = sorted([n for n in ns if match(n)], key=lambda n: n.cy)
             if hit: return hit[-1] if last else hit[0]
+            if not ns and text in self.known and match(self.known[text]):
+                # écran illisible pendant le calcul 3D : bouton fixe (outils, vues) repris d'une lecture précédente
+                self.note(f"« {text} » : position reprise d'une lecture précédente"); return self.known[text]
         self.missing += 1
         self.note(f"INTROUVABLE : « {text} »")
         self.diag(text)
