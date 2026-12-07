@@ -16,6 +16,7 @@ import json, os, re, subprocess, sys, threading, time
 import xml.etree.ElementTree as ET
 
 W, H = 1080, 2400                      # écran du Pixel 6 de l'émulateur
+EDGE = 110                              # marge des glissés : le bord de l'écran déclenche le geste « Retour »
 PANEL = (1500, 2170)                   # zone des réglages (défilante) en bas de l'éditeur
 VIEW = (410, 1470)                     # vue 3D
 PKG = "fr.gemsofrod.cad"
@@ -196,6 +197,10 @@ class Driver:
         nodes = self.dump()
         if not any(n.text == "Nouveau projet" for n in nodes): return False
         card = next((n for n in nodes if n.text == name and n.area > 0), None)
+        for _ in range(6):                      # « Mes projets » est sous les modèles : descendre la liste
+            if card: break
+            sh("shell", "input", "swipe", "540", "1900", "540", "900", "600"); time.sleep(2)
+            card = next((n for n in self.dump() if n.text == name and n.area > 0), None)
         if not card: return False
         self.note(f"  reprise : projet « {name} » rouvert")
         sh("shell", "input", "tap", str(card.cx), str(card.cy)); self.settle(6, 90)
@@ -376,6 +381,9 @@ class Driver:
         f0 = 0.5 if val is None else (val - lo) / (hi - lo)
         f1 = (to - lo) / (hi - lo)
         xa, xb = int(x1 + max(0, min(1, f0)) * (x2 - x1)), int(x1 + max(0, min(1, f1)) * (x2 - x1))
+        # jamais au ras du bord : un glissé qui part à moins de ~100 px du bord est pris par Android
+        # pour le geste « Retour » et ferme le projet
+        xa, xb = max(EDGE, min(W - EDGE, xa)), max(EDGE, min(W - EDGE, xb))
         self._aim(xa, y, box=(n.b[0], n.b[1], 1032, y + 40), label=label, zoom=zoom)
         self.ev("swipe", kind="slider", x1=xa, y1=y, x2=xb, y2=y, dur=dur)
         sh("shell", "input", "swipe", str(xa), str(y), str(xb), str(y), str(int(dur * 1000)), timeout=30)
