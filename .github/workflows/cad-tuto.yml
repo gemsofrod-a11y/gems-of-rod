@@ -15,6 +15,9 @@ on:
       from_run:
         description: "Republier les vidéos d'un tournage déjà fait (numéro du run), sans retourner"
         default: ""
+      remonter:
+        description: "Avec from_run : refaire le montage à partir des prises de vue brutes de ce run (oui/non)"
+        default: "non"
 
 permissions:
   contents: write
@@ -35,6 +38,21 @@ jobs:
           run-id: ${{ github.event.inputs.from_run }}
           github-token: ${{ github.token }}
           path: art
+      - uses: actions/checkout@v4
+        if: github.event.inputs.remonter == 'oui'
+        with:
+          path: src
+      - name: Refaire le montage (prises de vue brutes du run)
+        if: github.event.inputs.remonter == 'oui'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core > /dev/null
+          pip install -q pillow numpy
+          for d in art/tuto-*/; do
+            part=$(basename "$d"); part=${part#tuto-}
+            [ -f "$d/out/timeline.json" ] || continue
+            python3 src/.github/tuto/compose.py "$d/out" "$d/tuto-$part.mp4"
+            ffmpeg -loglevel error -y -i "$d/tuto-$part.mp4" -vf "fps=1/10,scale=240:-1,tile=8x8" -frames:v 1 "$d/apercu/tuto-$part-apercu.png" || true
+          done
       - name: Publier (release cad-tuto)
         run: |
           files=$(find art -type f -size +0 \( -name 'tuto-*.mp4' -o -path '*/apercu/*' \) | sort)
@@ -106,9 +124,9 @@ jobs:
         run: |
           ls -la out | head -40
           if [ "$PART" != diag ]; then python3 .github/tuto/compose.py out "tuto-$PART.mp4"; fi
-          # planche d'aperçu : une image toutes les 20 secondes
+          # planche d'aperçu : une image toutes les 10 secondes
           mkdir -p apercu
-          ffmpeg -loglevel error -i "tuto-$PART.mp4" -vf "fps=1/20,scale=240:-1,tile=8x5" -frames:v 1 "apercu/tuto-$PART-apercu.png" || true
+          ffmpeg -loglevel error -i "tuto-$PART.mp4" -vf "fps=1/10,scale=240:-1,tile=8x8" -frames:v 1 "apercu/tuto-$PART-apercu.png" || true
           cp out/driver.log "apercu/tuto-$PART-journal.txt" || true
           cp out/timeline.json "apercu/tuto-$PART-timeline.json" || true
           if [ -d out/debug ]; then (cd out && zip -qr "../apercu/tuto-$PART-debug.zip" debug); fi
@@ -117,10 +135,14 @@ jobs:
         if: always()
         with:
           name: tuto-${{ matrix.part }}
+          retention-days: 7
           path: |
             tuto-*.mp4
             apercu
             out/driver.log
+            out/timeline.json
+            out/seg*.mp4
+            out/voice
 
       - name: Publier (release cad-tuto)
         run: |

@@ -36,14 +36,31 @@ def ease(u):
 
 # ---------------- temps : montage resserré ----------------
 PACE = 1.12        # voix et gestes un peu plus vifs que le tournage
-GAP = 0.6          # un temps mort ne dure jamais plus que ça à l'écran
+GAP = 0.8          # un temps mort (écran immobile) ne dure jamais plus que ça à l'écran
+
+def motion(folder, segments, fps=5, thr=0.8):
+    """Moments où l'image de l'app change (résultat d'un geste, 3D qui se redessine, panneau qui
+    s'ouvre) : gardés à vitesse normale, plus 1,5 s pour bien voir le résultat. Barre d'état exclue."""
+    w, h = 72, 150; out = []
+    for sgm in segments:
+        p = os.path.join(folder, sgm["file"])
+        if not os.path.exists(p): continue
+        r = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", p, "-vf",
+                            f"fps={fps},crop=iw:ih*0.9:0:ih*0.05,scale={w}:{h},format=gray", "-f", "rawvideo", "-"],
+                           capture_output=True).stdout
+        fr = np.frombuffer(r, np.uint8)[: len(r) // (w * h) * w * h].reshape(-1, h, w).astype(np.int16)
+        for i in range(1, len(fr)):
+            if np.abs(fr[i] - fr[i - 1]).mean() > thr:
+                t = sgm["t0"] + i / fps; out.append((t - 0.5, t + 1.5))
+    return out
+
 
 class TimeMap:
     """Ne garde à vitesse normale (× PACE) que ce qui se voit ou s'entend : phrases dites, gestes
     (visée, toucher, glissé, saisie), encadrés, titres. Entre deux, l'attente de l'émulateur passe
     en accéléré et ne dure jamais plus de GAP secondes : on voit le résultat sans attendre."""
-    def __init__(self, tl):
-        end = tl["end"]; keep = []
+    def __init__(self, tl, motion=()):
+        end = tl["end"]; keep = list(motion)       # tout ce qui bouge à l'écran reste à vitesse normale
         for x in tl["says"]: keep.append((x["t"] - 0.15, x["t"] + x["dur"] + 0.25))
         for e in tl["events"]:
             t, ty = e["t"], e["type"]
@@ -306,7 +323,7 @@ def build_audio(folder, says, tm, total, path):
 
 def main(folder, out, t_from=None, t_to=None):
     tl = json.load(open(os.path.join(folder, "timeline.json")))
-    tm = TimeMap(tl)
+    tm = TimeMap(tl, motion(folder, tl["segments"]))
     g = Gestures(tl["events"]); fr = Frames(folder, tl["segments"]); bands = Bands(tl.get("part"))
     says = tl["says"]
     o0 = 0.0 if t_from is None else tm.out(t_from); o1 = tm.total if t_to is None else tm.out(t_to)
