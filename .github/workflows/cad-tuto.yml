@@ -97,7 +97,6 @@ jobs:
           disable-animations: true
           script: |
             adb install -r studio-cao.apk
-            adb shell settings put global hide_error_dialogs 1
             adb shell pm disable-user --user 0 com.google.android.googlequicksearchbox > /dev/null 2>&1 || true
             python3 .github/tuto/driver.py run "$PART" out
 
