@@ -42,6 +42,8 @@ for (const [st] of SHANKS) for (const [pr] of PROFILES)
   run(`corps ${st} · ${pr}`, { shankStyle: st, profile: pr, halo: st === 'tension' ? 0 : 1, pave: true, setting: st === 'chevaliere' ? 'clos-ras' : 'griffes', cut: st === 'chevaliere' ? 'cabochon-ovale' : 'rond', center: st === 'chevaliere' || st === 'tension' ? 5 : 6.5 }, true, pr === 'confort');
 for (const [ac] of ACCENTS) for (const st of ['effile', 'fendu', 'cathedrale', 'droit', 'eternite']) run(`accent ${ac} · ${st}`, { accent: ac, shankStyle: st, pave: true }, true, st === 'fendu');
 for (const ac of ['rond', 'princesse', 'baguette']) for (const accent of ['grains', 'rail', 'etoile']) run(`accent ${accent} · ${ac}`, { accentCut: ac, accent, pave: true, halo: 1 }, true, true);
+// grains et pierres du pavé posés sur la courbe réelle du profil (un profil bombé retombe vers les bords)
+for (const [ac] of ACCENTS) for (const profile of ['demi-jonc', 'couteau', 'rond', 'confort', 'plat', 'carre']) run(`accent ${ac} · profil ${profile}`, { accent: ac, profile, pave: true }, true);
 for (const off of [[2, 0, 0], [0, 1.5, 0], [0, 0, 1.2]]) run(`déplacement ${off}`, { head: { off } }, true, true);
 run('le corps ne suit pas', { follow: false, head: { off: [0, 1.5, 0] } }, false);
 for (const thick of [-0.3, 0.5]) run(`épaisseur ${thick}`, { thick }, true, true);

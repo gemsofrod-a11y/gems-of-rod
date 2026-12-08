@@ -68,6 +68,8 @@ export const CUTS = [
   { id: 'cabochon-poire', label: 'Cabochon poire', family: 'Cabochon', outline: poire, ratio: 1.5, style: 'cabochon' },
   { id: 'perle', label: 'Perle ronde', family: 'Perle', outline: ellipse, ratio: 1, style: 'pearl' },
 ];
+// profil de la briolette (rayon / largeur, hauteur / longueur) : panse ronde en bas, pointe en haut
+export const BRIOLETTE_PROFILE = [[0, -0.55], [0.2, -0.53], [0.35, -0.46], [0.45, -0.34], [0.5, -0.18], [0.48, -0.02], [0.41, 0.15], [0.31, 0.3], [0.17, 0.44], [0, 0.55]];
 export const cutById = id => CUTS.find(c => c.id === id) || CUTS[0];
 
 export function centered(poly) {
@@ -135,7 +137,7 @@ export function gemGeometry(cut, w) {
     return finish(h, -base);
   }
   if (st === 'briolette') {   // goutte facettée, pointe en haut (pendentifs)
-    const N = 12, prof = [[0, -0.55 * L], [0.36 * w, -0.42 * L], [0.5 * w, -0.12 * L], [0.42 * w, 0.18 * L], [0.22 * w, 0.42 * L], [0, 0.55 * L]];
+    const N = 12, prof = BRIOLETTE_PROFILE.map(([r, y]) => [r * w, y * L]);
     for (let s = 0; s < prof.length - 1; s++) for (let k = 0; k < N; k++) {
       const ph = s % 2 ? 0.5 : 0, a0 = (k + ph) / N * 2 * Math.PI, a1 = (k + 1 + ph) / N * 2 * Math.PI, b = (k + 0.5 + (s % 2 ? 0 : 0.5)) / N * 2 * Math.PI;
       const [r0, y0] = prof[s], [r1, y1] = prof[s + 1];

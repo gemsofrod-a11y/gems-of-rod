@@ -92,21 +92,26 @@ jobs:
 
       - name: Captures dans un émulateur
         uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 100
+        continue-on-error: true
         with:
           api-level: 34
           arch: x86_64
           target: google_apis
           profile: pixel_6
+          ram-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -camera-back none
           disable-animations: true
           script: bash .github/scripts/cad-screens.sh gems-of-rod-studio-cao.apk shots
 
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: studio-cao-captures
           path: shots
 
       - name: Publier les captures (branche cad-screenshots)
+        if: always()
         run: |
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"

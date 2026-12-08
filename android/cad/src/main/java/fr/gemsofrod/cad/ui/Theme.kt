@@ -18,6 +18,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -77,11 +88,16 @@ fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
 @Composable
 fun ValueSlider(label: String, value: Double, range: ClosedFloatingPointRange<Double>, unit: String, decimals: Int = 2, hint: String? = null,
                 step: Double = 0.05, onChange: (Double) -> Unit) {
+    // la valeur se touche pour être tapée au clavier (virgule ou point), ramenée dans la plage du curseur
+    var typing by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             Text(label, color = Color(0xFFCFCAC0), fontSize = 13.sp, modifier = Modifier.weight(1f))
-            Text(fmt(value, decimals), color = C.text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-            Text(" $unit", color = C.text2, fontSize = 12.sp)
+            Row(Modifier.clip(RoundedCornerShape(6.dp)).border(1.dp, C.line, RoundedCornerShape(6.dp)).clickable { typing = true }.padding(horizontal = 7.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.Bottom) {
+                Text(fmt(value, decimals), color = C.text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text(" $unit", color = C.text2, fontSize = 12.sp)
+            }
         }
         Slider(
             value = value.toFloat(), valueRange = range.start.toFloat()..range.endInclusive.toFloat(),
@@ -90,6 +106,24 @@ fun ValueSlider(label: String, value: Double, range: ClosedFloatingPointRange<Do
             modifier = Modifier.height(34.dp),
         )
         if (hint != null) Text(hint, color = C.text2, fontSize = 11.sp)
+    }
+    if (typing) {
+        var txt by remember { mutableStateOf(fmt(value, decimals).replace('\u00A0', ' ').replace(" ", "")) }
+        val parsed = txt.replace(',', '.').replace(" ", "").toDoubleOrNull()
+        val ok = { parsed?.let { onChange(it.coerceIn(range.start, range.endInclusive)) }; typing = false }
+        AlertDialog(onDismissRequest = { typing = false }, containerColor = C.panel,
+            title = { Text(label, color = C.text) },
+            text = {
+                Column {
+                    OutlinedTextField(txt, { txt = it }, singleLine = true, suffix = { Text(unit) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { ok() }), modifier = Modifier.fillMaxWidth())
+                    Text("De ${fmt(range.start, decimals)} à ${fmt(range.endInclusive, decimals)} $unit" +
+                        (if (parsed != null && (parsed < range.start || parsed > range.endInclusive)) " — sera ramené dans la plage" else ""), color = C.text2, fontSize = 12.sp)
+                }
+            },
+            confirmButton = { TextButton(ok, enabled = parsed != null) { Text("Valider", color = C.gold2) } },
+            dismissButton = { TextButton({ typing = false }) { Text("Annuler", color = C.text2) } })
     }
 }
 

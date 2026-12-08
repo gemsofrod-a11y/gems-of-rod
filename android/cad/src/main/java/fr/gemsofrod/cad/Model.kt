@@ -48,7 +48,7 @@ class Ring(private val o: JSONObject = JSONObject()) {
     val mode: String get() = str("mode", "bague")
     /** Bijou (lot 4) : bague, jonc, créole ou pendentif ; jonc et créole se dessinent en création libre. */
     val jewel: String get() = str("jewel", "bague")
-    val stageNames: List<String> get() = when (jewel) { "collier" -> listOf("Rangs de perles", "Festons et pampilles", "Pièce centrale et breloques"); "pendentif" -> listOf("Chaton", "Bélière", "Décor"); "dessin" -> listOf("Dessin", "Attache", "Décor"); "boucle" -> listOf("Chaton", "Attache", "Décor"); else -> stageNames(mode) }
+    val stageNames: List<String> get() = when (jewel) { "collier" -> if (at("necklace.mode") == "libre") listOf("Chaîne", "Éléments", "Finitions") else listOf("Rangs de perles", "Festons et pampilles", "Pièce centrale et éléments"); "pendentif" -> listOf("Chaton", "Bélière", "Décor"); "dessin" -> listOf("Dessin", "Attache", "Décor"); "boucle" -> listOf("Chaton", "Attache", "Décor"); else -> stageNames(mode) }
 
     /**
      * Taille selon le bijou (demande de Sébastien, 01/12/2026 : pas de « tour de doigt » sur un pendentif) :
@@ -137,10 +137,17 @@ class Ring(private val o: JSONObject = JSONObject()) {
               "pattern":[{"gem":"perle","d":6,"shape":"ronde"},{"gem":"cornaline","d":6,"shape":"ronde"}]}],
             "swags":{"count":4,"drop":12,"levels":2,"span":0.45,"style":"chaine","chain":"fine","row":0,"beads":1,"gem":"perle","d":4},
             "dangles":{"count":0,"len":30,"graded":true,"at":"centre","chain":"fine","gem":"perle","d":5,"shape":"goutte"},
-            "focal":{"type":"cabochon","gem":"labradorite","cut":"cabochon-poire","w":10,"frame":"dentelle","motif":"libellule","size":22,"flip":false,"row":0},
+            "focal":{"type":"cabochon","gem":"labradorite","cut":"cabochon-poire","w":10,"frame":"dentelle","motif":"libellule","size":22,"turn":0,"row":0},
             "deco":{"type":"aucun","size":7,"at":"festons"},"clasp":{"ext":50},"bust":true}""")))
+        /**
+         * Collier libre (05/12/2026, demande de Sébastien : « partir d'une chaîne vierge et placer ce que je veux ») :
+         * une chaîne seule, sans festons ni pièce centrale ; tout se pose ensuite élément par élément (cfg.necklace.items).
+         */
+        fun necklaceFree() = Ring(JSONObject().put("jewel", "collier").put("metal", "acier-dore").put("necklace", JSONObject("""{"mode":"libre",
+            "rows":[{"type":"chaine","length":450,"front":0.6,"chain":"forcat","pattern":[{"gem":"perle","d":6,"shape":"ronde"}]}],
+            "swags":{"count":0},"dangles":{"count":0},"focal":{"type":"aucun"},"deco":{"type":"aucun"},"clasp":{"ext":50},"bust":true,"items":[]}""")))
         val CREATIONS: List<Triple<String, String, Ring>> by lazy { listOf(Triple("libre", "Création libre", free()), Triple("chevaliere", "Chevalière", signet()),
-            Triple("pendentif", "Pendentif", pendant()), Triple("jonc", "Jonc ou bracelet", bangle()), Triple("creole", "Créole (boucle)", hoop()), Triple("boucle", "Boucles d’oreilles", earring()), Triple("dessin", "Dessin", drawing()), Triple("collier", "Collier", necklace())) }
+            Triple("pendentif", "Pendentif", pendant()), Triple("jonc", "Jonc ou bracelet", bangle()), Triple("creole", "Créole (boucle)", hoop()), Triple("boucle", "Boucles d’oreilles", earring()), Triple("dessin", "Dessin", drawing()), Triple("collier", "Collier", necklace()), Triple("collier-libre", "Collier libre", necklaceFree())) }
 
         fun side(th: Double, d: Double, label: String): JSONObject = JSONObject().put("th", th).put("d", d).put("label", label).put("cut", "rond")
     }
