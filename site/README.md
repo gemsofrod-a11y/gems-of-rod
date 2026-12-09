@@ -76,6 +76,9 @@ est gardé pour la Search Console. Les lignes `@` et `www` pointaient vers la
 boutique SumUp et sont remplacées par les domaines personnalisés du projet Pages.
 `dist/_redirects` (généré par `build.py`) renvoie les anciennes adresses SumUp
 `/product/<slug>` vers `/produit/<slug>.html` (301).
+En ligne sur gemsofrod.com depuis le 09/12/2026 (domaines personnalisés
+`gemsofrod.com` et `www.gemsofrod.com` du projet Pages, règle de redirection
+www → gemsofrod.com dans Cloudflare).
 
 ## Reste à faire
 
@@ -84,6 +87,4 @@ boutique SumUp et sont remplacées par les domaines personnalisés du projet Pag
 2. Source du catalogue après la bascule : l'import lit aujourd'hui la boutique
    SumUp sur gemsofrod.com, qui ne sera plus là ; passer à l'export Excel SumUp
    ou éditer le catalogue directement.
-3. Une fois la zone « Active » chez Cloudflare : domaines personnalisés
-   `gemsofrod.com` et `www.gemsofrod.com` dans le projet Pages, redirection
-   www → gemsofrod.com, puis sitemap dans la Search Console.
+3. Sitemap `https://gemsofrod.com/sitemap.xml` à envoyer dans la Search Console.
