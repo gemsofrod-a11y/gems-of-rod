@@ -83,7 +83,21 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
     var exportMsg by remember { mutableStateOf<String?>(null) }
     var shrink by remember { mutableStateOf(true) }
     var sprue by remember { mutableStateOf(false) }
-    var goldPrice by remember { mutableStateOf(prefs.getFloat("gold18", Pricing.metalPerGram.getValue("jaune").toFloat()).toDouble()) }
+    // tarifs de l'utilisateur (« Mes tarifs ») et Studio Pro (atelier : toujours actif ; Play : Google Play Billing)
+    var tariffs by remember { mutableStateOf(TariffStore.load(ctx)) }
+    LaunchedEffect(Unit) {
+        Store.start(ctx)
+        // captures de la version gratuite (CI) : Pro coupé, formules d'exemple à la place de celles de Google Play
+        if (demo?.startsWith("gratuit") == true) {
+            Pro.active = false
+            Pro.offers = listOf(ProOffer("mensuel", "Mensuel", "12,99 € / mois", "renouvelé chaque mois · résiliable à tout moment"),
+                ProOffer("annuel", "Annuel", "99,99 € / an", "7 jours d’essai gratuit, puis renouvelé chaque année · résiliable à tout moment"),
+                ProOffer("a_vie", "À vie", "249,00 €", "Un seul paiement · toutes les mises à jour"))
+        }
+        if (demo == "gratuit-pro") proReason = "L’export STL pour l’impression 3D"
+    }
+    var proReason by remember { mutableStateOf<String?>(null) }
+    var backTo by remember { mutableStateOf("projets") }
     // fichier prêt à enregistrer (plans PDF ou maillage pour l'impression 3D) et son libellé
     var pending by remember { mutableStateOf<Pair<ByteArray, String>?>(null) }
     val onSaved: (android.net.Uri?) -> Unit = { uri ->
@@ -120,6 +134,12 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
             else -> picker = p
         }
     }
+
+    /** Fonction réservée à Studio Pro : l'action si Pro est actif, sinon l'écran des formules. */
+    fun needPro(reason: String, action: () -> Unit) {
+        if (Pro.active) action() else { proReason = reason; if (screen !in listOf("pro", "tarifs")) backTo = screen; screen = "pro" }
+    }
+    fun openSide(s: String) { if (screen !in listOf("pro", "tarifs")) backTo = screen; proReason = null; screen = s }
 
     val m = editor
     fun persist() { m?.let { store.save(it.project) } }
@@ -194,7 +214,7 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
                 }
                 is EngineFile.Png -> when (f.purpose) {
                     "vignette" -> if (mm != null) { store.thumb(mm.project).writeBytes(f.bytes); refresh++ }
-                    else -> render = f.bytes
+                    else -> render = if (Pro.active) f.bytes else Exports.watermark(f.bytes)
                 }
             }
         }
@@ -220,7 +240,7 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
     LaunchedEffect(ready) { if (ready && demo != null && demoScreen(demo) in listOf("rapport", "rendu", "vues", "export")) { delay(1500); open(demoScreen(demo)) } }
 
     BackHandler(enabled = screen != "projets") {
-        when { picker != null -> picker = null; screen == "atelier" -> leaveEditor(); else -> screen = "atelier" }
+        when { picker != null -> picker = null; screen == "atelier" -> leaveEditor(); screen in listOf("pro", "tarifs") -> screen = backTo; else -> screen = "atelier" }
     }
 
     Box(Modifier.fillMaxSize().background(C.bg).onGloballyPositioned { c -> val p = c.positionInRoot(); origin = IntOffset(p.x.toInt(), p.y.toInt()) }) {
@@ -236,6 +256,7 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
             Modifier.zIndex(1.5f).offset { IntOffset(viewport.left - origin.x, viewport.top - origin.y) }.size(with(density) { viewport.width.toDp() }, with(density) { viewport.height.toDp() }))
         Box(Modifier.fillMaxSize().zIndex(if (inEditor) 0.5f else 2f)) {
             when {
+                picker == "bibliotheque" && m != null && !Pro.active -> { picker = null; needPro("Ma bibliothèque") {} }
                 picker == "bibliotheque" && m != null -> fr.gemsofrod.cad.ui.LibraryScreen(onBack = { picker = null }) { e ->
                     m.edit(Library.apply(m.ring, e) { fr.gemsofrod.cad.ui.freeAngle(it) }); picker = null; toast(ctx, "« ${e.name} » posé") }
                 picker == "gravure" && m != null -> PickerScreen("gravure", catalog, "", onBack = { picker = null }) { id -> addEngraving(m, catalog, id); picker = null }
@@ -294,23 +315,31 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
                         m.edit(r); picker = null
                     }
                 }
+                screen == "pro" -> fr.gemsofrod.cad.ui.ProScreen(proReason, onBack = { screen = backTo })
+                screen == "tarifs" -> fr.gemsofrod.cad.ui.TariffsScreen(tariffs, onSave = { tariffs = it; TariffStore.save(ctx, it); toast(ctx, "Tarifs enregistrés"); screen = backTo }, onBack = { screen = backTo })
                 screen == "projets" -> ProjectsScreen(store, refresh,
                     onOpen = { p -> editor = EditorModel(p); screen = "atelier" },
-                    onNew = { name, client, ring -> val p = Project(name = name, client = client, ring = ring); store.save(p); editor = EditorModel(p); screen = if (ring.jewel == "dessin") "dessin" else "atelier" },
-                    onDelete = { p -> store.delete(p); refresh++ })
+                    onNew = { name, client, ring ->
+                        // version gratuite : 3 projets ; Studio Pro : illimités
+                        if (!Pro.active && store.list().size >= Pro.FREE_PROJECTS) needPro("Créer plus de ${Pro.FREE_PROJECTS} projets") {}
+                        else { val p = Project(name = name, client = client, ring = ring); store.save(p); editor = EditorModel(p); screen = if (ring.jewel == "dessin") "dessin" else "atelier" }
+                    },
+                    onDelete = { p -> store.delete(p); refresh++ },
+                    onPro = { openSide("pro") }, onTariffs = { if (Pro.active) openSide("tarifs") else needPro("Le chiffrage avec vos tarifs") {} })
                 m == null -> {}
                 screen == "dessin" -> DrawScreen(m, onDone = { screen = "atelier" })
                 screen == "atelier" -> EditorScreen(m, catalog, state, onViewport = { viewport = it }, onBack = { leaveEditor() }, onOpen = { open(it) }, onPicker = onPickerOrImage)
-                screen == "rapport" -> ReportScreen(m.project, catalog, report, reportError, goldPrice, onGoldPrice = { goldPrice = it; prefs.edit().putFloat("gold18", it.toFloat()).apply() },
+                screen == "rapport" -> ReportScreen(m.project, catalog, report, reportError, tariffs, onTariffs = { openSide("tarifs") }, onPro = { needPro("Le chiffrage avec vos tarifs") {} },
                     onBack = { screen = "atelier" }, onCopy = { Exports.copy(ctx, it); toast(ctx, "Récapitulatif copié") })
                 screen == "rendu" -> RenderScreen(m.project, catalog, render, ambiance, onAmbiance = { ambiance = it; render = null; engine.render(1080, 1350, it, "rendu") }, onBack = { screen = "atelier" },
-                    videoMsg = videoMsg, onVideo = { videoMsg = "Préparation…"; engine.turntable(720, 720, 120, ambiance) }) {
+                    videoMsg = videoMsg, onVideo = { needPro("La vidéo 360°") { videoMsg = "Préparation…"; engine.turntable(720, 720, 120, ambiance) } }, locked = !Pro.active) {
                     render?.let { val f = Exports.file(ctx, Exports.safeName(m.project, "png")); f.writeBytes(it); Exports.share(ctx, f, "image/png", m.project.name) }
                 }
-                screen == "vues" -> ViewsScreen(m.project, views, onBack = { screen = "atelier" }) { views?.let { Exports.share(ctx, Exports.sheetPdf(ctx, m.project, catalog, it, neck = state.necklace), "application/pdf", m.project.name) } }
+                screen == "vues" -> ViewsScreen(m.project, views, onBack = { screen = "atelier" }) { if (!Pro.active) needPro("Les plans PDF") {} else views?.let { Exports.share(ctx, Exports.sheetPdf(ctx, m.project, catalog, it, neck = state.necklace), "application/pdf", m.project.name) } }
                 screen == "export" -> ExportScreen(m.project, exportBusy, exportMsg, shrink, sprue, { shrink = it }, { sprue = it }, m.ring.bool("seats", true), { m.edit(m.ring.with("seats", it)) }, onBack = { screen = "atelier" },
-                    onMesh = { format -> exportBusy = true; exportMsg = null; engine.load(m.ring, 3, org.json.JSONObject().put("tool", "choisir")); engine.exportMesh(format, shrink, sprue); store.save(m.project.copy(ready = true)); m.project = m.project.copy(ready = true) },
-                    onPdf = { exportBusy = true; exportMsg = null; pdfWanted = true; engine.load(m.ring, 3, org.json.JSONObject().put("tool", "choisir")); engine.views() }, onViews = { open("vues") })
+                    locked = !Pro.active,
+                    onMesh = { format -> if (!Pro.active) needPro("L’export ${format.uppercase()} pour l’impression 3D") {} else { exportBusy = true; exportMsg = null; engine.load(m.ring, 3, org.json.JSONObject().put("tool", "choisir")); engine.exportMesh(format, shrink, sprue); store.save(m.project.copy(ready = true)); m.project = m.project.copy(ready = true) } },
+                    onPdf = { if (!Pro.active) needPro("Les plans PDF") {} else { exportBusy = true; exportMsg = null; pdfWanted = true; engine.load(m.ring, 3, org.json.JSONObject().put("tool", "choisir")); engine.views() } }, onViews = { open("vues") })
             }
         }
     }
@@ -321,11 +350,11 @@ private fun toast(ctx: Context, msg: String) = Toast.makeText(ctx, msg, Toast.LE
 private fun fmtFr(v: Double, d: Int = 2) = String.format(java.util.Locale.FRANCE, "%.${d}f", v)
 
 // ---- Scènes de démonstration (captures d'écran de la CI : adb shell am start … --es demo <nom>) ----
-private fun demoScreen(d: String) = when (d) { "projets" -> "projets"; "dessin-feuille" -> "dessin"; "rapport", "rendu", "vues", "export" -> d; "collier-rapport" -> "rapport"; "collier-rendu" -> "rendu"; else -> "atelier" }
+private fun demoScreen(d: String) = when (d) { "projets" -> "projets"; "dessin-feuille" -> "dessin"; "rapport", "rendu", "vues", "export", "pro", "tarifs" -> d; "gratuit-pro" -> "pro"; "gratuit-rapport" -> "rapport"; "gratuit-rendu" -> "rendu"; "gratuit-export" -> "export"; "gratuit-projets" -> "projets"; "collier-rapport" -> "rapport"; "collier-rendu" -> "rendu"; else -> "atelier" }
 private fun demoProject(d: String): Project {
     val t = Ring.TEMPLATES.associate { it.first to it.third }
     val ring = when (d) {
-        "rendu", "rapport" -> t.getValue("saphir-cathedrale"); "trilogie", "selection" -> t.getValue("trilogie"); "corps" -> t.getValue("corps-fendu")
+        "rendu", "rapport", "gratuit-rendu", "gratuit-rapport", "gratuit-export", "pro", "gratuit-pro", "tarifs" -> t.getValue("saphir-cathedrale"); "trilogie", "selection" -> t.getValue("trilogie"); "corps" -> t.getValue("corps-fendu")
         // cas signalé par Sébastien : spinelle ovale en serti couronne avec « 4 griffes » demandées
         "couronne", "interactions" -> Ring.default().with("gem", "spinelle-cobalt").with("cut", "ovale").with("center", 8.25).with("setting", "couronne")
             .with("prongs", 4).with("halo", 0).with("pave", false).with("shankStyle", "effile")

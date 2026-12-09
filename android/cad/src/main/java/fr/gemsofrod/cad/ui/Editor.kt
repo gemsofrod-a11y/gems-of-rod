@@ -338,7 +338,7 @@ fun EditorScreen(m: EditorModel, catalog: Catalog, state: EngineState, onViewpor
             }
             IconBtn(Icons.AutoMirrored.Filled.Undo, "Annuler", enabled = m.canUndo) { m.undo() }
             IconBtn(Icons.AutoMirrored.Filled.Redo, "Rétablir", enabled = m.canRedo) { m.redo() }
-            IconBtn(Icons.Filled.AutoAwesome, "Copilote") { m.tool = if (m.tool == "copilote") "choisir" else "copilote" }
+            if (fr.gemsofrod.cad.Copilot.available) IconBtn(Icons.Filled.AutoAwesome, "Copilote") { m.tool = if (m.tool == "copilote") "choisir" else "copilote" }
             IconBtn(Icons.Filled.Description, "Rapport") { onOpen("rapport") }
             IconBtn(Icons.Filled.PhotoCamera, "Rendu") { onOpen("rendu") }
             IconBtn(Icons.Filled.FileDownload, "Export") { onOpen("export") }

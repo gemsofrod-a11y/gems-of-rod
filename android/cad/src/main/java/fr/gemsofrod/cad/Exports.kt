@@ -18,6 +18,20 @@ import java.util.Locale
 
 /** Fichiers produits par l'app : écrits dans le cache puis partagés (FileProvider) ou enregistrés (Storage Access Framework). */
 object Exports {
+    /** Version gratuite : filigrane discret en bas du rendu (retiré par Studio Pro). */
+    fun watermark(png: ByteArray): ByteArray {
+        val src = android.graphics.BitmapFactory.decodeByteArray(png, 0, png.size) ?: return png
+        val bmp = src.copy(android.graphics.Bitmap.Config.ARGB_8888, true)
+        val c = android.graphics.Canvas(bmp)
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.argb(150, 226, 195, 137); textSize = bmp.width * 0.034f
+            textAlign = android.graphics.Paint.Align.CENTER; letterSpacing = 0.25f
+            setShadowLayer(4f, 0f, 1f, android.graphics.Color.argb(120, 0, 0, 0))
+        }
+        c.drawText("GEMS OF ROD STUDIO", bmp.width / 2f, bmp.height - bmp.height * 0.035f, p)
+        return java.io.ByteArrayOutputStream().also { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+    }
+
     fun file(ctx: Context, name: String): File = File(ctx.cacheDir, "exports").apply { mkdirs() }.let { File(it, name) }
 
     fun safeName(p: Project, ext: String): String =

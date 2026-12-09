@@ -201,25 +201,78 @@ class ProjectStore(private val dir: File) {
 }
 
 /**
- * Chiffrage indicatif d'après la grille tarifaire Gems of Rod (backend/app/pricing.py, relevé du 13/09/2026).
- * Le cours des métaux se met à jour dans l'app (Rapport → cours du jour).
+ * Tarifs de l'utilisateur pour le chiffrage indicatif (écran « Mes tarifs », gardés dans les préférences).
+ * Variante atelier : grille Gems of Rod préremplie (TariffDefaults, src/atelier). Version Play : tout est
+ * vierge, chacun saisit ses propres prix — la grille de Gems of Rod n'est jamais dans l'APK publique.
+ * null = « à chiffrer ».
  */
-object Pricing {
-    const val GRID_DATE = "13/09/2026"
-    /** €/g par métal (titre de la bague). */
-    val metalPerGram = mapOf("jaune" to 90.50, "gris" to 90.50, "rose" to 90.50, "platine" to 49.75, "palladium" to 36.13, "argent" to 1.64)
-    /** Or : prix au gramme d'après le cours de l'or 18 ct saisi, ramené au titre (585 ‰ pour le 14 ct, 375 ‰ pour le 9 ct). */
-    val goldFineness = mapOf("jaune" to 750, "gris" to 750, "rose" to 750, "vert" to 750, "jaune14" to 585, "jaune9" to 375)
-    fun pricePerGram(metal: String, gold18: Double): Double? = goldFineness[metal]?.let { gold18 * it / 750 } ?: metalPerGram[metal]
-    const val QUOTE_VALIDITY_DAYS = 15
-    const val DEPOSIT_PERCENT = 30
+data class Tariffs(
+    /** Cours de l'or 18 ct (€/g) : les autres titres d'or s'en déduisent (585 ‰, 375 ‰). */
+    val gold18: Double? = null,
+    val platine: Double? = null,
+    val palladium: Double? = null,
+    val argent: Double? = null,
+    /** Serti de la pierre centrale à griffes : moins de 5 mm, 5 à 10 mm, plus de 10 mm. */
+    val prongSmall: Double? = null,
+    val prongMid: Double? = null,
+    val prongLarge: Double? = null,
+    /** Serti clos : moins de 8 mm, 8 mm et plus. */
+    val bezelSmall: Double? = null,
+    val bezelLarge: Double? = null,
+    /** Main d'œuvre fixe ajoutée à chaque chiffrage (impression, fonte, polissage). */
+    val labour: Double? = null,
+    /** Pierres (demande de Sébastien, 09/12/2026) : pierre centrale et pierres d'accompagnement au carat
+     *  (poids équivalent diamant d'après le diamètre), serti de chaque pierre d'accompagnement. */
+    val centerPerCt: Double? = null,
+    val accentPerCt: Double? = null,
+    val accentSetting: Double? = null,
+    /** Perles de pierre d'un collier (€ la perle) et montage d'un collier (clous, anneaux, fermoir, forfait). */
+    val bead: Double? = null,
+    val neckMounting: Double? = null,
+    val depositPercent: Int = 30,
+    val validityDays: Int = 15,
+    /** Date du relevé, affichée sous le chiffrage (« cours du … »). */
+    val date: String = "",
+    /** Nom affiché sous le chiffrage (« Mes tarifs », « Grille tarifaire Gems of Rod »…). */
+    val label: String = "Mes tarifs",
+) {
+    val isEmpty get() = listOf(gold18, platine, palladium, argent, prongSmall, prongMid, prongLarge, bezelSmall, bezelLarge, labour, centerPerCt, accentPerCt, accentSetting, bead, neckMounting).all { it == null }
 
-    /** Serti de la pierre centrale (main d'œuvre, milieu de fourchette), null si la grille ne le couvre pas. */
-    fun centerSetting(setting: String, diameterMm: Double): Int? = when (setting) {
-        "griffes", "griffes-doubles", "griffes-v", "griffe-aigle", "couronne" -> when {
-            diameterMm < 5 -> 33; diameterMm <= 10 -> 55; else -> 95
+    fun toJson(): JSONObject = JSONObject().apply {
+        fun opt(k: String, v: Double?) { if (v != null) put(k, v) }
+        opt("gold18", gold18); opt("platine", platine); opt("palladium", palladium); opt("argent", argent)
+        opt("prongSmall", prongSmall); opt("prongMid", prongMid); opt("prongLarge", prongLarge)
+        opt("bezelSmall", bezelSmall); opt("bezelLarge", bezelLarge); opt("labour", labour)
+        opt("centerPerCt", centerPerCt); opt("accentPerCt", accentPerCt); opt("accentSetting", accentSetting); opt("bead", bead); opt("neckMounting", neckMounting)
+        put("depositPercent", depositPercent); put("validityDays", validityDays); put("date", date); put("label", label)
+    }
+
+    companion object {
+        fun fromJson(o: JSONObject): Tariffs {
+            fun d(k: String) = if (o.has(k) && !o.isNull(k)) o.optDouble(k).takeIf { !it.isNaN() } else null
+            return Tariffs(d("gold18"), d("platine"), d("palladium"), d("argent"), d("prongSmall"), d("prongMid"), d("prongLarge"),
+                d("bezelSmall"), d("bezelLarge"), d("labour"), d("centerPerCt"), d("accentPerCt"), d("accentSetting"), d("bead"), d("neckMounting"),
+                o.optInt("depositPercent", 30), o.optInt("validityDays", 15), o.optString("date", ""), o.optString("label", "Mes tarifs"))
         }
-        "clos", "demi-clos", "clos-ras" -> if (diameterMm < 8) 48 else 80
+    }
+}
+
+/** Chiffrage indicatif d'après les tarifs de l'utilisateur. */
+object Pricing {
+    /** Or : prix au gramme d'après le cours de l'or 18 ct, ramené au titre (585 ‰ pour le 14 ct, 375 ‰ pour le 9 ct). */
+    val goldFineness = mapOf("jaune" to 750, "gris" to 750, "rose" to 750, "vert" to 750, "jaune14" to 585, "jaune9" to 375)
+
+    /** €/g d'un métal, null s'il n'a pas de prix (« à chiffrer »). */
+    fun pricePerGram(metal: String, t: Tariffs): Double? = goldFineness[metal]?.let { f -> t.gold18?.let { it * f / 750 } } ?: when (metal) {
+        "platine" -> t.platine; "palladium" -> t.palladium; "argent" -> t.argent; else -> null
+    }
+
+    /** Serti de la pierre centrale (main d'œuvre), null si non couvert par les tarifs. */
+    fun centerSetting(setting: String, diameterMm: Double, t: Tariffs): Double? = when (setting) {
+        "griffes", "griffes-doubles", "griffes-v", "griffe-aigle", "couronne" -> when {
+            diameterMm < 5 -> t.prongSmall; diameterMm <= 10 -> t.prongMid; else -> t.prongLarge
+        }
+        "clos", "demi-clos", "clos-ras" -> if (diameterMm < 8) t.bezelSmall else t.bezelLarge
         else -> null
     }
 }

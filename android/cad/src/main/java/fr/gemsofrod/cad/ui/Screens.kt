@@ -63,6 +63,8 @@ import fr.gemsofrod.cad.Catalog
 import fr.gemsofrod.cad.MetalWeight
 import fr.gemsofrod.cad.OrthoView
 import fr.gemsofrod.cad.Pricing
+import fr.gemsofrod.cad.Pro
+import fr.gemsofrod.cad.Tariffs
 import fr.gemsofrod.cad.Project
 import fr.gemsofrod.cad.ProjectStore
 import fr.gemsofrod.cad.Report
@@ -94,7 +96,8 @@ private val cellBg = Brush.radialGradient(listOf(Color(0xFF262A31), Color(0xFF14
 // ---------------- Projets ----------------
 
 @Composable
-fun ProjectsScreen(store: ProjectStore, refresh: Int, onOpen: (Project) -> Unit, onNew: (String, String, Ring) -> Unit, onDelete: (Project) -> Unit) {
+fun ProjectsScreen(store: ProjectStore, refresh: Int, onOpen: (Project) -> Unit, onNew: (String, String, Ring) -> Unit, onDelete: (Project) -> Unit,
+                   onPro: () -> Unit = {}, onTariffs: () -> Unit = {}) {
     val ctx = LocalContext.current
     val projects = remember(refresh) { store.list() }
     var asking by remember { mutableStateOf<Pair<String, Ring>?>(null) }
@@ -105,7 +108,12 @@ fun ProjectsScreen(store: ProjectStore, refresh: Int, onOpen: (Project) -> Unit,
             item(span = { GridItemSpan(3) }) {
                 Column(Modifier.padding(top = 18.dp)) {
                     Text("GEMS OF ROD", color = C.gold, fontSize = 10.5.sp, letterSpacing = 3.sp)
-                    Text("Studio CAO", style = TitleStyle.copy(fontSize = 30.sp))
+                    Text(if (fr.gemsofrod.cad.BuildConfig.FLAVOR == "play") "Studio" else "Studio CAO", style = TitleStyle.copy(fontSize = 30.sp))
+                    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (fr.gemsofrod.cad.Store.PAID || !Pro.active) Chip(if (Pro.active) "Studio Pro ✓" else "Passer à Studio Pro", Pro.active, onPro)
+                        Chip("Mes tarifs", false, onTariffs)
+                    }
+                    if (!Pro.active) Text("Version gratuite : ${projects.size} projet${if (projects.size > 1) "s" else ""} sur ${Pro.FREE_PROJECTS}", color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(top = 4.dp))
                     Text("Nouveau projet", color = C.text, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 18.dp))
                 }
             }
@@ -209,8 +217,8 @@ fun PickerScreen(kind: String, catalog: Catalog, current: String, onBack: () -> 
 
 /** Rapport d'un collier : nomenclature de montage (perles, chaînes, apprêts), poids estimé, accroches contrôlées. */
 @Composable
-private fun NecklaceReport(project: Project, catalog: Catalog, report: Report, n: fr.gemsofrod.cad.NeckInfo, goldPrice: Double, onCopy: (String) -> Unit) {
-    val r = project.ring; val price = Pricing.pricePerGram(r.str("metal", "acier-dore"), goldPrice)
+private fun NecklaceReport(project: Project, catalog: Catalog, report: Report, n: fr.gemsofrod.cad.NeckInfo, t: Tariffs, onTariffs: () -> Unit, onPro: () -> Unit, onCopy: (String) -> Unit) {
+    val r = project.ring; val price = Pricing.pricePerGram(r.str("metal", "acier-dore"), t)
     Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Kpi("Longueur", n.lengths.joinToString(" + ") { fmt(it / 10, 1) } + " cm", "fermoir compris", Modifier.weight(1f))
@@ -225,11 +233,14 @@ private fun NecklaceReport(project: Project, catalog: Catalog, report: Report, n
             Check(report.floating.isEmpty(), "Accroches", if (report.floating.isEmpty()) "Chaque pièce pend à son anneau, sa boucle ou sa bélière" else "Pièces décrochées : ${report.floating.joinToString()}")
             Check(true, "Tombée sur le buste", "Largeur ${fmt(n.width / 10, 1)} cm · tombée ${fmt(n.drop / 10, 1)} cm sous la base du cou")
         }
-        Card("Chiffrage indicatif") {
-            Line("Métal · ≈ ${fmt(report.grams)} g${price?.let { " (${fmt(it)} €/g)" } ?: ""}", price?.let { "${fmt(report.grams * it, 0)} €" } ?: "prix des apprêts à saisir")
-            Line("Perles de pierre (${n.beads})", "à chiffrer")
-            Line("Montage (clous, anneaux, fermoir)", "à saisir")
-            Text("Poids du métal estimé pièce par pièce (chaînes au mètre, clous, apprêts, pièces coulées). Acompte de ${Pricing.DEPOSIT_PERCENT} % à la commande · devis valable ${Pricing.QUOTE_VALIDITY_DAYS} jours.", color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(top = 6.dp))
+        if (!Pro.active) LockedPricing(onPro) else Card("Chiffrage indicatif") {
+            val metalCost = price?.let { report.grams * it }; val beads = t.bead?.let { it * n.beads }
+            Line("Métal · ≈ ${fmt(report.grams)} g${price?.let { " (${fmt(it)} €/g)" } ?: ""}", metalCost?.let { "${fmt(it, 0)} €" } ?: "prix des apprêts à saisir")
+            Line("Perles de pierre (${n.beads})${t.bead?.let { " · ${fmt(it)} € la perle" } ?: ""}", beads?.let { "${fmt(it, 0)} €" } ?: "à chiffrer")
+            Line("Montage (clous, anneaux, fermoir)", t.neckMounting?.let { "${fmt(it, 0)} €" } ?: "à saisir")
+            val sub = (metalCost ?: 0.0) + (beads ?: 0.0) + (t.neckMounting ?: 0.0)
+            Line("Sous-total connu", "${fmt(sub, 0)} €", strong = true)
+            TariffNote(t, "Poids du métal estimé pièce par pièce (chaînes au mètre, clous, apprêts, pièces coulées).", onTariffs)
             Gap(10)
             GoldButton("Copier le récapitulatif") {
                 onCopy(buildString {
@@ -245,7 +256,8 @@ private fun NecklaceReport(project: Project, catalog: Catalog, report: Report, n
 }
 
 @Composable
-fun ReportScreen(project: Project, catalog: Catalog, report: Report?, error: String?, goldPrice: Double, onGoldPrice: (Double) -> Unit, onBack: () -> Unit, onCopy: (String) -> Unit) {
+fun ReportScreen(project: Project, catalog: Catalog, report: Report?, error: String?, tariffs: Tariffs, onTariffs: () -> Unit, onPro: () -> Unit, onBack: () -> Unit, onCopy: (String) -> Unit) {
+    val t = tariffs
     val r = project.ring
     Column(Modifier.fillMaxSize().background(C.bg)) {
         TopBar("Rapport technique", project.name, onBack)
@@ -258,11 +270,11 @@ fun ReportScreen(project: Project, catalog: Catalog, report: Report?, error: Str
             }
             return
         }
-        if (r.jewel == "collier" && report.necklace != null) { NecklaceReport(project, catalog, report, report.necklace, goldPrice, onCopy); return }
+        if (r.jewel == "collier" && report.necklace != null) { NecklaceReport(project, catalog, report, report.necklace, t, onTariffs, onPro, onCopy); return }
         val metal = r.str("metal", "jaune")
         val lines = report.metals.ifEmpty { listOf(MetalWeight(metal, report.metal, report.grams)) }
-        val metalCost = lines.sumOf { it.grams * (Pricing.pricePerGram(it.key, goldPrice) ?: 0.0) }
-        val center = r.num("center", 6.5); val serti = if (r.mode == "bague") Pricing.centerSetting(r.str("setting", "griffes"), center) else null
+        val metalCost = lines.sumOf { it.grams * (Pricing.pricePerGram(it.key, t) ?: 0.0) }
+        val center = r.num("center", 6.5); val serti = if (r.mode == "bague") Pricing.centerSetting(r.str("setting", "griffes"), center, t) else null
         val totalCt = report.stones.sumOf { carats(it) }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -288,19 +300,26 @@ fun ReportScreen(project: Project, catalog: Catalog, report: Report?, error: Str
                 report.gemGap?.let { g -> Check(report.gemCollisions == 0, "Écart entre pierres", if (report.gemCollisions == 0) "${fmt(g)} mm au plus serré" else "${report.gemCollisions} paire(s) de pierres se touchent (${fmt(g)} mm)") }
                 if (report.seats && report.stones.isNotEmpty()) Check(report.pieces <= 1, "Sièges et trous sous les pierres", if (report.pieces <= 1) "Creusés dans le métal (poids et fichier d’impression)" else "Le métal se coupe en ${report.pieces} morceaux une fois les sièges creusés : à revoir")
             }
-            Card("Chiffrage indicatif") {
-                if (lines.any { it.key in Pricing.goldFineness }) {
-                    var txt by remember(goldPrice) { mutableStateOf(fmt(goldPrice)) }
-                    OutlinedTextField(txt, { txt = it; it.replace(',', '.').toDoubleOrNull()?.let(onGoldPrice) }, label = { Text("Cours de l’or 18 ct (€/g)") }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+            if (!Pro.active) LockedPricing(onPro) else Card("Chiffrage indicatif") {
+                lines.forEach { l -> val p = Pricing.pricePerGram(l.key, t); Line("${l.label} · ${fmt(l.grams)} g${p?.let { " (${fmt(it)} €/g)" } ?: ""}", p?.let { "${fmt(l.grams * it, 0)} €" } ?: "à chiffrer") }
+                Line(if (r.mode == "chevaliere") "Gravure ou serti du plateau" else if (r.mode == "libre") "Ciselure des motifs et serti" else "Serti de la pierre centrale", serti?.let { "${fmt(it, 0)} €" } ?: "à chiffrer")
+                // pierres : la plus grosse est la centrale (bague) ; poids équivalent diamant d'après le diamètre
+                val stones = report.stones.sortedDescending()
+                val centerD = if (r.mode == "bague") stones.firstOrNull() else null
+                val accents = if (centerD != null) stones.drop(1) else stones
+                val centerCost = centerD?.let { d -> t.centerPerCt?.let { it * carats(d) } }
+                if (centerD != null) Line("Pierre centrale · ${fmt(carats(centerD))} ct${t.centerPerCt?.let { " (${fmt(it, 0)} €/ct)" } ?: ""}", centerCost?.let { "${fmt(it, 0)} €" } ?: "à chiffrer")
+                val accentCt = accents.sumOf { carats(it) }
+                val accentCost = if (accents.isEmpty()) 0.0 else t.accentPerCt?.let { it * accentCt }
+                val accentSet = if (accents.isEmpty()) 0.0 else t.accentSetting?.let { it * accents.size }
+                if (accents.isNotEmpty()) {
+                    Line("Pierres d’accompagnement (${accents.size}) · ${fmt(accentCt)} ct${t.accentPerCt?.let { " (${fmt(it, 0)} €/ct)" } ?: ""}", accentCost?.let { "${fmt(it, 0)} €" } ?: "à chiffrer")
+                    Line("Serti des pierres d’accompagnement${t.accentSetting?.let { " (${fmt(it)} € la pierre)" } ?: ""}", accentSet?.let { "${fmt(it, 0)} €" } ?: "à chiffrer")
                 }
-                lines.forEach { l -> val p = Pricing.pricePerGram(l.key, goldPrice); Line("${l.label} · ${fmt(l.grams)} g${p?.let { " (${fmt(it)} €/g)" } ?: ""}", p?.let { "${fmt(l.grams * it, 0)} €" } ?: "à chiffrer") }
-                Line(if (r.mode == "chevaliere") "Gravure ou serti du plateau" else if (r.mode == "libre") "Ciselure des motifs et serti" else "Serti de la pierre centrale", serti?.let { "$it €" } ?: "à chiffrer")
-                Line("Pierres d’accompagnement (${(report.stones.size - 1).coerceAtLeast(0)})", "à chiffrer")
-                Line("Impression, fonte, polissage", "à saisir")
-                val sub = metalCost + (serti ?: 0)
+                Line("Impression, fonte, polissage", t.labour?.let { "${fmt(it, 0)} €" } ?: "à saisir")
+                val sub = metalCost + (serti ?: 0.0) + (centerCost ?: 0.0) + (accentCost ?: 0.0) + (accentSet ?: 0.0) + (t.labour ?: 0.0)
                 Line("Sous-total connu", "${fmt(sub, 0)} €", strong = true)
-                Text("Grille tarifaire Gems of Rod (cours du ${Pricing.GRID_DATE}, à actualiser) · acompte de ${Pricing.DEPOSIT_PERCENT} % à la commande · devis valable ${Pricing.QUOTE_VALIDITY_DAYS} jours.", color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(top = 6.dp))
+                TariffNote(t, null, onTariffs)
                 Gap(10)
                 GoldButton("Copier le récapitulatif") {
                     onCopy(buildString {
@@ -308,13 +327,27 @@ fun ReportScreen(project: Project, catalog: Catalog, report: Report?, error: Str
                         appendLine(catalog.summary(r))
                         appendLine("${lines.joinToString(" + ") { "${it.label} ${fmt(it.grams)} g" }}${r.sizeInfo?.let { " · " + it.third } ?: ""}")
                         appendLine("${report.stones.size} pierres · ${fmt(totalCt)} ct au total (équivalent diamant)")
-                        append("Sous-total connu : ${fmt(sub, 0)} € (indicatif, devis valable ${Pricing.QUOTE_VALIDITY_DAYS} jours)")
+                        append("Sous-total connu : ${fmt(sub, 0)} € (indicatif, devis valable ${t.validityDays} jours)")
                     })
                 }
             }
             Gap(24)
         }
     }
+}
+
+/** Rappel des tarifs utilisés, avec un lien vers « Mes tarifs ». */
+@Composable private fun TariffNote(t: Tariffs, lead: String?, onTariffs: () -> Unit) {
+    val src = if (t.isEmpty) "Aucun tarif saisi pour l’instant" else t.label + (if (t.date.isNotBlank()) " (cours du ${t.date})" else "")
+    Text(listOfNotNull(lead, "$src · acompte de ${t.depositPercent} % à la commande · devis valable ${t.validityDays} jours.").joinToString(" "), color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(top = 6.dp))
+    Text("Modifier mes tarifs", color = C.gold2, fontSize = 13.sp, modifier = Modifier.clickable(onClick = onTariffs).padding(vertical = 8.dp))
+}
+
+/** Version gratuite : le chiffrage est réservé à Studio Pro. */
+@Composable private fun LockedPricing(onPro: () -> Unit) = Card("Chiffrage indicatif") {
+    Text("Chiffrez chaque création avec vos propres prix : métal au gramme, pierres au carat, serti, perles, main d’œuvre.", color = C.text2, fontSize = 13.sp)
+    ProBadge(); Gap(8)
+    GoldButton("Découvrir Studio Pro", onClick = onPro)
 }
 
 @Composable private fun Kpi(label: String, value: String, sub: String, modifier: Modifier) =
@@ -385,7 +418,7 @@ fun DimensionedView(v: OrthoView) {
 
 @Composable
 fun RenderScreen(project: Project, catalog: Catalog, image: ByteArray?, ambiance: String, onAmbiance: (String) -> Unit, onBack: () -> Unit,
-                 videoMsg: String? = null, onVideo: () -> Unit = {}, onShare: () -> Unit) {
+                 videoMsg: String? = null, onVideo: () -> Unit = {}, locked: Boolean = false, onShare: () -> Unit) {
     val r = project.ring
     Column(Modifier.fillMaxSize().background(C.bg)) {
         TopBar("Rendu", "${catalog.summary(r).substringBefore(" · ")} · ${catalog.metal(r.str("metal", "jaune")).label}", onBack)
@@ -400,7 +433,8 @@ fun RenderScreen(project: Project, catalog: Catalog, image: ByteArray?, ambiance
             Gap(8)
             // vidéo 360° (lot 5) : 2 tours de 4 s, format carré pour Instagram et TikTok
             val busy = videoMsg != null && !videoMsg.startsWith("Vidéo")
-            GoldButton(if (busy) videoMsg!! else "Vidéo 360° (Instagram, TikTok)", enabled = image != null && !busy, onClick = onVideo)
+            GoldButton(if (busy) videoMsg!! else if (locked) "Vidéo 360° · Studio Pro" else "Vidéo 360° (Instagram, TikTok)", enabled = image != null && !busy, onClick = onVideo)
+            if (locked) Text("Version gratuite : l’image porte un filigrane discret. Studio Pro le retire.", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
             if (videoMsg != null && !busy) Text(videoMsg, color = if (videoMsg.contains("impossible")) C.err else C.text2, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
         }
     }
@@ -410,10 +444,11 @@ fun RenderScreen(project: Project, catalog: Catalog, image: ByteArray?, ambiance
 
 @Composable
 fun ExportScreen(project: Project, busy: Boolean, last: String?, shrink: Boolean, sprue: Boolean, onShrink: (Boolean) -> Unit, onSprue: (Boolean) -> Unit, seats: Boolean, onSeats: (Boolean) -> Unit,
-                 onBack: () -> Unit, onMesh: (String) -> Unit, onPdf: () -> Unit, onViews: () -> Unit) {
+                 onBack: () -> Unit, onMesh: (String) -> Unit, onPdf: () -> Unit, onViews: () -> Unit, locked: Boolean = false) {
     Column(Modifier.fillMaxSize().background(C.bg)) {
         TopBar("Exporter", project.name, onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
+            if (locked) { Text("Les plans PDF et les fichiers d’impression 3D font partie de Studio Pro.", color = C.text, fontSize = 13.5.sp); ProBadge() }
             Label("Plans de la bague")
             Text("PDF A4 paysage, 2 pages : vues de face, de profil et de dessus cotées en millimètres, puis la nomenclature (métal, corps, tour de doigt, chaque pierre et chaque motif).", color = C.text2, fontSize = 13.sp)
             Gap(8)

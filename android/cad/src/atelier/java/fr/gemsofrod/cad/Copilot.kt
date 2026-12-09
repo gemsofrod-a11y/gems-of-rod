@@ -18,6 +18,8 @@ import java.io.File
  * La modification passe par EditorModel.edit : « Annuler » la défait comme toute autre.
  */
 object Copilot {
+    /** Le copilote n'existe que dans la variante atelier (la version Play n'en a pas). */
+    const val available = true
     private const val MODEL = "claude-opus-5-5"
 
     private fun keyFile(ctx: Context) = File(ctx.noBackupFilesDir, "anthropic.key")

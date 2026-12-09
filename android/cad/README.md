@@ -3,8 +3,8 @@
 Application Android distincte de l'encyclopédie (`:app`), de l'assistant (`:assistant`)
 et de la gestion (`:gestion`). Usage atelier de Gems of Rod : dessiner une bague au
 millimètre, la contrôler, chiffrer, montrer un rendu réaliste à la cliente et produire
-le fichier STL pour la fonte. Distribuée en APK direct, jamais sur le Play Store
-(`android-release.yml` reste scopé à `:app`).
+le fichier STL pour la fonte. Deux variantes (09/12/2026), aucune ne passe par
+`android-release.yml` (scopé à `:app`) — voir « Version Play Store » plus bas.
 
 Télécharger la dernière version (publiée par le workflow `cad-apk.yml`) :
 https://github.com/gemsofrod-a11y/gems-of-rod/releases/download/cad-latest/gems-of-rod-studio-cao.apk
@@ -140,6 +140,39 @@ aucune cassure (moins de 8° d'un pas de balayage au suivant, courbure en S comp
 toucher une griffe ne sélectionne qu'elle ; chevalière (10 plateaux × creux, relief miroir,
 pierre ; 5 corps × 10 plateaux), chaque motif de gravure réellement creusé, chaque police, pierres au détail sur le plateau, chacun des 68 éléments sur 4 corps, motifs et chatons déplacés et tournés. Quatre cas
 volontairement faux doivent être détectés.
+
+## Version Play Store (variantes `atelier` / `play`)
+
+Dimension de variante `canal` (`build.gradle.kts`) :
+
+| | `atelier` | `play` |
+|---|---|---|
+| applicationId | `fr.gemsofrod.cad` | `fr.gemsofrod.studio` |
+| Nom | Studio CAO | Gems of Rod Studio |
+| Distribution | APK `cad-latest` | bundle `.aab` (artefact `studio-play-aab` de `cad-apk.yml`), à déposer dans la Play Console |
+| Copilote IA | oui (`src/atelier/.../Copilot.kt`, permission INTERNET dans `src/atelier/AndroidManifest.xml`) | non (bouchon `src/play/.../Copilot.kt`, bouton ✦ masqué, pas de permission INTERNET) |
+| Tarifs par défaut | grille Gems of Rod (`src/atelier/.../TariffDefaults.kt`) | vierges : chacun saisit les siens (la grille de la maison n'est jamais dans l'APK publique) |
+| Studio Pro | toujours actif (`src/atelier/.../Store.kt`) | Google Play Billing 9.1.0 (`src/play/.../Store.kt`) |
+
+**Mes tarifs** (`Tariffs` dans `Model.kt`, `TariffStore`, écran `TariffsScreen` dans `ui/Pro.kt`) :
+or 18 ct (14 et 9 ct déduits du titre), platine, palladium, argent, serti central à griffes (3
+tranches) et clos (2 tranches), pierre centrale et pierres d'accompagnement au carat (équivalent
+diamant), serti par pierre d'accompagnement, perle de collier, montage d'un collier, forfait
+impression/fonte/polissage, acompte et validité des devis. Champ vide = « à chiffrer ».
+
+**Studio Pro** (`Pro.kt`, `ui/Pro.kt`) — gratuit : toutes les créations, rapport technique,
+rendu avec filigrane (`Exports.watermark`), 3 projets. Pro : exports STL/3MF/OBJ et plans PDF,
+rendu sans filigrane, vidéo 360°, projets et bibliothèque illimités, chiffrage avec ses tarifs.
+Produits à créer dans la Play Console : abonnement `studio_pro` (forfaits de base `mensuel`
+12,99 € et `annuel` 99,99 € avec offre d'essai de 7 jours) et produit unique `studio_pro_a_vie`
+(249 €). Les prix affichés viennent de Google Play ; achats confirmés (acknowledge), signature
+vérifiée si le secret `STUDIO_PLAY_LICENSE_KEY` (clé de licence de l'app) est fourni.
+
+**Période de test (demande de Sébastien, 09/12/2026)** : `PRO_FREE: "true"` dans `cad-apk.yml`,
+la version Play est entièrement gratuite, aucun écran d'achat. Passer à `"false"` pour faire payer.
+
+Signature du bundle : clé d'importation de l'encyclopédie (secrets `ANDROID_KEYSTORE_BASE64`,
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`).
 
 ## Commandes
 

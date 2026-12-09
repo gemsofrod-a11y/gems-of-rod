@@ -552,6 +552,16 @@ en goutte, pointe en haut, coiffée d'une **calotte à pétales** sous la béli�
 `briolette()`), perles goutte/briolette enfilées qui pendent elles aussi (`hangDrop`, jamais dans le buste) ; **serti
 griffes** (`FRAMES` : galerie, une griffe sur chaque pointe, les autres en miroir, `prongIdx`) ; le **serti clos épouse
 la pierre** : contour du rondiste recentré comme dans `gemGeometry` et décalé selon les normales (`rimOf`).
+**Version Play Store** (09/12/2026, demande de Sébastien : « le mettre payant sur Play Store ») : variantes
+`atelier` (son APK, `fr.gemsofrod.cad` : copilote, grille Gems of Rod, tout débloqué) et `play`
+(`fr.gemsofrod.studio`, « Gems of Rod Studio », bundle `.aab` en artefact de `cad-apk.yml` : sans copilote
+ni INTERNET, tarifs vierges). **Mes tarifs** remplace la grille figée : métaux, serti, pierres au carat,
+perles et montage de collier, main d'œuvre, acompte, validité — ne jamais mettre la grille de la maison
+dans `src/main` ou `src/play`. **Studio Pro** par Google Play Billing (`studio_pro` mensuel 12,99 € /
+annuel 99,99 € avec 7 jours d'essai, `studio_pro_a_vie` 249 €) : gratuit = créations, rendu filigrané,
+3 projets ; Pro = exports, plans PDF, vidéo 360°, illimité, chiffrage. **Pour l'instant tout reste gratuit**
+(période de test, `PRO_FREE: "true"` dans `cad-apk.yml`) : ne pas activer le paiement sans demande de
+Sébastien. Prochaine étape demandée : traduire l'app dans les 9 langues. Voir `android/cad/README.md`.
 
 ---
 

@@ -49,15 +49,40 @@ jobs:
         with:
           packages: "platform-tools"
 
-      - name: Tests et APK
+      # Clé d'importation de l'encyclopédie (mêmes secrets qu'android-release.yml), pour la version Play.
+      # Sans ces secrets, le bundle est signé avec la clé de débogage (refusé par la Play Console).
+      - name: Clé d'importation Play
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/cad/upload.jks
+            echo "KEYSTORE_FILE=upload.jks" >> "$GITHUB_ENV"
+          fi
+
+      # Deux variantes : atelier (APK de Sébastien, publié en cad-latest) et play (bundle .aab pour
+      # la Play Console, artefact « studio-play-aab »). PRO_FREE : période de test, tout reste
+      # gratuit dans la version Play — mettre "false" pour activer Studio Pro payant.
+      - name: Tests, APK atelier et bundle Play
         working-directory: android
         env:
           CAD_BUILD: ${{ github.run_number }}
+          PRO_FREE: "true"
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          PLAY_LICENSE_KEY: ${{ secrets.STUDIO_PLAY_LICENSE_KEY }}
         run: |
           chmod +x gradlew
-          ./gradlew :cad:testDebugUnitTest :cad:assembleRelease --no-daemon
-          cp cad/build/outputs/apk/release/cad-release.apk ../gems-of-rod-studio-cao.apk
-          ls -la ../gems-of-rod-studio-cao.apk
+          ./gradlew :cad:testAtelierDebugUnitTest :cad:testPlayDebugUnitTest :cad:assembleAtelierRelease :cad:bundlePlayRelease --no-daemon
+          cp cad/build/outputs/apk/atelier/release/cad-atelier-release.apk ../gems-of-rod-studio-cao.apk
+          cp cad/build/outputs/bundle/playRelease/cad-play-release.aab ../gems-of-rod-studio-play.aab
+          ls -la ../gems-of-rod-studio-cao.apk ../gems-of-rod-studio-play.aab
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: studio-play-aab
+          path: gems-of-rod-studio-play.aab
 
       - uses: actions/upload-artifact@v4
         with:

@@ -63,7 +63,7 @@ internal fun addEngraving(m: EditorModel, cat: Catalog, pattern: String?) {
     val on = defaultOn(r)
     val e = JSONObject().put("type", if (text) "texte" else "gravure").put("label", label).put("on", on).put("engraved", false)
         .put("th", if (on == "anneau") 0.9 else 0.0)
-    if (text) e.put("text", if (r.mode == "chevaliere") "Gems of Rod" else "Pour toujours").put("font", "anglaise").put("textSize", if (on == "plateau") 2.0 else 1.4)
+    if (text) e.put("text", if (r.mode == "chevaliere") (if (fr.gemsofrod.cad.BuildConfig.FLAVOR == "play") "Initiales" else "Gems of Rod") else "Pour toujours").put("font", "anglaise").put("textSize", if (on == "plateau") 2.0 else 1.4)
     else e.put("pattern", pattern).put("size", if (on == "plateau") 8.0 else 5.0)
     m.edit(r.withElements(r.elements + e))
     m.pick("elem:${r.elements.size + 1}", label)
