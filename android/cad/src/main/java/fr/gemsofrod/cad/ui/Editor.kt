@@ -30,7 +30,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Draw
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material3.OutlinedTextField
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.filled.FileDownload
@@ -109,9 +108,6 @@ class EditorModel(start: Project) {
     var thickness by mutableStateOf(false)
     /** Photo de référence : relue quand elle change (fichier propre au projet). */
     var refVersion by mutableStateOf(0)
-    /** Copilote (lot 5) : échanges de la session et requête en cours. */
-    val copilotLog = mutableStateListOf<Pair<Boolean, String>>()
-    var copilotBusy by mutableStateOf(false)
     /** Mode Dessin sur la bague : rayon du fil tracé au doigt (mm). */
     var penR by mutableStateOf(0.5)
     /** Collier : rang dont les réglages sont affichés (étape 1). */
@@ -338,7 +334,6 @@ fun EditorScreen(m: EditorModel, catalog: Catalog, state: EngineState, onViewpor
             }
             IconBtn(Icons.AutoMirrored.Filled.Undo, "Annuler", enabled = m.canUndo) { m.undo() }
             IconBtn(Icons.AutoMirrored.Filled.Redo, "Rétablir", enabled = m.canRedo) { m.redo() }
-            if (fr.gemsofrod.cad.Copilot.available) IconBtn(Icons.Filled.AutoAwesome, "Copilote") { m.tool = if (m.tool == "copilote") "choisir" else "copilote" }
             IconBtn(Icons.Filled.Description, "Rapport") { onOpen("rapport") }
             IconBtn(Icons.Filled.PhotoCamera, "Rendu") { onOpen("rendu") }
             IconBtn(Icons.Filled.FileDownload, "Export") { onOpen("export") }
@@ -359,7 +354,6 @@ fun EditorScreen(m: EditorModel, catalog: Catalog, state: EngineState, onViewpor
                     "epaisseur" -> ThickPanel(m)
                     "courber" -> BendPanel(m)
                     "mesurer" -> MeasurePanel(m, state, onPicker)
-                    "copilote" -> CopilotPanel(m, catalog)
                     "dessin" -> PenPanel(m)
                     else -> if (m.selKind.isNotEmpty()) SelectionPanel(m, catalog, state, onPicker) else StagePanel(m, catalog, state, onPicker)
                 }
@@ -766,55 +760,6 @@ private fun ReferencePanel(m: EditorModel, onPicker: (String) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Chip("Changer", false) { onPicker("reference") }
         Chip("Retirer", false) { fr.gemsofrod.cad.Images.deleteReference(ctx, m.project.id); m.refVersion++ }
-    }
-}
-
-/**
- * Copilote (lot 5, d'après Drakon) : une demande en français, tapée ou dictée ; Claude renvoie la création modifiée,
- * appliquée comme n'importe quelle retouche (« Annuler » la défait). Clé API Anthropic de Sébastien, payée à l'usage.
- */
-@Composable
-private fun CopilotPanel(m: EditorModel, cat: fr.gemsofrod.cad.Catalog) {
-    val ctx = LocalContext.current; val scope = androidx.compose.runtime.rememberCoroutineScope()
-    var hasKey by remember { mutableStateOf(fr.gemsofrod.cad.Copilot.apiKey(ctx) != null) }
-    var keyEdit by remember { mutableStateOf(!hasKey) }
-    var keyText by remember { mutableStateOf("") }
-    var ask by remember { mutableStateOf("") }
-    fun send() {
-        val q = ask.trim(); if (q.isEmpty() || m.copilotBusy) return
-        m.copilotLog.add(true to q); ask = ""; m.copilotBusy = true
-        scope.launch {
-            val a = fr.gemsofrod.cad.Copilot.ask(ctx, cat, m.ring, q)
-            a.ring?.let { m.edit(it) }
-            m.copilotLog.add(false to a.reply); m.copilotBusy = false
-        }
-    }
-    val speech = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { res ->
-        res.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { ask = it; send() }
-    }
-    Label("Copilote")
-    if (keyEdit) {
-        Text("Décrivez la retouche en français ; Claude (Anthropic) la fait. Il faut une clé API Anthropic (console.anthropic.com), payée à l’usage : quelques centimes par demande. La clé reste sur ce téléphone, seule la description de la bague est envoyée.", color = C.text2, fontSize = 12.sp)
-        OutlinedTextField(keyText, { keyText = it }, label = { Text("Clé API Anthropic") }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
-        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Chip("Enregistrer la clé", false) { fr.gemsofrod.cad.Copilot.saveKey(ctx, keyText); hasKey = fr.gemsofrod.cad.Copilot.apiKey(ctx) != null; keyEdit = !hasKey; keyText = "" }
-            if (hasKey) Chip("Garder l’ancienne", false) { keyEdit = false }
-        }
-        return
-    }
-    if (m.copilotLog.isEmpty()) Text("Exemples : « ajoute trois diamants de 1,5 mm sur l’épaule gauche », « passe le corps en or rose », « grave Pour toujours à l’intérieur en anglaise ».", color = C.text2, fontSize = 12.sp)
-    m.copilotLog.takeLast(6).forEach { (mine, t) ->
-        Text(t, color = if (mine) C.gold2 else C.text, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(10.dp)).background(if (mine) C.panel2 else Color.Transparent).padding(8.dp))
-    }
-    if (m.copilotBusy) Text("Le copilote réfléchit…", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(vertical = 4.dp))
-    OutlinedTextField(ask, { ask = it }, label = { Text("Votre demande") }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp), maxLines = 3)
-    Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Chip(if (m.copilotBusy) "…" else "Envoyer", false) { send() }
-        Chip("Dicter", false) {
-            runCatching { speech.launch(android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "fr-FR")) }
-        }
-        if (m.canUndo) Chip("Annuler", false) { m.undo() }
-        Chip("Clé API", false) { keyEdit = true }
     }
 }
 

@@ -1,6 +1,0 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Réseau pour le seul copilote (lot 5, appel à l'API Anthropic avec la clé de Sébastien).
-         La version Play n'a pas cette permission : seule la bibliothèque Google Play Billing
-         y parle au Play Store, par le service de l'appareil. -->
-    <uses-permission android:name="android.permission.INTERNET" />
-</manifest>

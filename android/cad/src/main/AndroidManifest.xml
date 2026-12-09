@@ -1,7 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Pas de réseau ici : le moteur 3D, le catalogue et les vignettes restent dans l'APK, les
-         projets sur le téléphone. La permission INTERNET du copilote vit dans src/atelier. -->
+    <!-- Aucun accès réseau (le copilote IA a été retiré le 09/12/2026 à la demande de Sébastien) :
+         le moteur 3D, le catalogue et les vignettes restent dans l'APK, les projets sur le téléphone. -->
 
     <application
         android:allowBackup="true"

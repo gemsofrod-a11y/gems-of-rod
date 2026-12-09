@@ -327,7 +327,7 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
                     onDelete = { p -> store.delete(p); refresh++ },
                     onPro = { openSide("pro") }, onTariffs = { if (Pro.active) openSide("tarifs") else needPro("Le chiffrage avec vos tarifs") {} })
                 m == null -> {}
-                screen == "dessin" -> DrawScreen(m, onDone = { screen = "atelier" })
+                screen == "dessin" -> DrawScreen(m, demo = demo, onDone = { screen = "atelier" })
                 screen == "atelier" -> EditorScreen(m, catalog, state, onViewport = { viewport = it }, onBack = { leaveEditor() }, onOpen = { open(it) }, onPicker = onPickerOrImage)
                 screen == "rapport" -> ReportScreen(m.project, catalog, report, reportError, tariffs, onTariffs = { openSide("tarifs") }, onPro = { needPro("Le chiffrage avec vos tarifs") {} },
                     onBack = { screen = "atelier" }, onCopy = { Exports.copy(ctx, it); toast(ctx, "Récapitulatif copié") })
@@ -350,7 +350,7 @@ private fun toast(ctx: Context, msg: String) = Toast.makeText(ctx, msg, Toast.LE
 private fun fmtFr(v: Double, d: Int = 2) = String.format(java.util.Locale.FRANCE, "%.${d}f", v)
 
 // ---- Scènes de démonstration (captures d'écran de la CI : adb shell am start … --es demo <nom>) ----
-private fun demoScreen(d: String) = when (d) { "projets" -> "projets"; "dessin-feuille" -> "dessin"; "rapport", "rendu", "vues", "export", "pro", "tarifs" -> d; "gratuit-pro" -> "pro"; "gratuit-rapport" -> "rapport"; "gratuit-rendu" -> "rendu"; "gratuit-export" -> "export"; "gratuit-projets" -> "projets"; "collier-rapport" -> "rapport"; "collier-rendu" -> "rendu"; else -> "atelier" }
+private fun demoScreen(d: String) = when (d) { "projets" -> "projets"; "dessin-feuille", "dessin-formes", "dessin-points" -> "dessin"; "rapport", "rendu", "vues", "export", "pro", "tarifs" -> d; "gratuit-pro" -> "pro"; "gratuit-rapport" -> "rapport"; "gratuit-rendu" -> "rendu"; "gratuit-export" -> "export"; "gratuit-projets" -> "projets"; "collier-rapport" -> "rapport"; "collier-rendu" -> "rendu"; else -> "atelier" }
 private fun demoProject(d: String): Project {
     val t = Ring.TEMPLATES.associate { it.first to it.third }
     val ring = when (d) {
@@ -388,7 +388,7 @@ private fun demoProject(d: String): Project {
         "tulipe" -> Ring.default().with("setting", "tulipe").with("cut", "ovale").with("gem", "saphir").with("halo", 0).with("pave", false).with("shankStyle", "effile")
         // lot 4 (d'après Drakon) : pendentif à bélière, jonc ajouré, bague tressée
         // mode Dessin (01/12/2026) : un cœur et deux volutes tracés au stylet, en pendentif
-        "dessin", "dessin-feuille" -> Ring.drawing().with("drawing", org.json.JSONObject().put("profile", "rond").put("thick", 1.0).put("use", "pendentif").put("mirror", true).put("w", 1.0).put("span", 30.0)
+        "dessin", "dessin-feuille", "dessin-formes", "dessin-points" -> Ring.drawing().with("drawing", org.json.JSONObject().put("profile", "rond").put("thick", 1.0).put("use", "pendentif").put("mirror", true).put("w", 1.0).put("span", 30.0)
             .put("strokes", org.json.JSONArray().put(demoStroke((0..20).map { i -> val t = i / 20.0 * Math.PI; listOf(8.8 * Math.pow(Math.sin(t), 3.0), -0.55 * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))) }, 1.1))
                 .put(demoStroke((0..14).map { i -> val t = i / 14.0 * 4.5; listOf(4.5 + t * 1.2, 4.0 + Math.sin(t * 1.4) * 2.2) }, 0.9))))
         // phase 3 (01/12/2026) : boucles d'oreilles pendantes, créole ornée d'une breloque
@@ -472,7 +472,6 @@ private fun demoSetup(m: EditorModel, d: String) {
         "epaisseurs" -> { m.tool = "mesurer"; m.thickness = true }
         "image-gravee" -> m.pick("elem:1", "Image gravée")
         "pave-plateau" -> m.pick("elem:1", "Pavé de surface")
-        "copilote" -> m.tool = "copilote"
         "collier-festons" -> m.pick("swag:chaine", "Festons · chaîne")   // toucher un feston : surligné, étape 2 ouverte
         "collier-libre" -> m.selectNeckItem(0)                         // chaîne droite choisie : ses réglages (perles au plus selon la longueur)
         "collier-deplacer" -> { m.tool = "deplacer"; m.selectNeckItem(4) }   // breloque : flèches X (le long du rang) et Y (d'aplomb)

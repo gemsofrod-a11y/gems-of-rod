@@ -109,6 +109,11 @@ projets restent dans le téléphone (`filesDir/projets`).
   « Graver » : un calque bleu translucide (pièce `calque`, ignorée par le contrôle et la fusion) ; après :
   le plateau et le corps sont creusés par soustraction booléenne (résultats gardés en mémoire), ou le
   motif est ajouté en relief.
+- `draw.js` — dessin à plat : chaque tracé (`pts`) est lissé puis devient un fil rond, plat ou une plaque. Côté app
+  (`ui/Draw.kt`, 09/12/2026) : outils Main levée / Formes (12 formes de base tirées en cadre) / Points ; un tracé est
+  porté par des points (`ctrl` : x, y, 1 = angle) — toucher la courbe ajoute un point qu'on tire pour la courber ;
+  la courbe (Hermite, Catmull-Rom aux points arrondis) est échantillonnée tous les 0,25 mm dans `pts`, que le moteur
+  lit comme avant. Tests : `DrawShapesTest`.
 - `fab.js` — fabrication : sièges et trous de dégagement sous les pierres (soustraits du métal fusionné pour le
   poids et le STL), écarts entre pierres (contact signalé en rouge), épaisseur du métal en chaque sommet (carte des
   épaisseurs). L'évidement intérieur (`cfg.hollow`) est creusé dans `ring.js` : chambre au profil du corps rentré de
@@ -150,7 +155,7 @@ Dimension de variante `canal` (`build.gradle.kts`) :
 | applicationId | `fr.gemsofrod.cad` | `fr.gemsofrod.studio` |
 | Nom | Studio CAO | Gems of Rod Studio |
 | Distribution | APK `cad-latest` | bundle `.aab` (artefact `studio-play-aab` de `cad-apk.yml`), à déposer dans la Play Console |
-| Copilote IA | oui (`src/atelier/.../Copilot.kt`, permission INTERNET dans `src/atelier/AndroidManifest.xml`) | non (bouchon `src/play/.../Copilot.kt`, bouton ✦ masqué, pas de permission INTERNET) |
+| Accès réseau | aucun (copilote IA retiré le 09/12/2026) | aucun |
 | Tarifs par défaut | grille Gems of Rod (`src/atelier/.../TariffDefaults.kt`) | vierges : chacun saisit les siens (la grille de la maison n'est jamais dans l'APK publique) |
 | Studio Pro | toujours actif (`src/atelier/.../Store.kt`) | Google Play Billing 9.1.0 (`src/play/.../Store.kt`) |
 

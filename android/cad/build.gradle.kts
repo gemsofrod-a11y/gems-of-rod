@@ -5,10 +5,10 @@ plugins {
 }
 
 // Studio CAO — conception de bijoux en 3D. Deux variantes (« canal ») :
-//  - atelier : l'APK de Sébastien (fr.gemsofrod.cad, cad-apk.yml) — copilote IA,
-//    grille tarifaire Gems of Rod, tout débloqué ;
-//  - play : la version publique du Play Store (fr.gemsofrod.studio, cad-play.yml) —
-//    sans copilote ni accès réseau hors Google Play, tarifs vierges que chacun
+//  - atelier : l'APK de Sébastien (fr.gemsofrod.cad, cad-apk.yml) — grille tarifaire
+//    Gems of Rod, tout débloqué ;
+//  - play : la version publique du Play Store (fr.gemsofrod.studio, bundle de cad-apk.yml) —
+//    sans accès réseau hors Google Play, tarifs vierges que chacun
 //    remplit, version gratuite + Studio Pro (abonnement ou achat à vie, Play Billing).
 // Ni l'une ni l'autre ne passe par android-release.yml, scopé à :app.
 // Le moteur 3D (three.js) vit dans cad/engine et s'empaquette dans
@@ -101,10 +101,6 @@ android {
         noCompress += listOf("wasm")
     }
 
-    // SDK Anthropic (Jackson, OkHttp) : fichiers de licence en double dans META-INF
-    packaging {
-        resources.excludes += listOf("META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/*.kotlin_module", "META-INF/versions/9/previous-compilation-data.bin")
-    }
 }
 
 dependencies {
@@ -117,8 +113,6 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.webkit:webkit:1.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
-    // Copilote (lot 5, atelier seulement) : SDK officiel d'Anthropic, seule partie qui va sur internet
-    "atelierImplementation"("com.anthropic:anthropic-java:3.3.0")
     // Version Play Store : abonnement et achat à vie Studio Pro
     // (artefact Java : billing-ktx n'apporte rien ici ; tous deux sont compilés avec un Kotlin plus
     // récent que celui du projet, d'où -Xskip-metadata-version-check plus haut, limité à ce module)
