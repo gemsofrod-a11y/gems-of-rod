@@ -29,11 +29,11 @@
  "livraison": {
   "FR": {
    "nom": "France métropolitaine",
-   "prix": null,
-   "delai": ""
+   "prix": 9,
+   "delai": "expédition sous 1 à 2 jours ouvrés après le paiement"
   }
  },
- "expedition_sous_jours_ouvres": null,
+ "expedition_sous_jours_ouvres": "1 à 2",
  "retour_frais": "client",
  "legal": {
   "raison_sociale": "Sébastien Rodriguez EI, sous le nom commercial Gems of Rod",
