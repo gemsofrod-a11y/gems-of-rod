@@ -189,7 +189,7 @@ internal fun demoTraces(): List<Trace> = listOf(
     shapeTrace("coeur", Offset(-7f, -7f), Offset(7f, 6f), 1.0f, false),
     shapeTrace("etoile", Offset(-12f, -13.5f), Offset(-6f, -7.5f), 0.8f, true),
     shapeTrace("cercle", Offset(7f, -12f), Offset(11f, -8f), 0.8f, false),
-    Trace(listOf(Node(Offset(-10f, 10f), false), Node(Offset(-4f, 13.5f), false), Node(Offset(0f, 8.5f), false), Node(Offset(4f, 13.5f), false), Node(Offset(10f, 10f), false)), false, 0.9f, false),
+    Trace(listOf(Node(Offset(-10f, 10f), false), Node(Offset(-4f, 13.5f), false), Node(Offset(0f, 8.5f), true), Node(Offset(4f, 13.5f), false), Node(Offset(10f, 10f), false)), false, 0.9f, false),
 )
 
 @Composable
@@ -209,7 +209,7 @@ fun DrawScreen(m: EditorModel, demo: String? = null, onDone: () -> Unit) {
     var selNode by remember { mutableStateOf(if (demo == "dessin-points") 1 else -1) }
     var w by remember { mutableStateOf(d0.optDouble("w", 1.0).toFloat()) }
     var fill by remember { mutableStateOf(false) }
-    var mirror by remember { mutableStateOf(d0.optBoolean("mirror")) }
+    var mirror by remember { mutableStateOf(d0.optBoolean("mirror") && demo != "dessin-formes" && demo != "dessin-points") }
     var profile by remember { mutableStateOf(d0.optString("profile", "rond")) }
     var thick by remember { mutableStateOf(d0.optDouble("thick", 1.0)) }
     var span by remember { mutableStateOf(d0.optDouble("span", 30.0).toFloat()) }   // largeur de la feuille (mm)
@@ -329,13 +329,13 @@ fun DrawScreen(m: EditorModel, demo: String? = null, onDone: () -> Unit) {
                     drawPath(Path().apply { moveTo(px(c[0]).x, px(c[0]).y); c.drop(1).forEach { lineTo(px(it).x, px(it).y) }; if (t.closed) close() },
                         Color(0xFF3A6EA5), style = Stroke(2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f))))
                     t.nodes.forEachIndexed { j, nd ->
-                        val q = px(nd.p); val r = 11f; val on = j == selNode
-                        val fillC = if (on) Color(0xFFB8913A) else Color.White
+                        val q = px(nd.p); val on = j == selNode; val r = if (on) 16f else 11f
+                        val fillC = if (on) Color(0xFFE0B54A) else Color.White
                         if (nd.corner) {
                             drawRect(fillC, Offset(q.x - r, q.y - r), androidx.compose.ui.geometry.Size(2 * r, 2 * r))
-                            drawRect(Color(0xFF3A6EA5), Offset(q.x - r, q.y - r), androidx.compose.ui.geometry.Size(2 * r, 2 * r), style = Stroke(3f))
+                            drawRect(Color(0xFF3A6EA5), Offset(q.x - r, q.y - r), androidx.compose.ui.geometry.Size(2 * r, 2 * r), style = Stroke(if (on) 5f else 3f))
                         } else {
-                            drawCircle(fillC, r, q); drawCircle(Color(0xFF3A6EA5), r, q, style = Stroke(3f))
+                            drawCircle(fillC, r, q); drawCircle(Color(0xFF3A6EA5), r, q, style = Stroke(if (on) 5f else 3f))
                         }
                     }
                 }
