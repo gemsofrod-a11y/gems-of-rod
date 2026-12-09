@@ -70,7 +70,7 @@ def cgv(m, updated):
 <p>Les pierres sont des pièces uniques. Les photographies sont prises au plus près de la réalité ; la perception de la couleur peut toutefois varier légèrement selon l'écran et l'éclairage. Une fiche d'identification est disponible sur demande.</p>
 
 <h2>Article 2 – Prix</h2>
-<p>Les prix sont indiqués en euros, toutes taxes comprises. {L('mention_tva', 'Numéro de TVA intracommunautaire ou mention « TVA non applicable, art. 293 B du CGI »')}. Les frais de livraison sont indiqués avant le paiement et s'ajoutent au prix des articles. Le prix applicable est celui affiché au moment de la validation de la commande.</p>
+<p>Les prix sont indiqués en euros et constituent le prix final de la pièce, hors frais de livraison. {L('mention_tva', 'Numéro de TVA intracommunautaire ou mention « TVA non applicable, art. 293 B du CGI »')}. Les frais de livraison sont indiqués avant le paiement et s'ajoutent au prix des articles. Le prix applicable est celui affiché au moment de la validation de la commande.</p>
 
 <h2>Article 3 – Commande</h2>
 <p>Le client ajoute les pièces choisies à son panier, renseigne ses coordonnées et son adresse de livraison, prend connaissance des présentes CGV et les accepte, puis procède au paiement. La commande est ferme dès l'acceptation du paiement. Un email de confirmation récapitulant la commande est alors adressé au client.</p>
