@@ -85,6 +85,9 @@ android {
 
     kotlinOptions {
         jvmTarget = "17"
+        // Play Billing 9 et sa kotlin-stdlib 2.2 portent des métadonnées Kotlin plus récentes que le
+        // compilateur du projet (2.0.21) : lecture autorisée pour ce module seul.
+        freeCompilerArgs += "-Xskip-metadata-version-check"
     }
 
     buildFeatures {
@@ -117,7 +120,9 @@ dependencies {
     // Copilote (lot 5, atelier seulement) : SDK officiel d'Anthropic, seule partie qui va sur internet
     "atelierImplementation"("com.anthropic:anthropic-java:3.3.0")
     // Version Play Store : abonnement et achat à vie Studio Pro
-    "playImplementation"("com.android.billingclient:billing-ktx:9.1.0")
+    // (artefact Java : billing-ktx n'apporte rien ici ; tous deux sont compilés avec un Kotlin plus
+    // récent que celui du projet, d'où -Xskip-metadata-version-check plus haut, limité à ce module)
+    "playImplementation"("com.android.billingclient:billing:9.1.0")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 

@@ -85,6 +85,8 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
     var sprue by remember { mutableStateOf(false) }
     // tarifs de l'utilisateur (« Mes tarifs ») et Studio Pro (atelier : toujours actif ; Play : Google Play Billing)
     var tariffs by remember { mutableStateOf(TariffStore.load(ctx)) }
+    var proReason by remember { mutableStateOf<String?>(null) }
+    var backTo by remember { mutableStateOf("projets") }
     LaunchedEffect(Unit) {
         Store.start(ctx)
         // captures de la version gratuite (CI) : Pro coupé, formules d'exemple à la place de celles de Google Play
@@ -96,8 +98,6 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
         }
         if (demo == "gratuit-pro") proReason = "L’export STL pour l’impression 3D"
     }
-    var proReason by remember { mutableStateOf<String?>(null) }
-    var backTo by remember { mutableStateOf("projets") }
     // fichier prêt à enregistrer (plans PDF ou maillage pour l'impression 3D) et son libellé
     var pending by remember { mutableStateOf<Pair<ByteArray, String>?>(null) }
     val onSaved: (android.net.Uri?) -> Unit = { uri ->
