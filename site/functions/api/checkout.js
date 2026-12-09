@@ -1,7 +1,7 @@
 // POST /api/checkout : prépare le paiement SumUp d'un panier et renvoie l'adresse
 // de la page de paiement sécurisée. Les prix sont relus dans le catalogue, jamais
 // pris au navigateur.
-import { catalogue, json, round, shippingFor, readCustomer, reference, sumup } from '../../lib/shop.js';
+import { catalogue, json, round, shippingFor, readCustomer, reference, sumup, markPending } from '../../lib/shop.js';
 
 export async function onRequestPost({ request, env }) {
   if (!env.SUMUP_API_KEY || !env.SUMUP_MERCHANT_CODE || !env.ORDERS)
@@ -47,5 +47,6 @@ export async function onRequestPost({ request, env }) {
     items: items.map(p => ({ slug: p.slug, name: p.name, price: p.price })), subtotal, shipping, total, customer,
   };
   await env.ORDERS.put('commande:' + ref, JSON.stringify(order));
+  await markPending(env, order);
   return json({ url: data.hosted_checkout_url, ref });
 }

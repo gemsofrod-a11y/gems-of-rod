@@ -35,6 +35,12 @@ python3 site/tools/build.py          # génère le site dans site/dist/
   un paiement SumUp hébergé (Hosted Checkout) et renvoie le client vers SumUp.
 - `functions/api/sumup-webhook.js` : SumUp prévient du paiement ; le statut est
   relu chez SumUp avant d'être cru. Pièce marquée vendue, emails envoyés une fois.
+- Pièce vendue : jamais retirée du site, affichée « Vendue » (boutique, fiche,
+  panier). Plusieurs clients peuvent ouvrir le paiement d'une même pièce ; dès que
+  l'un paie, les paiements des autres sont annulés chez SumUp (rien débité) et
+  leur page affiche « vendue avant votre paiement ». Si deux paiements passent à
+  la même seconde, le second est marqué « à rembourser » (email à la maison et
+  excuses au client) : le remboursement se fait à la main depuis SumUp.
 - `functions/api/commande.js` : statut d'une commande pour la page merci (sans
   donnée personnelle). `vendus.js` : pièces vendues. `lettre.js` : inscription à
   la lettre avec consentement.

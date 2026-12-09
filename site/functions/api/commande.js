@@ -8,5 +8,5 @@ export async function onRequestGet({ request, env }) {
   let order = JSON.parse((await env.ORDERS.get('commande:' + ref)) || 'null');
   if (!order) return json({ error: 'Commande introuvable.' }, 404);
   order = await refreshOrder(env, order);
-  return json({ ref: order.ref, status: order.status, total: order.total, shipping: order.shipping, items: order.items.map(i => ({ name: i.name, price: i.price, slug: i.slug })) });
+  return json({ ref: order.ref, status: order.status, total: order.total, shipping: order.shipping, items: order.items.map(i => ({ name: i.name, price: i.price, slug: i.slug })), sold: order.sold || [] });
 }

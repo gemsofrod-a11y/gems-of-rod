@@ -652,7 +652,9 @@ diamant), détouré dans `site/public/img/logo/`. Aperçu à son lien d'artifact
 clé API ni de donnée client dans `site/` (dépôt public) ; l'email affiché vit
 dans `site/data/maison.json`. Paiement (09/12/2026) : fonctions Cloudflare
 `site/functions/api/` (paiement SumUp hébergé, prix recalculé côté serveur, pièce
-unique marquée vendue, webhook revérifié chez SumUp, emails Resend facultatifs) ;
+unique jamais retirée mais affichée « Vendue » (demande de Sébastien), paiements
+concurrents annulés chez SumUp avec message « vendue avant votre paiement », double
+paiement simultané signalé « à rembourser », webhook revérifié chez SumUp, emails Resend facultatifs) ;
 réglages KV `ORDERS`, `SUMUP_API_KEY`, `SUMUP_MERCHANT_CODE`, `RESEND_API_KEY`,
 `MAIL_FROM` dans Cloudflare uniquement. Pages légales générées par
 `site/tools/pages.py` : une info légale manquante s'affiche « à compléter », ne

@@ -10,17 +10,19 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;',
 /* panier : une ligne par article, quantité 1 (pièces uniques) */
 let cart = [];
 try { cart = JSON.parse(localStorage.getItem('gor-cart') || '[]').filter(s => CAT[s]); } catch (e) {}
+let sold = new Set();  /* pièces déjà vendues : restent affichées, marquées « Vendue » */
 const save = () => { try { localStorage.setItem('gor-cart', JSON.stringify(cart)); } catch (e) {} };
 
+const SOLD_MSG = 'Vendue avant votre paiement : cette pierre a trouvé preneur entre-temps.';
+const line = s => { const p = CAT[s], v = sold.has(s); return `<div class="it${v ? ' gone' : ''}"><img src="${ROOT}${esc(p.img)}" alt="" loading="lazy"><div><b>${esc(p.name)}</b>${v ? `<em class="gone-msg">${SOLD_MSG}</em>` : ''}<button data-rm="${esc(s)}">Retirer</button></div><span class="price">${v ? 'Vendue' : eur.format(p.price)}</span></div>`; };
 function drawCart() {
   const c = $('#count');
   if (c) { c.textContent = cart.length || ''; c.dataset.n = cart.length; }
   const list = $('#cartList');
   if (!list) return;
-  list.innerHTML = cart.length ? cart.map(s => { const p = CAT[s]; return `<div class="it"><img src="${ROOT}${esc(p.img)}" alt="" loading="lazy"><div><b>${esc(p.name)}</b><button data-rm="${esc(s)}">Retirer</button></div><span class="price">${eur.format(p.price)}</span></div>`; }).join('')
-    : '<p class="empty">Votre panier est vide.</p>';
-  $('#total').textContent = eur.format(cart.reduce((a, s) => a + CAT[s].price, 0));
-  $$('.add').forEach(b => { const inCart = cart.includes(b.dataset.slug); b.classList.toggle('done', inCart); b.textContent = inCart ? 'Dans le panier' : (b.dataset.label || 'Ajouter au panier'); });
+  list.innerHTML = cart.length ? cart.map(line).join('') : '<p class="empty">Votre panier est vide.</p>';
+  $('#total').textContent = eur.format(cart.filter(s => !sold.has(s)).reduce((a, s) => a + CAT[s].price, 0));
+  $$('.add').forEach(b => { if (sold.has(b.dataset.slug)) return; const inCart = cart.includes(b.dataset.slug); b.classList.toggle('done', inCart); b.textContent = inCart ? 'Dans le panier' : (b.dataset.label || 'Ajouter au panier'); });
 }
 function openCart(on) {
   $('#cart').classList.toggle('on', on); $('#veil').classList.toggle('on', on);
@@ -42,6 +44,7 @@ document.addEventListener('click', e => {
   if (add) {
     e.preventDefault();
     const s = add.dataset.slug;
+    if (sold.has(s)) { toast('Cette pierre a déjà été vendue.'); return; }
     if (cart.includes(s)) { openCart(true); return; }
     cart.push(s); save(); drawCart();
     const c = $('#count'); c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop');
@@ -81,22 +84,21 @@ if (nl) nl.addEventListener('submit', async e => {
 });
 
 /* pièces déjà vendues en ligne */
-api('vendus').then(r => {
-  const sold = new Set(r.vendus || []);
-  if (!sold.size) return;
+function markSold(slugs) {
+  slugs.forEach(s => sold.add(s));
   $$('.card').forEach(c => { const b = c.querySelector('.add'); if (b && sold.has(b.dataset.slug)) { c.classList.add('sold'); b.disabled = true; b.textContent = 'Vendue'; } });
-  $$('.info .add').forEach(b => { if (sold.has(b.dataset.slug)) { b.disabled = true; b.textContent = 'Cette pièce est vendue'; } });
-  const before = cart.length; cart = cart.filter(s => !sold.has(s));
-  if (cart.length !== before) { save(); drawCart(); }
-});
+  $$('.info .add').forEach(b => { if (sold.has(b.dataset.slug)) { b.disabled = true; b.textContent = 'Cette pièce est vendue'; const st = $('.info .stock'); if (st) { st.textContent = 'Vendue'; st.classList.add('gone'); } } });
+  drawCart(); drawSummary();
+}
+api('vendus').then(r => { if ((r.vendus || []).length) markSold(r.vendus); });
 
 /* page de commande */
 const form = $('#orderForm');
 const SHIP = window.GOR_SHIP || {};
 function drawSummary() {
   if (!form) return;
-  const items = cart.map(s => CAT[s]);
-  $('#sumList').innerHTML = items.length ? cart.map(s => { const p = CAT[s]; return `<div class="it"><img src="${ROOT}${esc(p.img)}" alt=""><div><b>${esc(p.name)}</b><button data-rm="${esc(s)}">Retirer</button></div><span class="price">${eur.format(p.price)}</span></div>`; }).join('')
+  const items = cart.filter(s => !sold.has(s)).map(s => CAT[s]);
+  $('#sumList').innerHTML = cart.length ? cart.map(line).join('')
     : '<p class="empty">Votre panier est vide. <a href="boutique.html">Voir la boutique</a></p>';
   const ship = SHIP[$('#f-pays').value];
   const sub = items.reduce((a, p) => a + p.price, 0);
@@ -119,11 +121,11 @@ if (form) {
     if (!$('#f-cgv').checked) { msg.textContent = 'Merci d\'accepter les conditions générales de vente.'; return; }
     try { const {message, ...keep} = customer; localStorage.setItem('gor-client', JSON.stringify(keep)); } catch (e) {}
     btn.disabled = true; btn.textContent = 'Préparation du paiement…'; msg.textContent = '';
-    const r = await api('checkout', {items: cart, customer, cgv: true});
+    const r = await api('checkout', {items: cart.filter(s => !sold.has(s)), customer, cgv: true});
     if (r.url) { location.href = r.url; return; }
     btn.disabled = false; btn.textContent = 'Payer par carte';
     msg.textContent = r.offline ? 'Aperçu : le paiement SumUp sera actif une fois le site en ligne. Votre formulaire est bien rempli.' : (r.error || 'Le paiement n\'a pas pu être préparé.');
-    if (r.sold) { cart = cart.filter(s => s !== r.sold); save(); drawCart(); drawSummary(); }
+    if (r.sold) markSold([r.sold]);
   });
   drawSummary();
 }
@@ -142,6 +144,13 @@ if (thanks) {
       const paid = new Set(r.items.map(i => i.slug)); cart = cart.filter(s => !paid.has(s)); save(); drawCart();
     } else if (r.status === 'EN_ATTENTE') {
       m.textContent = 'Votre paiement est en cours de confirmation par SumUp…'; setTimeout(() => api('commande?ref=' + encodeURIComponent(ref)).then(show), 3000);
+    } else if (r.status === 'DEJA_VENDUE') {
+      markSold(r.sold);
+      const names = r.items.filter(i => r.sold.includes(i.slug)).map(i => '« ' + i.name + ' »').join(', ');
+      m.textContent = 'Nous sommes désolés : ' + names + (r.sold.length > 1 ? ' ont été vendues' : ' a été vendue') + ' à un autre client juste avant votre paiement. Votre paiement a été annulé et rien n\'a été débité.';
+    } else if (r.status === 'PAYEE_DEJA_VENDUE') {
+      markSold(r.sold);
+      m.textContent = 'Nous sommes désolés : une pierre de votre commande a été vendue à un autre client quelques instants avant votre paiement. Vous serez remboursé intégralement et nous vous contactons par email dans les plus brefs délais.';
     } else if (r.status === 'ECHOUEE' || r.status === 'EXPIREE') {
       m.textContent = 'Le paiement n\'a pas abouti et rien n\'a été débité. Votre panier est intact : vous pouvez réessayer.';
     } else m.textContent = r.error || 'Commande introuvable.';

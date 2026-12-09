@@ -50,10 +50,44 @@ export async function sumup(env, path, init = {}) {
   return { ok: r.ok, status: r.status, data };
 }
 
+// Paiements en cours : une clé par pièce et par commande, pour pouvoir annuler
+// les paiements des autres clients dès qu'une pièce est payée.
+const PENDING_TTL = 2 * 3600;  // une page de paiement SumUp dure 30 minutes
+export async function markPending(env, order) {
+  for (const it of order.items)
+    await env.ORDERS.put(`encours:${it.slug}:${order.ref}`, order.checkout_id, { expirationTtl: PENDING_TTL });
+}
+
+// Une pièce vient d'être payée : les autres clients qui étaient en train de la payer
+// voient leur paiement annulé chez SumUp (rien n'est débité) et leur commande passe
+// « déjà vendue », pour qu'ils reçoivent le message avant de payer.
+async function cancelOthers(env, order) {
+  const done = new Set([order.ref]);
+  for (const it of order.items) {
+    await env.ORDERS.delete(`encours:${it.slug}:${order.ref}`);
+    const { keys } = await env.ORDERS.list({ prefix: `encours:${it.slug}:` });
+    for (const k of keys) {
+      const ref = k.name.slice(`encours:${it.slug}:`.length);
+      if (done.has(ref)) continue;
+      done.add(ref);
+      const other = JSON.parse((await env.ORDERS.get('commande:' + ref)) || 'null');
+      if (!other || !['EN_ATTENTE', 'ECHOUEE'].includes(other.status)) continue;
+      const { ok } = await sumup(env, `/v0.1/checkouts/${encodeURIComponent(other.checkout_id)}`, { method: 'DELETE' });
+      if (!ok) continue;  // déjà payé entre-temps : refreshOrder le verra et le signalera
+      const mine = new Set(order.items.map(i => i.slug));
+      other.status = 'DEJA_VENDUE';
+      other.sold = other.items.map(i => i.slug).filter(s => mine.has(s));
+      other.updated = new Date().toISOString();
+      await env.ORDERS.put('commande:' + ref, JSON.stringify(other));
+      for (const o of other.items) await env.ORDERS.delete(`encours:${o.slug}:${ref}`);
+    }
+  }
+}
+
 // Met à jour une commande d'après l'état réel du paiement chez SumUp.
 // Renvoie la commande (éventuellement mise à jour) ; envoie les emails au passage à « payée ».
 export async function refreshOrder(env, order) {
-  if (!order || order.status === 'PAYEE' || !order.checkout_id) return order;
+  if (!order || !['EN_ATTENTE', 'ECHOUEE'].includes(order.status) || !order.checkout_id) return order;
   const { ok, data } = await sumup(env, `/v0.1/checkouts/${encodeURIComponent(order.checkout_id)}`);
   if (!ok) return order;
   const before = order.status;
@@ -64,11 +98,46 @@ export async function refreshOrder(env, order) {
   order.updated = new Date().toISOString();
   if (order.status === 'PAYEE') {
     order.transaction_code = data.transaction_code || '';
-    for (const it of order.items) await env.ORDERS.put('vendu:' + it.slug, order.ref);
+    // Deux clients ont payé la même pièce au même instant : le second est remboursé.
+    const taken = [];
+    for (const it of order.items) {
+      const by = await env.ORDERS.get('vendu:' + it.slug);
+      if (by && by !== order.ref) taken.push(it.slug);
+    }
+    if (taken.length) {
+      order.status = 'PAYEE_DEJA_VENDUE';
+      order.sold = taken;
+    } else for (const it of order.items) await env.ORDERS.put('vendu:' + it.slug, order.ref);
   }
   await env.ORDERS.put('commande:' + order.ref, JSON.stringify(order));
-  if (order.status === 'PAYEE') await notify(env, order).catch(() => {});
+  if (order.status === 'PAYEE') {
+    await cancelOthers(env, order).catch(() => {});
+    await notify(env, order).catch(() => {});
+  } else if (order.status !== 'ECHOUEE') {  // un paiement refusé peut encore être retenté
+    for (const it of order.items) await env.ORDERS.delete(`encours:${it.slug}:${order.ref}`);
+    if (order.status === 'PAYEE_DEJA_VENDUE') await notifyRefund(env, order).catch(() => {});
+  }
   return order;
+}
+
+const sender = env => (to, subject, html) => fetch('https://api.resend.com/emails', {
+  method: 'POST',
+  headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+  body: JSON.stringify({ from: env.MAIL_FROM, to: [to], reply_to: maison.email || undefined, subject, html }),
+});
+
+// Paiement reçu pour une pièce déjà vendue : remboursement à faire par la maison.
+async function notifyRefund(env, order) {
+  if (!env.RESEND_API_KEY || !env.MAIL_FROM) return;
+  const send = sender(env), c = order.customer;
+  const names = order.items.filter(i => order.sold.includes(i.slug)).map(i => esc(i.name)).join(', ');
+  await send(c.email, `Votre commande ${order.ref} – Gems of Rod`,
+    `<p>Madame, Monsieur,</p><p>Nous sommes sincèrement désolés : ${names} a été vendue à un autre client quelques instants avant votre paiement.</p>
+<p>Votre paiement de ${eur(order.total)} vous sera remboursé intégralement. Nous revenons vers vous très rapidement ; si une autre pièce de notre sélection vous intéresse, il suffit de répondre à ce message.</p>
+<p>Avec mes sincères salutations,<br>L'équipe Gems of Rod</p>`);
+  if (maison.email) await send(maison.email, `À rembourser : commande ${order.ref} (${eur(order.total)})`,
+    `<p>La commande <b>${esc(order.ref)}</b> a été payée (transaction SumUp ${esc(order.transaction_code)}) alors que ${names} venait d'être vendue à un autre client.</p>
+<p>À rembourser depuis SumUp : ${eur(order.total)} à ${esc(c.prenom + ' ' + c.nom)} (${esc(c.email)}). Le client a été prévenu par email.</p>`);
 }
 
 // Emails de confirmation (client) et d'alerte (maison), si Resend est configuré.
@@ -80,11 +149,7 @@ async function notify(env, order) {
 <tr><td style="padding:6px 0">Livraison</td><td style="padding:6px 0;text-align:right">${eur(order.shipping)}</td></tr>
 <tr><td style="padding:6px 0"><b>Total payé</b></td><td style="padding:6px 0;text-align:right"><b>${eur(order.total)}</b></td></tr></table>`;
   const address = [c.prenom + ' ' + c.nom, c.adresse, c.complement, c.code_postal + ' ' + c.ville, c.pays].filter(Boolean).map(esc).join('<br>');
-  const send = (to, subject, html) => fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: env.MAIL_FROM, to: [to], reply_to: maison.email || undefined, subject, html }),
-  });
+  const send = sender(env);
   await send(c.email, `Votre commande ${order.ref} – Gems of Rod`,
     `<p>Madame, Monsieur,</p><p>Nous vous remercions pour votre commande <b>${esc(order.ref)}</b>, dont le paiement a bien été reçu.</p>${table}
 <p>Elle sera expédiée par ${esc((maison.conditions || [])[0] || 'Colissimo suivi et assuré')} à l'adresse suivante :<br>${address}</p>

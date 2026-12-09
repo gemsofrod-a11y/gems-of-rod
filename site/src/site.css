@@ -169,6 +169,10 @@ select{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius
 .info h1{font-size:clamp(34px,4vw,48px)}
 .info .price{display:block;font-size:38px;margin:18px 0 6px}
 .info .stock{color:var(--mute);font-size:15px}
+.info .stock.gone{color:var(--gold2)}
+.it.gone img{filter:grayscale(.7) brightness(.6)}
+.it.gone .price{color:var(--gold2);font:500 15px var(--sans)}
+.gone-msg{display:block;font-style:normal;font-size:13.5px;line-height:1.4;color:var(--gold2);margin-top:4px}
 .buy{display:grid;gap:12px;margin:24px 0}
 .assur{list-style:none;margin:0 0 28px;padding:18px 0;border-block:1px solid #4d1b27;display:grid;gap:8px;color:var(--mute);font-size:15px}
 .assur li{display:flex;gap:10px;align-items:center}
