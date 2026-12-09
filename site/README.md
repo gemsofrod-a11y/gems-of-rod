@@ -14,8 +14,8 @@ python3 site/tools/build.py          # génère le site dans site/dist/
 - `data/catalogue.json` : les 34 articles repris de SumUp (nom, prix, catégorie,
   textes, fiche technique, photos). Régénéré par l'import, ne pas éditer à la main.
 - `data/maison.json` : réglages de la maison (conditions affichées, pièces mises
-  en avant sur l'accueil, durée de validité des devis, acompte, liens). L'email de
-  contact y est vide tant que Sébastien n'a pas choisi l'adresse à afficher.
+  en avant sur l'accueil, durée de validité des devis, acompte, liens) et l'email de contact
+  officiel affiché sur le site.
 - `public/` : photos produits (WebP, 640 × 480 comme chez SumUp), logo détouré,
   photos de la maison. Copié tel quel dans `dist/`.
 - `src/site.css`, `src/site.js` : styles et script (panier, menu, filtres,
@@ -33,5 +33,5 @@ boutique SumUp reste en ligne.
 1. Paiement : panier → paiement SumUp (fonction Cloudflare qui crée le paiement,
    clé API jamais dans le code).
 2. Pages légales : mentions légales, CGV, livraison et retours, confidentialité.
-3. Email de contact à afficher, inscription à la lettre.
+3. Inscription à la lettre d'information.
 4. Publication Cloudflare, puis bascule DNS chez LWS (sans toucher aux MX).
