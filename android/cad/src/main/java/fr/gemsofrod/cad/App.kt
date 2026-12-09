@@ -350,7 +350,7 @@ private fun toast(ctx: Context, msg: String) = Toast.makeText(ctx, msg, Toast.LE
 private fun fmtFr(v: Double, d: Int = 2) = String.format(java.util.Locale.FRANCE, "%.${d}f", v)
 
 // ---- Scènes de démonstration (captures d'écran de la CI : adb shell am start … --es demo <nom>) ----
-private fun demoScreen(d: String) = when (d) { "projets" -> "projets"; "dessin-feuille", "dessin-formes", "dessin-points" -> "dessin"; "rapport", "rendu", "vues", "export", "pro", "tarifs" -> d; "gratuit-pro" -> "pro"; "gratuit-rapport" -> "rapport"; "gratuit-rendu" -> "rendu"; "gratuit-export" -> "export"; "gratuit-projets" -> "projets"; "collier-rapport" -> "rapport"; "collier-rendu" -> "rendu"; else -> "atelier" }
+private fun demoScreen(d: String) = when (d) { "projets" -> "projets"; "dessin-feuille", "dessin-formes", "dessin-points" -> "dessin"; "rapport", "rendu", "vues", "export", "pro", "tarifs" -> d; "gratuit-pro" -> "pro"; "gratuit-rapport" -> "rapport"; "gratuit-rendu" -> "rendu"; "dessin-metal-rendu" -> "rendu"; "gratuit-export" -> "export"; "gratuit-projets" -> "projets"; "collier-rapport" -> "rapport"; "collier-rendu" -> "rendu"; else -> "atelier" }
 private fun demoProject(d: String): Project {
     val t = Ring.TEMPLATES.associate { it.first to it.third }
     val ring = when (d) {
@@ -388,6 +388,9 @@ private fun demoProject(d: String): Project {
         "tulipe" -> Ring.default().with("setting", "tulipe").with("cut", "ovale").with("gem", "saphir").with("halo", 0).with("pave", false).with("shankStyle", "effile")
         // lot 4 (d'après Drakon) : pendentif à bélière, jonc ajouré, bague tressée
         // mode Dessin (01/12/2026) : un cœur et deux volutes tracés au stylet, en pendentif
+        // 09/12/2026 : pendentif dessiné aux formes de base (cercle, étoile pleine, barre courbée par des points)
+        "dessin-metal", "dessin-metal-rendu" -> Ring.drawing().with("drawing", org.json.JSONObject().put("profile", "rond").put("thick", 1.0).put("use", "pendentif").put("mirror", false).put("w", 1.0).put("span", 30.0)
+            .put("strokes", fr.gemsofrod.cad.ui.demoMetalStrokes()))
         "dessin", "dessin-feuille", "dessin-formes", "dessin-points" -> Ring.drawing().with("drawing", org.json.JSONObject().put("profile", "rond").put("thick", 1.0).put("use", "pendentif").put("mirror", true).put("w", 1.0).put("span", 30.0)
             .put("strokes", org.json.JSONArray().put(demoStroke((0..20).map { i -> val t = i / 20.0 * Math.PI; listOf(8.8 * Math.pow(Math.sin(t), 3.0), -0.55 * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))) }, 1.1))
                 .put(demoStroke((0..14).map { i -> val t = i / 14.0 * 4.5; listOf(4.5 + t * 1.2, 4.0 + Math.sin(t * 1.4) * 2.2) }, 0.9))))
@@ -455,7 +458,7 @@ private fun demoProject(d: String): Project {
     }
     val name = when { d.startsWith("collier-libre") || d == "collier-deplacer" || d == "collier-pont" -> "Collier Bohème"; d.startsWith("collier") -> "Collier Chapelet"; d.startsWith("chevaliere") || d.startsWith("gravure") || d == "epaisseurs" || d == "image-gravee" || d == "pave-plateau" -> "Chevalière Monogramme"; d.startsWith("libre") -> "Jardin d’or"; d == "marquise" || d == "metaux" -> "Création libre"; else -> "Halo Céleste" }
     return Project(name = name, client = if (d.startsWith("chevaliere") || d.startsWith("gravure")) "M. R." else "Mme L.", ring = ring, stage = when (d) {
-        "chaton", "couronne", "interactions", "selection", "chevaliere-plateau", "tulipe" -> 1; "corps", "courbure", "libre", "libre-catalogue", "libre-motif", "chaton-ajoute", "chaton-railbas", "marquise", "metaux", "chevaliere-corps", "epaisseurs", "pendentif", "belieres", "tresse", "dessin", "boucle", "cadre-coeur", "collier-festons", "collier-libre", "collier-deplacer", "collier-pont" -> 2; "collier", "collier-perles", "collier-nombre" -> 1; else -> 3 })
+        "chaton", "couronne", "interactions", "selection", "chevaliere-plateau", "tulipe" -> 1; "corps", "courbure", "libre", "libre-catalogue", "libre-motif", "chaton-ajoute", "chaton-railbas", "marquise", "metaux", "chevaliere-corps", "epaisseurs", "pendentif", "belieres", "tresse", "dessin", "dessin-metal", "dessin-metal-rendu", "boucle", "cadre-coeur", "collier-festons", "collier-libre", "collier-deplacer", "collier-pont" -> 2; "collier", "collier-perles", "collier-nombre" -> 1; else -> 3 })
 }
 private fun demoSetup(m: EditorModel, d: String) {
     when (d) {

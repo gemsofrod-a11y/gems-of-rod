@@ -192,6 +192,16 @@ internal fun demoTraces(): List<Trace> = listOf(
     Trace(listOf(Node(Offset(-10f, 10f), false), Node(Offset(-4f, 13.5f), false), Node(Offset(0f, 8.5f), true), Node(Offset(4f, 13.5f), false), Node(Offset(10f, 10f), false)), false, 0.9f, false),
 )
 
+/** Pendentif de démonstration en métal : cercle, étoile pleine dont les pointes touchent le cercle, barre ondulée
+ *  courbée par des points — d'un seul tenant (vérifié avec le moteur). */
+internal fun demoMetalStrokes(): JSONArray = JSONArray().apply {
+    listOf(
+        shapeTrace("cercle", Offset(-10f, -10f), Offset(10f, 10f), 1.0f, false),
+        shapeTrace("etoile", Offset(-10f, -10f), Offset(10f, 10f), 0.9f, true),
+        Trace(listOf(Node(Offset(-10f, 0f), false), Node(Offset(-5f, -2.5f), false), Node(Offset(0f, 0f), true), Node(Offset(5f, 2.5f), false), Node(Offset(10f, 0f), false)), false, 0.9f, false),
+    ).forEach { put(toJson(it)) }
+}
+
 @Composable
 fun DrawScreen(m: EditorModel, demo: String? = null, onDone: () -> Unit) {
     val d0 = m.ring.json().optJSONObject("drawing") ?: JSONObject()
