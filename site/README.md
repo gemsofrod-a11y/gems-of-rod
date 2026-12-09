@@ -56,7 +56,11 @@ Les paiements restant chez SumUp, l'app Gestion continue de voir les ventes.
 ## Publication prévue
 
 Cloudflare Pages (gratuit, usage commercial autorisé) : dossier racine `site`,
-commande de build `python3 tools/build.py`, dossier publié `dist`. Le domaine
+commande de build `python3 tools/build.py`, dossier publié `dist`.
+Projet créé le 09/12/2026 : `gems-of-rod` (adresse provisoire
+https://gems-of-rod.pages.dev), relié au dépôt GitHub, déploiement automatique à
+chaque enregistrement. Espace KV `gems-of-rod-commandes` lié sous le nom `ORDERS`.
+Attention, le dossier publié est `dist` (relatif à `site`), pas `site/dist`. Le domaine
 `gemsofrod.com` (chez LWS) ne bascule qu'une fois le site validé ; d'ici là la
 boutique SumUp reste en ligne.
 
