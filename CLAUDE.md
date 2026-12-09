@@ -632,3 +632,22 @@ de la maison (section « Voix de marque » ci-dessus). Les fichiers qu'elles
 créent (`about-me.md`, `voice.md`, `newsletter-voice.md`, `outputs/…`) sont
 exclus par `.gitignore` : ne jamais les versionner, le dépôt est public. Le
 système privé payant « AI OS for LinkedIn » de Charlie Hills n'est pas inclus.
+
+---
+
+## Site gemsofrod.com — boutique en ligne sur mesure (`site/`)
+
+Demandé le 09/12/2026 par Sébastien : remplacer la boutique en ligne SumUp
+(domaine `gemsofrod.com` chez LWS, aujourd'hui relié à SumUp) par un site codé
+sur mesure, design libre et luxueux (thème « Rubis nuit » choisi par lui :
+bordeaux, vieux rose, or champagne ; Cormorant Garamond + Jost ; boutons à reflet
+doré et onde au toucher), hébergé gratuitement (Cloudflare Pages prévu), paiement
+gardé chez SumUp pour que l'app Gestion continue de voir les ventes. Travailler
+« comme si on mettait en ligne dès le début » : catalogue réel repris de la
+boutique SumUp par `site/tools/import_sumup.py` (34 articles, photos, textes et
+fiches techniques de Sébastien), site généré par `site/tools/build.py` dans
+`site/dist/` (ignoré par git). Logo fourni par Sébastien (monogramme GR doré au
+diamant), détouré dans `site/public/img/logo/`. Aperçu à son lien d'artifact
+« Gems of Rod — Aperçu du site », republié à chaque étape. Ne jamais mettre de
+clé API ni de donnée client dans `site/` (dépôt public) ; l'email affiché vit
+dans `site/data/maison.json`. Voir `site/README.md`.
