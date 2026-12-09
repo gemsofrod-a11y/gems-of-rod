@@ -337,6 +337,10 @@ def main():
     (DIST / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
                                       + "".join(f"<url><loc>{u}</loc></url>\n" for u in urls) + "</urlset>\n")
     (DIST / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\n")
+    # Anciennes adresses de la boutique SumUp (gemsofrod.com/product/<slug>), connues de Google :
+    # redirigées pour de bon vers la fiche du nouveau site, le reste vers la boutique.
+    (DIST / "_redirects").write_text("".join(f"/product/{p['slug']} /produit/{p['slug']}.html 301\n" for p in CAT)
+                                     + "/product/* /boutique.html 301\n")
     print(f"site construit dans {DIST} : {len(CAT)} fiches produits")
     if pages.MISSING:
         print("À compléter dans data/maison.json avant la mise en ligne :")

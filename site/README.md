@@ -64,16 +64,26 @@ commande de build `python3 tools/build.py`, dossier publié `dist`.
 Projet créé le 09/12/2026 : `gems-of-rod` (adresse provisoire
 https://gems-of-rod.pages.dev), relié au dépôt GitHub, déploiement automatique à
 chaque enregistrement. Espace KV `gems-of-rod-commandes` lié sous le nom `ORDERS`.
-Attention, le dossier publié est `dist` (relatif à `site`), pas `site/dist`. Le domaine
-`gemsofrod.com` (chez LWS) ne bascule qu'une fois le site validé ; d'ici là la
-boutique SumUp reste en ligne.
+Attention, le dossier publié est `dist` (relatif à `site`), pas `site/dist`.
+
+Domaine (09/12/2026) : `gemsofrod.com` reste enregistré chez LWS, mais ses
+serveurs DNS sont ceux de Cloudflare (`lina.ns.cloudflare.com`,
+`zod.ns.cloudflare.com`), DNSSEC désactivé chez LWS. La zone importée chez
+Cloudflare garde la messagerie LWS : `mail` (A 193.203.239.100), `imap`, `pop`,
+`smtp`, `ftp`, MX, SPF, DKIM, DMARC, tous en « DNS only » — ne jamais les passer
+en « Proxied », l'email cesserait de fonctionner. Le TXT `google-site-verification`
+est gardé pour la Search Console. Les lignes `@` et `www` pointaient vers la
+boutique SumUp et sont remplacées par les domaines personnalisés du projet Pages.
+`dist/_redirects` (généré par `build.py`) renvoie les anciennes adresses SumUp
+`/product/<slug>` vers `/produit/<slug>.html` (301).
 
 ## Reste à faire
 
 1. Compléter `maison.json` : identité légale, SIRET, TVA, médiateur, frais de
    port et délai d'expédition.
-2. Créer le projet Cloudflare Pages, le KV `ORDERS` et les secrets.
-3. Source du catalogue après la bascule : l'import lit aujourd'hui la boutique
+2. Source du catalogue après la bascule : l'import lit aujourd'hui la boutique
    SumUp sur gemsofrod.com, qui ne sera plus là ; passer à l'export Excel SumUp
    ou éditer le catalogue directement.
-4. Bascule DNS chez LWS (sans toucher aux MX).
+3. Une fois la zone « Active » chez Cloudflare : domaines personnalisés
+   `gemsofrod.com` et `www.gemsofrod.com` dans le projet Pages, redirection
+   www → gemsofrod.com, puis sitemap dans la Search Console.
