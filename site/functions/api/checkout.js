@@ -1,7 +1,7 @@
 // POST /api/checkout : prépare le paiement SumUp d'un panier et renvoie l'adresse
 // de la page de paiement sécurisée. Les prix sont relus dans le catalogue, jamais
 // pris au navigateur.
-import { catalogue, json, round, shippingFor, readCustomer, reference, sumup, markPending } from '../../lib/shop.js';
+import { catalogue, json, round, shippingFor, readCustomer, reference, sumup, markPending, soldOutKey } from '../../lib/shop.js';
 
 export async function onRequestPost({ request, env }) {
   if (!env.SUMUP_API_KEY || !env.SUMUP_MERCHANT_CODE || !env.ORDERS)
@@ -14,7 +14,7 @@ export async function onRequestPost({ request, env }) {
   if (!items.length || items.length !== slugs.length)
     return json({ error: 'Une pièce de votre panier n\'est plus disponible. Actualisez la page.' }, 409);
   for (const p of items)
-    if (await env.ORDERS.get('vendu:' + p.slug)) return json({ error: `« ${p.name} » vient d'être vendue. Retirez-la du panier pour continuer.`, sold: p.slug }, 409);
+    if (await env.ORDERS.get(soldOutKey(p.slug))) return json({ error: `« ${p.name} » vient d'être vendue. Retirez-la du panier pour continuer.`, sold: p.slug }, 409);
 
   const customer = readCustomer(body.customer);
   if (customer.error) return json({ error: customer.error }, 400);

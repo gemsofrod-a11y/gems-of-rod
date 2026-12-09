@@ -3,8 +3,33 @@
 // sont des variables du projet Cloudflare, les commandes vivent dans le KV ORDERS.
 import catalogue from '../data/catalogue.json';
 import maison from '../data/maison.json';
+import stock from '../data/stock.json';
 
 export { catalogue, maison };
+
+// Stock : une pièce unique par défaut ; les articles en plusieurs exemplaires sont
+// listés dans data/stock.json. Le marqueur « épuisé » et le compteur de ventes sont
+// liés à la date du stock (« depuis ») : un réassort les remet à zéro.
+const stockOf = slug => {
+  const s = stock[slug];
+  return s && s.quantite > 0 ? { qty: s.quantite, tag: String(s.depuis) } : { qty: 1, tag: 'u' };
+};
+export const soldOutKey = slug => `epuise:${slug}@${stockOf(slug).tag}`;
+export const isSoldOutKey = name => {
+  const m = name.match(/^epuise:(.+)@([^@]+)$/);
+  return m && stockOf(m[1]).tag === m[2] ? m[1] : null;
+};
+// Enregistre une vente ; renvoie 'ok', 'dernier' (l'article vient de s'épuiser) ou 'deja' (plus rien).
+async function recordSale(env, slug, ref) {
+  const { qty, tag } = stockOf(slug);
+  const by = await env.ORDERS.get(soldOutKey(slug));
+  if (by && by !== ref) return 'deja';
+  const k = `ventes:${slug}@${tag}`;
+  const n = Number(await env.ORDERS.get(k) || 0) + 1;
+  await env.ORDERS.put(k, String(n));
+  if (n >= qty) { await env.ORDERS.put(soldOutKey(slug), ref); return 'dernier'; }
+  return 'ok';
+}
 
 export const json = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
@@ -63,8 +88,9 @@ export async function markPending(env, order) {
 // « déjà vendue », pour qu'ils reçoivent le message avant de payer.
 async function cancelOthers(env, order) {
   const done = new Set([order.ref]);
-  for (const it of order.items) {
-    await env.ORDERS.delete(`encours:${it.slug}:${order.ref}`);
+  for (const it of order.items) await env.ORDERS.delete(`encours:${it.slug}:${order.ref}`);
+  // seuls les articles qui viennent de s'épuiser annulent les paiements des autres
+  for (const it of order.items.filter(i => (order.exhausted || []).includes(i.slug))) {
     const { keys } = await env.ORDERS.list({ prefix: `encours:${it.slug}:` });
     for (const k of keys) {
       const ref = k.name.slice(`encours:${it.slug}:`.length);
@@ -98,16 +124,16 @@ export async function refreshOrder(env, order) {
   order.updated = new Date().toISOString();
   if (order.status === 'PAYEE') {
     order.transaction_code = data.transaction_code || '';
-    // Deux clients ont payé la même pièce au même instant : le second est remboursé.
-    const taken = [];
+    // Deux clients ont payé la dernière pièce au même instant : le second est remboursé.
+    const taken = [], last = [];
     for (const it of order.items) {
-      const by = await env.ORDERS.get('vendu:' + it.slug);
-      if (by && by !== order.ref) taken.push(it.slug);
+      if (await env.ORDERS.get(soldOutKey(it.slug)).then(by => by && by !== order.ref)) taken.push(it.slug);
     }
     if (taken.length) {
       order.status = 'PAYEE_DEJA_VENDUE';
       order.sold = taken;
-    } else for (const it of order.items) await env.ORDERS.put('vendu:' + it.slug, order.ref);
+    } else for (const it of order.items) if (await recordSale(env, it.slug, order.ref) === 'dernier') last.push(it.slug);
+    order.exhausted = last;
   }
   await env.ORDERS.put('commande:' + order.ref, JSON.stringify(order));
   if (order.status === 'PAYEE') {
@@ -159,5 +185,5 @@ async function notify(env, order) {
     `<p>Commande <b>${esc(order.ref)}</b> payée (transaction SumUp ${esc(order.transaction_code)}).</p>${table}
 <p><b>Livraison</b><br>${address}<br>${esc(c.email)}${c.telephone ? ' – ' + esc(c.telephone) : ''}</p>
 ${c.message ? `<p><b>Message du client</b><br>${esc(c.message)}</p>` : ''}
-<p>Ces pièces sont désormais affichées « vendues » au paiement ; pensez à mettre à jour le stock SumUp et l'app Gestion.</p>`);
+<p>Le stock en ligne a été décompté (une pièce unique ou un article épuisé s'affiche « Vendue ») ; pensez à mettre à jour le stock SumUp et l'app Gestion.</p>`);
 }
