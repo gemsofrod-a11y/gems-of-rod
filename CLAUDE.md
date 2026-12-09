@@ -659,4 +659,6 @@ paiement simultané signalé « à rembourser », webhook revérifié chez SumUp
 réglages KV `ORDERS`, `SUMUP_API_KEY`, `SUMUP_MERCHANT_CODE`, `RESEND_API_KEY`,
 `MAIL_FROM` dans Cloudflare uniquement. Pages légales générées par
 `site/tools/pages.py` : une info légale manquante s'affiche « à compléter », ne
-jamais l'inventer. Polices hébergées sur le site. Voir `site/README.md`.
+jamais l'inventer. Polices hébergées sur le site. Domaine (09/12/2026) : enregistré chez LWS, DNS
+chez Cloudflare ; les lignes de la messagerie LWS (mail, imap, pop, smtp, MX, SPF, DKIM,
+DMARC) restent en « DNS only », ne jamais les passer en « Proxied ». Voir `site/README.md`.
