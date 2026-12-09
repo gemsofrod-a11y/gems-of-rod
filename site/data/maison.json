@@ -3,9 +3,50 @@
  "instagram": "https://www.instagram.com/gems_of_rod/",
  "application": "https://play.google.com/store/apps/details?id=fr.gemsofrod.encyclopedie",
  "fondateur": "Sébastien Rodriguez",
- "conditions": ["Envoi Colissimo suivi et assuré", "Retour sous 14 jours", "Fiche d'identification sur demande"],
+ "conditions": [
+  "Envoi Colissimo suivi et assuré",
+  "Retour sous 14 jours",
+  "Fiche d'identification sur demande"
+ ],
  "devis_validite_jours": 15,
  "acompte_pourcent": 30,
- "vitrine_ouverture": ["spinelle-violet-1-355-carat", "spinelle-bleu-de-0-895-carat-de-taille-ovale", "l-eclat-des-profondeurs-aigue-marine-de-22-48-carats", "heliodore-jaune-dor-du-zimbabwe-7-045-carats"],
- "selection_du_moment": ["spinelle-violet-1-355-carat", "spinelle-lavande-1-125-carat", "spinelle-bleu-1-385-carat", "l-eclat-des-profondeurs-aigue-marine-de-22-48-carats", "grenat-couleur-changeante-taille-ovale-0-655-carat", "spinelle-rose-0-875-carat", "heliodore-jaune-dor-du-zimbabwe-7-045-carats", "pendentif-citrine-et-argent-925"]
+ "vitrine_ouverture": [
+  "spinelle-violet-1-355-carat",
+  "spinelle-bleu-de-0-895-carat-de-taille-ovale",
+  "l-eclat-des-profondeurs-aigue-marine-de-22-48-carats",
+  "heliodore-jaune-dor-du-zimbabwe-7-045-carats"
+ ],
+ "selection_du_moment": [
+  "spinelle-violet-1-355-carat",
+  "spinelle-lavande-1-125-carat",
+  "spinelle-bleu-1-385-carat",
+  "l-eclat-des-profondeurs-aigue-marine-de-22-48-carats",
+  "grenat-couleur-changeante-taille-ovale-0-655-carat",
+  "spinelle-rose-0-875-carat",
+  "heliodore-jaune-dor-du-zimbabwe-7-045-carats",
+  "pendentif-citrine-et-argent-925"
+ ],
+ "livraison": {
+  "FR": {
+   "nom": "France métropolitaine",
+   "prix": null,
+   "delai": ""
+  }
+ },
+ "expedition_sous_jours_ouvres": null,
+ "retour_frais": "client",
+ "legal": {
+  "raison_sociale": "",
+  "forme_juridique": "",
+  "siret": "",
+  "adresse": "",
+  "telephone": "",
+  "tva": "",
+  "mention_tva": "",
+  "directeur_publication": "Sébastien Rodriguez",
+  "mediateur_nom": "",
+  "mediateur_site": "",
+  "mediateur_adresse": "",
+  "hebergeur": "Cloudflare, Inc., 101 Townsend St, San Francisco, CA 94107, États-Unis (cloudflare.com)"
+ }
 }

@@ -21,17 +21,45 @@ python3 site/tools/build.py          # génère le site dans site/dist/
 - `src/site.css`, `src/site.js` : styles et script (panier, menu, filtres,
   galerie), sans bibliothèque.
 
+- `tools/pages.py` : pages commande, merci et pages légales (mentions légales,
+  CGV, livraison et retours, confidentialité). Une information légale absente de
+  `maison.json` (`legal`, `livraison`, `expedition_sous_jours_ouvres`) s'affiche
+  surlignée « à compléter » et le build en donne la liste : rien n'est inventé.
+- `public/fonts/` : Cormorant Garamond et Jost hébergées sur le site (licence OFL),
+  aucun appel à Google Fonts.
+
+## Paiement et commandes (Cloudflare Pages Functions)
+
+- `functions/api/checkout.js` : recalcule le prix depuis le catalogue (jamais celui
+  du navigateur), refuse une pièce déjà vendue ou un pays sans frais de port, crée
+  un paiement SumUp hébergé (Hosted Checkout) et renvoie le client vers SumUp.
+- `functions/api/sumup-webhook.js` : SumUp prévient du paiement ; le statut est
+  relu chez SumUp avant d'être cru. Pièce marquée vendue, emails envoyés une fois.
+- `functions/api/commande.js` : statut d'une commande pour la page merci (sans
+  donnée personnelle). `vendus.js` : pièces vendues. `lettre.js` : inscription à
+  la lettre avec consentement.
+- `lib/shop.js` : outils communs et emails (Resend, facultatif).
+
+Réglages Cloudflare (jamais dans le code, le dépôt est public) : espace KV lié
+sous le nom `ORDERS` ; variables `SUMUP_API_KEY` (secret), `SUMUP_MERCHANT_CODE`,
+et pour les emails `RESEND_API_KEY` (secret) + `MAIL_FROM` (domaine vérifié chez
+Resend par DNS). Sans ces réglages, le site s'affiche et refuse poliment le paiement.
+
+Les paiements restant chez SumUp, l'app Gestion continue de voir les ventes.
+
 ## Publication prévue
 
-Cloudflare Pages (gratuit, usage commercial autorisé) : commande de build
-`python3 site/tools/build.py`, dossier publié `site/dist`. Le domaine
+Cloudflare Pages (gratuit, usage commercial autorisé) : dossier racine `site`,
+commande de build `python3 tools/build.py`, dossier publié `dist`. Le domaine
 `gemsofrod.com` (chez LWS) ne bascule qu'une fois le site validé ; d'ici là la
 boutique SumUp reste en ligne.
 
 ## Reste à faire
 
-1. Paiement : panier → paiement SumUp (fonction Cloudflare qui crée le paiement,
-   clé API jamais dans le code).
-2. Pages légales : mentions légales, CGV, livraison et retours, confidentialité.
-3. Inscription à la lettre d'information.
-4. Publication Cloudflare, puis bascule DNS chez LWS (sans toucher aux MX).
+1. Compléter `maison.json` : identité légale, SIRET, TVA, médiateur, frais de
+   port et délai d'expédition.
+2. Créer le projet Cloudflare Pages, le KV `ORDERS` et les secrets.
+3. Source du catalogue après la bascule : l'import lit aujourd'hui la boutique
+   SumUp sur gemsofrod.com, qui ne sera plus là ; passer à l'export Excel SumUp
+   ou éditer le catalogue directement.
+4. Bascule DNS chez LWS (sans toucher aux MX).

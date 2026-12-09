@@ -1,0 +1,186 @@
+"""Pages fixes du site : commande, remerciement et pages légales.
+
+Les informations légales viennent de data/maison.json (clé "legal"). Tant qu'une
+information manque, la page l'affiche surlignée « à compléter » et le build le
+signale : ne jamais inventer un SIRET, une adresse ou un médiateur.
+"""
+import html
+
+e = lambda s: html.escape(str(s), quote=True)
+MISSING = []
+
+
+def val(m, key, label, sub="legal"):
+    v = (m.get(sub, {}) if sub else m).get(key)
+    if v in (None, ""):
+        MISSING.append(label)
+        return f'<mark class="todo">{e(label)} : à compléter</mark>'
+    return e(v)
+
+
+def prix_livraison(m):
+    z = m.get("livraison", {}).get("FR", {})
+    if not isinstance(z.get("prix"), (int, float)):
+        MISSING.append("Frais de port France")
+        return '<mark class="todo">frais de port : à compléter</mark>'
+    return "offerte" if z["prix"] == 0 else f'{z["prix"]:.2f}'.replace(".", ",") + " €"
+
+
+def legal_wrap(title, updated, inner):
+    return f"""
+<section class="band" style="padding-top:clamp(28px,4vw,56px)">
+ <div class="wrap legal-page">
+  <h1>{title}</h1>
+  <p class="lead" style="margin-top:10px">Dernière mise à jour : {updated}</p>
+  {inner}
+ </div>
+</section>"""
+
+
+def mentions(m, updated):
+    L = lambda k, l: val(m, k, l)
+    return legal_wrap("Mentions légales", updated, f"""
+<h2>Éditeur du site</h2>
+<p>Le site gemsofrod.com est édité par {L('raison_sociale', 'Nom ou raison sociale')}, {L('forme_juridique', 'Forme juridique (ex. entreprise individuelle, micro-entreprise)')}.</p>
+<p>SIRET : {L('siret', 'Numéro SIRET')}<br>Adresse : {L('adresse', 'Adresse du siège')}<br>
+Email : <a href="mailto:{e(m.get('email', ''))}">{e(m.get('email', ''))}</a>{('<br>Téléphone : ' + e(m['legal']['telephone'])) if m['legal'].get('telephone') else ''}<br>
+TVA : {L('mention_tva', 'Numéro de TVA intracommunautaire ou mention « TVA non applicable, art. 293 B du CGI »')}</p>
+<p>Directeur de la publication : {L('directeur_publication', 'Directeur de la publication')}.</p>
+<h2>Hébergement</h2>
+<p>{L('hebergeur', 'Hébergeur')}.</p>
+<h2>Propriété intellectuelle</h2>
+<p>Les textes, photographies, le logo et la marque Gems of Rod sont la propriété de leur éditeur. Toute reproduction, même partielle, sans autorisation écrite est interdite.</p>
+<p>Polices de caractères Cormorant Garamond et Jost, sous licence SIL Open Font License 1.1, servies depuis ce site.</p>
+<h2>Contact</h2>
+<p>Pour toute question : <a href="mailto:{e(m.get('email', ''))}">{e(m.get('email', ''))}</a>.</p>""")
+
+
+def cgv(m, updated):
+    L = lambda k, l: val(m, k, l)
+    retour = ("Les frais de retour sont à la charge du client." if m.get("retour_frais") == "client"
+              else "Les frais de retour sont pris en charge par Gems of Rod.")
+    exp = m.get("expedition_sous_jours_ouvres")
+    exp_txt = (f"La commande est expédiée sous {exp} jours ouvrés après réception du paiement."
+               if exp else val(m, "expedition_sous_jours_ouvres", "Délai d'expédition après paiement", sub=None))
+    return legal_wrap("Conditions générales de vente", updated, f"""
+<p>Les présentes conditions générales de vente (CGV) s'appliquent à toute commande passée sur le site gemsofrod.com auprès de {L('raison_sociale', 'Nom ou raison sociale')}, SIRET {L('siret', 'Numéro SIRET')}, {L('adresse', 'Adresse du siège')} (ci-après « Gems of Rod »), par un client consommateur. Elles sont acceptées par le client au moment de la commande.</p>
+
+<h2>Article 1 – Produits</h2>
+<p>Gems of Rod vend des pierres précieuses et des pierres fines naturelles, des pierres de synthèse clairement désignées comme telles, des bijoux et du matériel de gemmologie. Chaque fiche indique les caractéristiques essentielles de la pièce : espèce, poids, taille, dimensions, traitement et, lorsqu'elle peut être établie, l'origine.</p>
+<p>Les pierres sont des pièces uniques. Les photographies sont prises au plus près de la réalité ; la perception de la couleur peut toutefois varier légèrement selon l'écran et l'éclairage. Une fiche d'identification est disponible sur demande.</p>
+
+<h2>Article 2 – Prix</h2>
+<p>Les prix sont indiqués en euros, toutes taxes comprises. {L('mention_tva', 'Numéro de TVA intracommunautaire ou mention « TVA non applicable, art. 293 B du CGI »')}. Les frais de livraison sont indiqués avant le paiement et s'ajoutent au prix des articles. Le prix applicable est celui affiché au moment de la validation de la commande.</p>
+
+<h2>Article 3 – Commande</h2>
+<p>Le client ajoute les pièces choisies à son panier, renseigne ses coordonnées et son adresse de livraison, prend connaissance des présentes CGV et les accepte, puis procède au paiement. La commande est ferme dès l'acceptation du paiement. Un email de confirmation récapitulant la commande est alors adressé au client.</p>
+<p>Les pierres étant des pièces uniques, une pièce payée simultanément par deux clients est attribuée au premier paiement accepté ; le second client est intégralement remboursé.</p>
+
+<h2>Article 4 – Paiement</h2>
+<p>Le paiement s'effectue par carte bancaire sur la page de paiement sécurisée de SumUp. Gems of Rod n'a jamais accès aux données de la carte du client.</p>
+
+<h2>Article 5 – Livraison</h2>
+<p>Les commandes sont livrées en France métropolitaine par Colissimo, en envoi suivi et assuré. Frais de livraison : {prix_livraison(m)}. {exp_txt} Le numéro de suivi est communiqué au client lors de l'expédition.</p>
+<p>Le risque de perte ou d'endommagement est transféré au client lorsque celui-ci, ou un tiers qu'il a désigné, prend physiquement possession du colis. Le client est invité à vérifier l'état du colis à la réception et à signaler toute anomalie au transporteur et à Gems of Rod dans les meilleurs délais.</p>
+
+<h2>Article 6 – Droit de rétractation</h2>
+<p>Conformément aux articles L221-18 et suivants du Code de la consommation, le client dispose d'un délai de quatorze jours à compter de la réception de sa commande pour exercer son droit de rétractation, sans avoir à justifier de motif. Il en informe Gems of Rod par une déclaration dénuée d'ambiguïté, par exemple par email à <a href="mailto:{e(m.get('email', ''))}">{e(m.get('email', ''))}</a>, puis renvoie la pièce dans les quatorze jours suivant cette déclaration, dans son état d'origine et avec ses documents. {retour} Un envoi suivi et assuré est vivement recommandé.</p>
+<p>Gems of Rod rembourse la totalité des sommes versées, frais de livraison initiaux compris (sur la base du mode de livraison standard), au plus tard quatorze jours après avoir été informé de la rétractation. Ce remboursement peut être différé jusqu'à la réception de la pièce retournée. Il est effectué par le même moyen de paiement que celui utilisé pour la commande.</p>
+<p>Conformément à l'article L221-28 du Code de la consommation, le droit de rétractation ne s'applique pas aux biens confectionnés selon les spécifications du client ou nettement personnalisés, notamment les bijoux créés sur mesure et les pierres taillées à la demande.</p>
+
+<h2>Article 7 – Garanties légales</h2>
+<p>Le client bénéficie de la garantie légale de conformité (articles L217-3 et suivants du Code de la consommation) pendant deux ans à compter de la délivrance du bien, et de la garantie des vices cachés (articles 1641 et suivants du Code civil) pendant deux ans à compter de la découverte du vice. Au titre de la garantie de conformité, le client peut obtenir la réparation ou le remplacement du bien, ou à défaut une réduction du prix ou la résolution de la vente ; il n'a pas à prouver l'existence du défaut de conformité apparu dans les deux ans suivant la délivrance.</p>
+
+<h2>Article 8 – Sur-mesure</h2>
+<p>Les créations sur mesure font l'objet d'un devis valable {e(m.get('devis_validite_jours', ''))} jours. Un acompte de {e(m.get('acompte_pourcent', ''))} % est demandé à la commande ; son versement vaut validation ferme de la commande.</p>
+
+<h2>Article 9 – Données personnelles</h2>
+<p>Les données nécessaires au traitement des commandes sont traitées conformément à la <a href="confidentialite.html">politique de confidentialité</a>.</p>
+
+<h2>Article 10 – Réclamations et médiation</h2>
+<p>Toute réclamation peut être adressée à <a href="mailto:{e(m.get('email', ''))}">{e(m.get('email', ''))}</a>. À défaut de solution amiable, le client peut recourir gratuitement au médiateur de la consommation dont relève Gems of Rod, conformément aux articles L612-1 et suivants du Code de la consommation : {L('mediateur_nom', 'Nom du médiateur de la consommation')}, {L('mediateur_adresse', 'Adresse du médiateur')}, {L('mediateur_site', 'Site internet du médiateur')}.</p>
+
+<h2>Article 11 – Droit applicable</h2>
+<p>Les présentes CGV sont soumises au droit français. En cas de litige, le client consommateur peut saisir la juridiction de son lieu de domicile ou du lieu de livraison.</p>""")
+
+
+def livraison(m, updated):
+    retour = "à la charge du client" if m.get("retour_frais") == "client" else "pris en charge par Gems of Rod"
+    z = m.get("livraison", {}).get("FR", {})
+    return legal_wrap("Livraison et retours", updated, f"""
+<h2>Livraison</h2>
+<p>Toutes les commandes partent par Colissimo, en envoi suivi et assuré, dans un emballage discret. Livraison en France métropolitaine : {prix_livraison(m)}.{(' Délai indicatif : ' + e(z['delai']) + '.') if z.get('delai') else ''}</p>
+<p>Pour une livraison hors de France métropolitaine, écrivez-nous avant de commander : <a href="mailto:{e(m.get('email', ''))}">{e(m.get('email', ''))}</a>.</p>
+<h2>Retours</h2>
+<p>Vous disposez de quatorze jours à compter de la réception pour changer d'avis. Prévenez-nous par email, puis renvoyez la pièce dans son état d'origine avec ses documents, en envoi suivi et assuré. Les frais de retour sont {retour}. Le remboursement intervient au plus tard quatorze jours après votre demande, et au plus tard à la réception de la pièce.</p>
+<p>Les bijoux créés sur mesure et les pierres taillées à la demande ne peuvent pas être retournés, sauf défaut de conformité. Le détail figure dans les <a href="cgv.html">conditions générales de vente</a>.</p>""")
+
+
+def confidentialite(m, updated):
+    return legal_wrap("Politique de confidentialité", updated, f"""
+<p>Le responsable du traitement est {val(m, 'raison_sociale', 'Nom ou raison sociale')}, joignable à <a href="mailto:{e(m.get('email', ''))}">{e(m.get('email', ''))}</a>.</p>
+<h2>Données collectées et pourquoi</h2>
+<ul>
+<li><b>Commandes</b> : nom, prénom, email, téléphone, adresse de livraison et contenu de la commande, pour préparer, expédier et facturer la commande (exécution du contrat), puis conservés pour les obligations comptables (dix ans pour les pièces comptables).</li>
+<li><b>Paiement</b> : traité directement par SumUp sur sa page sécurisée. Gems of Rod ne voit ni ne conserve les données de carte bancaire.</li>
+<li><b>Lettre d'information</b> : votre adresse email, uniquement si vous cochez la case d'accord, pour vous écrire au sujet des nouvelles pierres. Vous pouvez vous désinscrire à tout moment en répondant à un message ou en nous écrivant.</li>
+<li><b>Emails envoyés</b> : nos réponses et vos échanges avec nous, le temps de traiter votre demande.</li>
+</ul>
+<h2>Qui reçoit ces données</h2>
+<p>Uniquement les prestataires nécessaires : SumUp (paiement), Cloudflare (hébergement du site et stockage des commandes), Resend (envoi des emails de confirmation) et La Poste – Colissimo (livraison). Vos données ne sont jamais vendues ni louées.</p>
+<h2>Cookies et mesure d'audience</h2>
+<p>Le site n'utilise aucun cookie publicitaire ni outil de mesure d'audience. Votre panier est simplement gardé dans votre navigateur (stockage local), ce qui ne nécessite pas de consentement. Les polices de caractères sont servies depuis le site lui-même, sans appel à un service tiers.</p>
+<h2>Vos droits</h2>
+<p>Vous pouvez accéder à vos données, les faire rectifier ou effacer, vous opposer à leur traitement, en demander la limitation ou la portabilité, en écrivant à <a href="mailto:{e(m.get('email', ''))}">{e(m.get('email', ''))}</a>. Vous pouvez aussi adresser une réclamation à la CNIL (cnil.fr).</p>""")
+
+
+def commande(m):
+    pays = "".join(f'<option value="{e(k)}">{e(z["nom"])}</option>' for k, z in m.get("livraison", {}).items())
+    return f"""
+<section class="band" style="padding-top:clamp(28px,4vw,56px)">
+ <div class="wrap">
+  <h1>Votre commande</h1>
+  <div class="checkout">
+   <form id="orderForm" class="form" novalidate>
+    <h2>Livraison</h2>
+    <div class="fields">
+     <label>Prénom<input id="f-prenom" name="prenom" autocomplete="given-name" required></label>
+     <label>Nom<input id="f-nom" name="nom" autocomplete="family-name" required></label>
+     <label>Email<input id="f-email" name="email" type="email" autocomplete="email" required></label>
+     <label>Téléphone <small>(pour le transporteur)</small><input id="f-telephone" name="telephone" type="tel" autocomplete="tel"></label>
+     <label class="full">Adresse<input id="f-adresse" name="adresse" autocomplete="address-line1" required></label>
+     <label class="full">Complément <small>(bâtiment, étage…)</small><input id="f-complement" name="complement" autocomplete="address-line2"></label>
+     <label>Code postal<input id="f-code_postal" name="code_postal" autocomplete="postal-code" inputmode="numeric" required></label>
+     <label>Ville<input id="f-ville" name="ville" autocomplete="address-level2" required></label>
+     <label class="full">Pays<select id="f-pays" name="pays">{pays}</select></label>
+     <label class="full">Un message pour l'atelier <small>(facultatif)</small><textarea id="f-message" name="message" rows="3"></textarea></label>
+    </div>
+    <label class="check"><input type="checkbox" id="f-cgv"> <span>J'ai lu et j'accepte les <a href="cgv.html">conditions générales de vente</a>.</span></label>
+    <button class="btn solid wide" type="submit" id="orderPay">Payer par carte</button>
+    <p class="msg" id="orderMsg" aria-live="polite"></p>
+    <p class="small">Vous serez dirigé vers la page de paiement sécurisée de SumUp. Gems of Rod ne voit jamais les données de votre carte.</p>
+   </form>
+   <aside class="summary" aria-label="Récapitulatif">
+    <h2>Récapitulatif</h2>
+    <div id="sumList"></div>
+    <div class="sumrow"><span>Livraison</span><span id="sumShip"></span></div>
+    <div class="sumrow total"><span>Total</span><b id="sumTotal"></b></div>
+    <ul class="assur" style="margin-top:18px">{"".join(f"<li>{e(t)}</li>" for t in m["conditions"])}</ul>
+   </aside>
+  </div>
+ </div>
+</section>"""
+
+
+def merci():
+    return """
+<section class="band" style="padding-top:clamp(40px,6vw,88px)">
+ <div class="wrap" style="max-width:760px">
+  <div id="thanks" class="thanks">
+   <h1>Merci</h1>
+   <p class="lead" id="thanksMsg">Nous vérifions votre paiement…</p>
+   <div id="thanksList"></div>
+   <div class="ctas"><a class="btn" href="boutique.html">Retour à la boutique <span class="arrow">→</span></a></div>
+  </div>
+ </div>
+</section>"""

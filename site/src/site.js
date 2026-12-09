@@ -57,21 +57,97 @@ $('#cartBtn').addEventListener('click', () => openCart(true));
 $('#closeCart').addEventListener('click', () => openCart(false));
 $('#veil').addEventListener('click', () => openCart(false));
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { openCart(false); toggleMenu(false); } });
-$('#pay').addEventListener('click', () => {
-  $('#payMsg').textContent = cart.length
-    ? 'Le paiement sécurisé SumUp sera branché avant la mise en ligne : aucune somme n\'est débitée pour l\'instant.'
-    : 'Ajoutez d\'abord une pierre au panier.';
-});
+/* appels aux fonctions du site (absentes dans l'aperçu : réponse claire) */
+async function api(path, body) {
+  try {
+    const r = await fetch(ROOT + 'api/' + path, body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {});
+    const ct = r.headers.get('content-type') || '';
+    if (!ct.includes('json')) return {offline: true};
+    return Object.assign({httpOk: r.ok}, await r.json());
+  } catch (e) { return {offline: true}; }
+}
 
 /* lettre d'information */
 const nl = $('#nl');
-if (nl) nl.addEventListener('submit', e => {
+if (nl) nl.addEventListener('submit', async e => {
   e.preventDefault();
-  const v = $('#nlEmail').value.trim();
-  $('#nlMsg').textContent = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)
-    ? 'Merci. L\'inscription sera active dès la mise en ligne du site.'
-    : 'Merci d\'indiquer une adresse email valide.';
+  const v = $('#nlEmail').value.trim(), msg = $('#nlMsg');
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) { msg.textContent = 'Merci d\'indiquer une adresse email valide.'; return; }
+  if (!$('#nlConsent').checked) { msg.textContent = 'Merci de cocher la case d\'accord.'; return; }
+  const r = await api('lettre', {email: v, consent: true});
+  msg.textContent = r.offline ? 'Aperçu : l\'inscription fonctionnera une fois le site en ligne.'
+    : r.ok ? 'Merci, vous êtes inscrit. À très bientôt.' : (r.error || 'Inscription impossible pour le moment.');
+  if (r.ok) nl.reset();
 });
+
+/* pièces déjà vendues en ligne */
+api('vendus').then(r => {
+  const sold = new Set(r.vendus || []);
+  if (!sold.size) return;
+  $$('.card').forEach(c => { const b = c.querySelector('.add'); if (b && sold.has(b.dataset.slug)) { c.classList.add('sold'); b.disabled = true; b.textContent = 'Vendue'; } });
+  $$('.info .add').forEach(b => { if (sold.has(b.dataset.slug)) { b.disabled = true; b.textContent = 'Cette pièce est vendue'; } });
+  const before = cart.length; cart = cart.filter(s => !sold.has(s));
+  if (cart.length !== before) { save(); drawCart(); }
+});
+
+/* page de commande */
+const form = $('#orderForm');
+const SHIP = window.GOR_SHIP || {};
+function drawSummary() {
+  if (!form) return;
+  const items = cart.map(s => CAT[s]);
+  $('#sumList').innerHTML = items.length ? cart.map(s => { const p = CAT[s]; return `<div class="it"><img src="${ROOT}${esc(p.img)}" alt=""><div><b>${esc(p.name)}</b><button data-rm="${esc(s)}">Retirer</button></div><span class="price">${eur.format(p.price)}</span></div>`; }).join('')
+    : '<p class="empty">Votre panier est vide. <a href="boutique.html">Voir la boutique</a></p>';
+  const ship = SHIP[$('#f-pays').value];
+  const sub = items.reduce((a, p) => a + p.price, 0);
+  $('#sumShip').textContent = typeof ship === 'number' ? (ship ? eur.format(ship) : 'Offerte') : 'À confirmer';
+  $('#sumTotal').textContent = eur.format(sub + (typeof ship === 'number' ? ship : 0));
+  $('#orderPay').disabled = !items.length;
+}
+if (form) {
+  try { const saved = JSON.parse(localStorage.getItem('gor-client') || '{}'); for (const [k, v] of Object.entries(saved)) { const el = $('#f-' + k); if (el && k !== 'message') el.value = v; } } catch (e) {}
+  $('#f-pays').addEventListener('change', drawSummary);
+  document.addEventListener('click', e => { if (e.target.closest('[data-rm]')) setTimeout(drawSummary); });
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const msg = $('#orderMsg'), btn = $('#orderPay');
+    const customer = {};
+    ['prenom', 'nom', 'email', 'telephone', 'adresse', 'complement', 'code_postal', 'ville', 'pays', 'message'].forEach(k => customer[k] = $('#f-' + k).value.trim());
+    const need = ['prenom', 'nom', 'email', 'adresse', 'code_postal', 'ville'].find(k => !customer[k]);
+    if (need) { msg.textContent = 'Merci de compléter tous les champs obligatoires.'; $('#f-' + need).focus(); return; }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(customer.email)) { msg.textContent = 'Merci d\'indiquer une adresse email valide.'; $('#f-email').focus(); return; }
+    if (!$('#f-cgv').checked) { msg.textContent = 'Merci d\'accepter les conditions générales de vente.'; return; }
+    try { const {message, ...keep} = customer; localStorage.setItem('gor-client', JSON.stringify(keep)); } catch (e) {}
+    btn.disabled = true; btn.textContent = 'Préparation du paiement…'; msg.textContent = '';
+    const r = await api('checkout', {items: cart, customer, cgv: true});
+    if (r.url) { location.href = r.url; return; }
+    btn.disabled = false; btn.textContent = 'Payer par carte';
+    msg.textContent = r.offline ? 'Aperçu : le paiement SumUp sera actif une fois le site en ligne. Votre formulaire est bien rempli.' : (r.error || 'Le paiement n\'a pas pu être préparé.');
+    if (r.sold) { cart = cart.filter(s => s !== r.sold); save(); drawCart(); drawSummary(); }
+  });
+  drawSummary();
+}
+
+/* page de remerciement */
+const thanks = $('#thanks');
+if (thanks) {
+  const ref = new URLSearchParams(location.search).get('commande');
+  const show = r => {
+    const m = $('#thanksMsg');
+    if (r.offline || !ref) { m.textContent = 'Aucune commande à afficher.'; return; }
+    if (r.status === 'PAYEE') {
+      m.textContent = `Votre commande ${r.ref} est confirmée et payée. Un email de confirmation vient de vous être envoyé ; vous recevrez le numéro de suivi Colissimo dès l'expédition.`;
+      $('#thanksList').innerHTML = r.items.map(i => `<div class="it"><b>${esc(i.name)}</b><span class="price">${eur.format(i.price)}</span></div>`).join('')
+        + `<div class="sumrow"><span>Livraison</span><span>${r.shipping ? eur.format(r.shipping) : 'Offerte'}</span></div><div class="sumrow total"><span>Total payé</span><b>${eur.format(r.total)}</b></div>`;
+      const paid = new Set(r.items.map(i => i.slug)); cart = cart.filter(s => !paid.has(s)); save(); drawCart();
+    } else if (r.status === 'EN_ATTENTE') {
+      m.textContent = 'Votre paiement est en cours de confirmation par SumUp…'; setTimeout(() => api('commande?ref=' + encodeURIComponent(ref)).then(show), 3000);
+    } else if (r.status === 'ECHOUEE' || r.status === 'EXPIREE') {
+      m.textContent = 'Le paiement n\'a pas abouti et rien n\'a été débité. Votre panier est intact : vous pouvez réessayer.';
+    } else m.textContent = r.error || 'Commande introuvable.';
+  };
+  api('commande?ref=' + encodeURIComponent(ref || '')).then(show);
+}
 
 /* boutique : filtres et tri */
 const grid = $('#shopGrid');

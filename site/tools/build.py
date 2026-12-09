@@ -7,10 +7,13 @@ Entrées : site/data/catalogue.json (repris de SumUp par import_sumup.py),
 site/data/maison.json (coordonnées affichées), site/public/ (photos, logo),
 site/src/ (styles et script). Sortie : des pages HTML prêtes à publier.
 """
-import html, json, re, shutil
+import html, json, re, shutil, sys
 from datetime import date
 from pathlib import Path
 from urllib.parse import quote
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pages  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
@@ -83,8 +86,6 @@ def page(r, title, desc, body, path, current="", head_extra="", search=""):
 <meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:type" content="website"><meta property="og:site_name" content="Gems of Rod">
 <link rel="icon" href="{r}img/logo/icone-32.png" sizes="32x32"><link rel="apple-touch-icon" href="{r}img/logo/icone-180.png">
 <meta name="theme-color" content="#1a050b">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{r}assets/site.css">
 {head_extra}</head>
 <body>
@@ -103,15 +104,15 @@ def page(r, title, desc, body, path, current="", head_extra="", search=""):
 <div><img class="brandf" src="{r}img/logo/logo.webp" alt="Gems of Rod" width="210" height="130" loading="lazy"><p>Atelier lapidaire et maison de gemmes de couleur. Pierres précieuses et fines naturelles, taillées à la main en France.</p></div>
 <div><h4>Boutique</h4><ul>{shop_links}</ul></div>
 <div><h4>Contact</h4><ul>{contact_links}</ul></div>
-<div><h4>Informations</h4><ul><li>Mentions légales</li><li>Conditions générales de vente</li><li>Livraison et retours</li><li>Confidentialité</li></ul></div>
+<div><h4>Informations</h4><ul><li><a href="{r}livraison-retours.html">Livraison et retours</a></li><li><a href="{r}cgv.html">Conditions générales de vente</a></li><li><a href="{r}mentions-legales.html">Mentions légales</a></li><li><a href="{r}confidentialite.html">Confidentialité</a></li></ul></div>
 </div>
-<div class="legal"><span>© {date.today().year} Gems of Rod, gemsofrod.com</span><span>Pages légales en cours de rédaction</span></div></footer>
+<div class="legal"><span>© {date.today().year} Gems of Rod, gemsofrod.com</span><span>Paiement sécurisé par SumUp</span></div></footer>
 <div class="veil" id="veil"></div>
 <aside class="cart" id="cart" aria-label="Panier" aria-hidden="true">
 <div class="cart-h"><h3>Votre panier</h3><button class="icon-btn" id="closeCart" aria-label="Fermer le panier">{ICON['close']}</button></div>
 <div class="cart-l" id="cartList"></div>
 <div class="cart-f"><div class="tot"><span>Total</span><b id="total"></b></div>
-<button class="btn solid wide" id="pay">Payer en toute sécurité</button>
+<a class="btn solid wide" id="pay" href="{r}commande.html">Commander <span class="arrow">→</span></a>
 <small id="payMsg">{e(TERMS[0])}. Paiement par carte via SumUp.</small></div>
 </aside>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -231,7 +232,7 @@ def home():
 <section class="band letter">
  <div class="wrap">
   <div><h2>Les nouvelles pierres, en avant-première</h2><p class="lead" style="margin-top:12px">Une lettre par mois : nouvelles pierres, coulisses de l'atelier, conseils pour bien choisir.</p></div>
-  <form class="nl" id="nl" novalidate><label for="nlEmail" class="vh">Votre adresse email</label><input id="nlEmail" type="email" placeholder="Votre adresse email" autocomplete="email"><button class="btn solid" type="submit">S'inscrire</button><p class="msg" id="nlMsg" aria-live="polite"></p></form>
+  <form class="nl" id="nl" novalidate><label for="nlEmail" class="vh">Votre adresse email</label><input id="nlEmail" type="email" placeholder="Votre adresse email" autocomplete="email"><button class="btn solid" type="submit">S'inscrire</button><label class="check"><input type="checkbox" id="nlConsent"> <span>J'accepte de recevoir la lettre de Gems of Rod. Désinscription en un clic, voir la <a href="confidentialite.html">confidentialité</a>.</span></label><p class="msg" id="nlMsg" aria-live="polite"></p></form>
  </div>
 </section>"""
     org = {"@context": "https://schema.org", "@type": "Organization", "name": "Gems of Rod", "url": SITE, "logo": f"{SITE}/img/logo/logo.webp"}
@@ -315,9 +316,20 @@ def main():
     for f in ("site.css", "site.js"):
         shutil.copy(ROOT / "src" / f, DIST / "assets" / f)
     mini = {p["slug"]: {"name": p["name"], "price": p["price"], "img": img(p)} for p in avail}
-    (DIST / "assets" / "catalogue.js").write_text("window.GOR_CAT=" + json.dumps(mini, ensure_ascii=False, separators=(",", ":")) + ";\n")
+    ship = {k: z.get("prix") for k, z in MAISON.get("livraison", {}).items()}
+    (DIST / "assets" / "catalogue.js").write_text("window.GOR_CAT=" + json.dumps(mini, ensure_ascii=False, separators=(",", ":"))
+                                                 + ";\nwindow.GOR_SHIP=" + json.dumps(ship) + ";\n")
     (DIST / "index.html").write_text(home())
     (DIST / "boutique.html").write_text(shop())
+    upd = date.today().strftime("%d/%m/%Y")
+    extra = [("commande.html", "Votre commande | Gems of Rod", "Finaliser votre commande Gems of Rod.", pages.commande(MAISON)),
+             ("merci.html", "Merci | Gems of Rod", "Confirmation de commande Gems of Rod.", pages.merci()),
+             ("mentions-legales.html", "Mentions légales | Gems of Rod", "Mentions légales du site gemsofrod.com.", pages.mentions(MAISON, upd)),
+             ("cgv.html", "Conditions générales de vente | Gems of Rod", "Conditions générales de vente de Gems of Rod.", pages.cgv(MAISON, upd)),
+             ("livraison-retours.html", "Livraison et retours | Gems of Rod", "Livraison Colissimo suivie et assurée, retours sous 14 jours.", pages.livraison(MAISON, upd)),
+             ("confidentialite.html", "Confidentialité | Gems of Rod", "Politique de confidentialité de gemsofrod.com.", pages.confidentialite(MAISON, upd))]
+    for name, title, desc, body in extra:
+        (DIST / name).write_text(page("", title, desc, body, name))
     (DIST / "produit").mkdir()
     for p in CAT:
         (DIST / "produit" / f"{p['slug']}.html").write_text(product(p))
@@ -326,6 +338,10 @@ def main():
                                       + "".join(f"<url><loc>{u}</loc></url>\n" for u in urls) + "</urlset>\n")
     (DIST / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\n")
     print(f"site construit dans {DIST} : {len(CAT)} fiches produits")
+    if pages.MISSING:
+        print("À compléter dans data/maison.json avant la mise en ligne :")
+        for m in dict.fromkeys(pages.MISSING):
+            print("  -", m)
 
 if __name__ == "__main__":
     main()
