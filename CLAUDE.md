@@ -661,4 +661,9 @@ réglages KV `ORDERS`, `SUMUP_API_KEY`, `SUMUP_MERCHANT_CODE`, `RESEND_API_KEY`,
 `site/tools/pages.py` : une info légale manquante s'affiche « à compléter », ne
 jamais l'inventer. Polices hébergées sur le site. Domaine (09/12/2026) : enregistré chez LWS, DNS
 chez Cloudflare ; les lignes de la messagerie LWS (mail, imap, pop, smtp, MX, SPF, DKIM,
-DMARC) restent en « DNS only », ne jamais les passer en « Proxied ». Voir `site/README.md`.
+DMARC) restent en « DNS only », ne jamais les passer en « Proxied ». Lettre
+d'information (10/12/2026) : inscriptions du site ajoutées à la liste Brevo n° 2 (compte
+gratuit de Sébastien, réglages `BREVO_API_KEY` secret + `BREVO_LIST_ID` dans Cloudflare) ;
+lettre rédigée par Claude, relue et envoyée par Sébastien depuis Brevo. Dans Cloudflare,
+« Retry deployment » sur une ligne ancienne remet cette ancienne version en ligne : ne relancer
+que la ligne du haut. Voir `site/README.md`.
