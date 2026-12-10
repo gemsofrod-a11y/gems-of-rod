@@ -7,7 +7,8 @@ Entrées : site/data/catalogue.json (repris de SumUp par import_sumup.py),
 site/data/maison.json (coordonnées affichées), site/public/ (photos, logo),
 site/src/ (styles et script). Sortie : des pages HTML prêtes à publier.
 """
-import hashlib, html, json, re, shutil, sys
+import hashlib
+import html, json, re, shutil, sys
 from datetime import date
 from pathlib import Path
 from urllib.parse import quote
@@ -342,7 +343,25 @@ def main():
     urls = [f"{SITE}/", f"{SITE}/boutique.html"] + [f"{SITE}/produit/{p['slug']}.html" for p in avail]
     (DIST / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
                                       + "".join(f"<url><loc>{u}</loc></url>\n" for u in urls) + "</urlset>\n")
-    (DIST / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\n")
+    (DIST / "robots.txt").write_text(f"User-agent: *\nAllow: /\nDisallow: /outils/\nSitemap: {SITE}/sitemap.xml\n")
+    # Emails de la lettre (site/emails/) : servis tels quels et sur une page « Copier le code »,
+    # pour les coller dans Brevo depuis un téléphone. Hors index (robots + noindex).
+    (DIST / "outils").mkdir()
+    for f in sorted((ROOT / "emails").glob("*.html")):
+        code = f.read_text()
+        (DIST / "outils" / f.name).write_text(code)
+        (DIST / "outils" / f"{f.stem}-code.html").write_text(
+            '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="robots" content="noindex">'
+            '<meta name="viewport" content="width=device-width,initial-scale=1"><title>Code de l\'email</title>'
+            '<style>body{margin:0;padding:18px;background:#1a050b;color:#f4e6df;font:16px Helvetica,Arial,sans-serif}'
+            'button{width:100%;padding:18px;font-size:18px;background:#d9b673;color:#24080f;border:0;border-radius:6px;font-weight:600}'
+            'textarea{width:100%;height:50vh;margin-top:14px;box-sizing:border-box;background:#24080f;color:#e8d3cc;border:1px solid #4a1c28;font:11px monospace}'
+            'p{line-height:1.5}a{color:#e2c07e}</style></head><body>'
+            f'<p>Code de l\'email <b>{f.stem}</b> : touchez le bouton puis collez-le dans Brevo. '
+            f'<a href="{f.name}">Voir l\'email</a></p>'
+            '<button id="b">Copier le code</button><textarea id="t" readonly>' + html.escape(code) + '</textarea>'
+            '<script>b.onclick=async()=>{try{await navigator.clipboard.writeText(t.value)}catch(e){t.select();document.execCommand("copy")}'
+            'b.textContent="Code copié ✓"}</script></body></html>')
     # Anciennes adresses de la boutique SumUp (gemsofrod.com/product/<slug>), connues de Google :
     # redirigées pour de bon vers la fiche du nouveau site, le reste vers la boutique.
     (DIST / "_redirects").write_text("".join(f"/product/{p['slug']} /produit/{p['slug']}.html 301\n" for p in CAT)
