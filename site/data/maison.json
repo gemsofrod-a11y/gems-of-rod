@@ -48,5 +48,67 @@
   "mediateur_site": "",
   "mediateur_adresse": "",
   "hebergeur": "Cloudflare, Inc., 101 Townsend St, San Francisco, CA 94107, États-Unis (cloudflare.com)"
- }
+ },
+ "accueil_pieces": [
+  [
+   "spinelle-violet-1-355-carat",
+   "Spinelle violet",
+   "1,355 ct · coussin · Sri Lanka"
+  ],
+  [
+   "l-eclat-des-profondeurs-aigue-marine-de-22-48-carats",
+   "L’Éclat des Profondeurs",
+   "Aigue-marine 22,48 ct · pièce unique"
+  ],
+  [
+   "spinelle-lavande-1-125-carat",
+   "Spinelle lavande",
+   "1,125 ct"
+  ],
+  [
+   "heliodore-jaune-dor-du-zimbabwe-7-045-carats",
+   "Héliodore jaune d’or",
+   "7,045 ct · Zimbabwe"
+  ],
+  [
+   "spinelle-bleu-1-385-carat",
+   "Spinelle bleu",
+   "1,385 ct"
+  ],
+  [
+   "grenat-couleur-changeante-taille-ovale-0-655-carat",
+   "Grenat changeant",
+   "0,655 ct · ovale"
+  ]
+ ],
+ "accueil_vitrine": [
+  [
+   "aigue-marine-hilite-cut-2-50-carats",
+   "Aigue-marine Hilite Cut"
+  ],
+  [
+   "zircon-jaune-du-sri-lanka-taille-baguette-0-88-carat",
+   "Zircon jaune, baguette"
+  ],
+  [
+   "amethyste-naturelle-violet-profond-6-carats",
+   "Améthyste violet profond"
+  ],
+  [
+   "grenat-hessonite-naturel-taille-poire-2-64-carats",
+   "Grenat hessonite, poire"
+  ],
+  [
+   "spinelle-rose-0-875-carat",
+   "Spinelle rose"
+  ],
+  [
+   "pendentif-citrine-et-argent-925",
+   "Pendentif citrine"
+  ],
+  [
+   "heliodore-jaune-dor-du-zimbabwe-7-045-carats",
+   "Héliodore du Zimbabwe"
+  ]
+ ]
 }

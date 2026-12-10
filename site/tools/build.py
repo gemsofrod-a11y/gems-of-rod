@@ -74,13 +74,33 @@ def ver(name):
     return hashlib.sha1((DIST / "assets" / name).read_bytes()).hexdigest()[:8]
 
 
-def page(r, title, desc, body, path, current="", head_extra="", search=""):
+TOOLS = (f'<button class="icon-btn" id="cartBtn" aria-label="Ouvrir le panier">{ICON["cart"]}<span class="count" id="count"></span></button>'
+         f'<button class="icon-btn" id="menuBtn" aria-label="Menu" aria-expanded="false">{ICON["menu"]}</button>')
+
+def home_header(r):
+    """Barre transparente de l'accueil immersif : petit logo (apparaît quand le grand logo part),
+    liens, bouton Boutique doré, panier et menu."""
+    return f"""<header class="x-top">
+<a href="{r}index.html" id="xTopLogo" class="x-tl" aria-label="Gems of Rod, accueil"><img src="{r}img/logo/logo.webp" alt="" width="1000" height="617"></a>
+<span class="x-mid">PIERRES PRÉCIEUSES &amp; FINES</span>
+<nav class="x-nav" aria-label="Navigation principale"><a class="x-menu x-hideS" href="#atelier">L'atelier</a><a class="x-menu x-hideS" href="#sur-mesure">Sur mesure</a><a class="x-shop" href="{r}boutique.html">{ICON['cart']}Boutique</a>{TOOLS}</nav>
+</header>"""
+
+def page(r, title, desc, body, path, current="", head_extra="", search="", home=False):
     nav = [(f"{r}boutique.html", "Boutique"), (f"{r}index.html#atelier", "L'atelier"), (f"{r}index.html#sur-mesure", "Sur mesure"), ("#contact", "Contact")]
     links = "".join(f'<a href="{h}"{" aria-current=page" if l == current else ""}>{l}</a>' for h, l in nav)
     shop_links = "".join(f'<li><a href="{r}boutique.html#{k}">{l}</a></li>' for k, l, _ in CATS if any(catkey(p)[0] == k for p in avail))
     contact_links = (f'<li><a href="mailto:{e(EMAIL)}">{e(EMAIL)}</a></li>' if EMAIL else "") + \
                     (f'<li><a href="{e(INSTAGRAM)}">Instagram</a></li>' if INSTAGRAM else "") + \
                     f'<li><a href="{r}index.html#sur-mesure">Demander un devis</a></li>'
+    if home:
+        top = home_header(r)
+    else:
+        top = ('<div class="ribbon">' + " · ".join(e(t) for t in TERMS) + '</div>\n<header><div class="bar">\n'
+               f'<a class="logo" href="{r}index.html" aria-label="Gems of Rod, accueil"><img src="{r}img/logo/monogramme.png" alt="" width="77" height="48">Gems of Rod</a>\n'
+               f'<nav class="main" aria-label="Navigation principale">{links}</nav>\n<div class="tools">{TOOLS}</div>\n</div></header>')
+    home_js = f'<script src="{r}assets/home.js?v={ver("home.js")}"></script>' if home else ""
+    body_cls = ' class="imm"' if home else ""
     return f"""<!DOCTYPE html>
 <html lang="fr" data-root="{r}">
 <head>
@@ -95,14 +115,8 @@ def page(r, title, desc, body, path, current="", head_extra="", search=""):
 <meta name="theme-color" content="#1a050b">
 <link rel="stylesheet" href="{r}assets/site.css?v={ver('site.css')}">
 {head_extra}</head>
-<body>
-<div class="ribbon">{" · ".join(e(t) for t in TERMS)}</div>
-<header><div class="bar">
-<a class="logo" href="{r}index.html" aria-label="Gems of Rod, accueil"><img src="{r}img/logo/monogramme.png" alt="" width="77" height="48">Gems of Rod</a>
-<nav class="main" aria-label="Navigation principale">{links}</nav>
-<div class="tools"><button class="icon-btn" id="cartBtn" aria-label="Ouvrir le panier">{ICON['cart']}<span class="count" id="count"></span></button>
-<button class="icon-btn" id="menuBtn" aria-label="Menu" aria-expanded="false">{ICON['menu']}</button></div>
-</div></header>
+<body{body_cls}>
+{top}
 <nav class="mnav" id="mnav" aria-label="Menu">{links}</nav>
 <main>
 {body}
@@ -124,7 +138,7 @@ def page(r, title, desc, body, path, current="", head_extra="", search=""):
 </aside>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="{r}assets/catalogue.js?v={ver('catalogue.js')}"></script>
-<script src="{r}assets/site.js?v={ver('site.js')}"></script>
+<script src="{r}assets/site.js?v={ver('site.js')}"></script>{home_js}
 </body>
 </html>
 """
@@ -146,25 +160,47 @@ def short(p):
     n = p["name"].split(":")[-1] if ":" in p["name"] else p["name"]
     return re.sub(r"\s*[–-]\s.*$|\s+de\s+\d.*$|\s+\d.*$", "", n).strip()
 
+LAZY = ' loading="lazy"'
+
 def home():
+    """Accueil immersif (validé par Sébastien le 10/12/2026, d'après la page test « accueil animé »)."""
     r = ""
-    hero = [BY[s] for s in HERO if s in BY and BY[s]["available"]][:4]
-    case = "".join(f'<a href="produit/{p["slug"]}.html"><img src="{e(img(p))}" alt="{e(p["name"])}"><span>{e(short(p))}</span></a>' for p in hero)
-    feat = [BY[s] for s in FEATURED if s in BY and BY[s]["available"]]
-    feat += [p for p in sorted(avail, key=lambda p: -p["price"]) if p not in feat]
-    feat = feat[:8]
     count = lambda *ks: sum(1 for p in avail if catkey(p)[0] in ks)
-    tiles = [(("pierres-fines",), "pierres-fines", "Pierres fines", "spinelle-lavande-1-125-carat"),
-             (("bijoux", "collaborations"), "bijoux", "Bijoux et créations", "pendentif-citrine-et-argent-925"),
-             (("pierres-brutes",), "pierres-brutes", "Pierres brutes et lots", "lot-apatite-bleue-28-596-carat")]
-    tiles_html = "".join(
-        f'<a class="col" href="boutique.html#{k}"><img src="{e(img(BY[s]))}" alt="" loading="lazy"><div><h3>{l}</h3><p>{count(*ks)} pièces <span class="arrow">→</span></p></div></a>'
-        for ks, k, l, s in tiles if s in BY and count(*ks))
-    engs = [("Traitements déclarés", "Une pierre chauffée ou huilée est toujours indiquée comme telle.", '<circle cx="17" cy="17" r="10"/><path d="m25 25 9 9"/>'),
-            ("Fiche d'identification", "Fiche Gems of Rod sur demande, et certificat de laboratoire selon la pierre.", '<rect x="7" y="5" width="26" height="30" rx="1"/><path d="M12 13h16M12 18h16M12 23h9"/><circle cx="27" cy="28" r="4"/>'),
-            ("Envoi suivi et assuré", "Par Colissimo, dans un emballage discret.", '<path d="M5 12 20 5l15 7v16l-15 7-15-7z"/><path d="M5 12l15 7 15-7M20 19v16"/>'),
-            ("Retour sous 14 jours", "Une pierre ne vous convient pas : vous la renvoyez.", '<path d="M8 20a12 12 0 1 0 4-9"/><path d="M8 6v7h7"/>')]
-    engs_html = "".join(f'<div class="eng"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">{s}</svg><h3>{t}</h3><p>{d}</p></div>' for t, d, s in engs)
+    # 1. pièces mises en avant (01/06) : choix et textes de maison.json, pièces vendues retirées
+    pieces = [(BY[s], t, m) for s, t, m in MAISON.get("accueil_pieces", []) if s in BY and BY[s]["available"]]
+    if len(pieces) < 3:
+        pieces += [(p, short(p), card_meta(p)) for p in sorted(avail, key=lambda p: -p["price"]) if p not in [x[0] for x in pieces]][:6 - len(pieces)]
+    slides = "".join(
+        f'<div class="x-sl" data-name="{e(t)}" data-meta="{e(m)}" data-price="{e(eur(p["price"]))}" data-href="produit/{p["slug"]}.html">'
+        f'<img src="{e(img(p))}" alt="{e(p["name"])}"{LAZY if i else ""}></div>'
+        for i, (p, t, m) in enumerate(pieces))
+    p0, t0, m0 = pieces[0]
+    # 2. vitrine horizontale
+    used = {p["slug"] for p, _, _ in pieces}
+    vit = [(BY[s], t) for s, t in MAISON.get("accueil_vitrine", []) if s in BY and BY[s]["available"]]
+    vit += [(p, short(p)) for p in sorted(avail, key=lambda p: -p["price"]) if p["slug"] not in used and p not in [v[0] for v in vit]]
+    vit = vit[:8]
+    track = "".join(f'<a href="produit/{p["slug"]}.html"><div class="x-im"><img src="{e(img(p))}" alt="{e(p["name"])}" loading="lazy"></div><b>{e(t)}</b><span>{eur(p["price"])}</span></a>' for p, t in vit)
+    # 3. univers (catégories ayant au moins une pièce en vente)
+    peek_img = {"pierres-fines": "spinelle-rose-0-875-carat", "pierres-brutes": "lot-apatite-bleue-28-596-carat",
+                "bijoux": "bague-solitaire-argent-925-and-saphir-rose-synthetique", "collaborations": "pendentif-citrine-et-argent-925",
+                "pierres-de-synthese": "saphir-synthetique-rose-carre-taille-main-5-615-carats", "materiel": "schweizer-loupe-d-horloger-joaillier-tech-line-15x"}
+    univ = []
+    for k, l, _ in CATS:
+        n = count(k)
+        if not n:
+            continue
+        s = peek_img.get(k)
+        pic = BY[s] if s in BY and BY[s]["available"] and catkey(BY[s])[0] == k else next(p for p in avail if catkey(p)[0] == k)
+        univ.append((k, l, n, pic))
+    rows = "".join(f'<a class="x-c" href="boutique.html#{k}"><span class="x-n">{i + 1:02d}</span><span>{l}</span><span class="x-n">{n}</span></a>' for i, (k, l, n, _) in enumerate(univ))
+    peeks = "".join(f'<img src="{e(img(p))}" alt="" loading="lazy">' for _, _, _, p in univ)
+    # 4. chiffres (la grande aigue-marine seulement tant qu'elle est en vente)
+    big = BY.get("l-eclat-des-profondeurs-aigue-marine-de-22-48-carats")
+    facts = ['<div class="x-fact x-rv"><b data-n="8" data-d="0">8<small>/10</small></b><p><strong>Dureté du spinelle sur l\'échelle de Mohs</strong>Assez dure pour être portée tous les jours en bague, sans craindre les rayures du quotidien.</p></div>']
+    if big and big["available"]:
+        facts.append('<div class="x-fact x-rv"><b data-n="22.48" data-d="2">22,48<small>ct</small></b><p><strong>Notre plus grande aigue-marine</strong>« L\'Éclat des Profondeurs », 24 mm de long, sans aucun traitement.</p></div>')
+    facts.append(f'<div class="x-fact x-rv"><b data-n="{len(avail)}" data-d="0">{len(avail)}<small>pièces</small></b><p><strong>En ligne aujourd\'hui</strong>Pierres fines, pierres brutes, bijoux et collaborations, chacune expédiée en Colissimo suivi et assuré.</p></div>')
     app = f"""<section class="band">
  <div class="wrap app">
   <img src="img/maison/app.webp" alt="Icône de l'application Gems of Rod Encyclopédie" loading="lazy">
@@ -172,66 +208,100 @@ def home():
   <a class="btn" href="{e(PLAY)}">Google Play <span class="arrow">→</span></a>
  </div>
 </section>""" if PLAY else ""
+    mail = f'<a class="x-mail" href="{contact("Demande de pierre ou de bijou sur mesure")}">→ nous écrire</a>' + (f'<span class="x-cap">{e(EMAIL)}</span>' if EMAIL else "")
     body = f"""
-<section class="band hero">
- <div class="wrap">
-  <div>
-   <img class="brand" src="img/logo/logo.webp" alt="Gems of Rod" width="300" height="185">
-   <h1>Pierres taillées à la main, en France.</h1>
-   <p class="lead">Gems of Rod est un atelier lapidaire et une maison de gemmes de couleur. Je sélectionne, je taille et je vends des pierres précieuses et des pierres fines naturelles.</p>
-   <div class="ctas"><a class="btn solid" href="boutique.html">Découvrir la boutique <span class="arrow">→</span></a><a class="btn" href="#sur-mesure">Créer un bijou sur mesure</a></div>
-   <ul class="proofs">{"".join(f"<li>{e(t)}</li>" for t in TERMS)}</ul>
-  </div>
-  <div class="case">{case}</div>
- </div>
-</section>
-
-<section class="band" style="padding-top:clamp(24px,3vw,40px)">
- <div class="wrap">
-  <div class="head"><h2>La sélection du moment</h2><a class="btn" href="boutique.html">Toute la boutique <span class="arrow">→</span></a></div>
-  <div class="grid">{"".join(card(p, r) for p in feat)}</div>
- </div>
-</section>
-
-<section class="band" style="padding-top:0">
- <div class="wrap"><h2>Nos collections</h2><div class="cols">{tiles_html}</div></div>
-</section>
-
-<section class="band atelier" id="atelier">
- <div class="wrap split">
-  <div>
-   <h2>Taillées dans mon atelier</h2>
-   <p class="lead" style="margin-top:20px">Spinelles, topazes, grenats, aigues-marines : je les taille facette par facette pour faire ressortir leur éclat et leur couleur.</p>
-   <p class="lead">Je choisis la taille en fonction de la pierre brute que j'ai sur la table. Les joailliers et les créateurs les montent en bijoux, les collectionneurs les gardent telles quelles.</p>
-   <div class="ctas"><a class="btn" href="boutique.html#pierres-fines">Voir les pierres taillées <span class="arrow">→</span></a></div>
-  </div>
-  <figure class="photo" style="margin:0;aspect-ratio:3/2"><img src="img/maison/bruts.webp" alt="Cristaux bruts de gemmes avant la taille à la main" loading="lazy"></figure>
- </div>
-</section>
-
-<section class="band">
- <div class="wrap me">
-  <figure style="margin:0"><div class="photo"><img src="img/maison/portrait.webp" alt="{e(MAISON['fondateur'])}, artisan lapidaire et fondateur de Gems of Rod" loading="lazy"></div><figcaption>{e(MAISON['fondateur'])}, artisan lapidaire et fondateur</figcaption></figure>
-  <div>
-   <h2>Chaque pierre, décrite sans détour</h2>
-   <p class="lead" style="margin-top:20px">Pour chaque pierre, j'indique le poids, les dimensions, le traitement, et l'origine quand on peut l'établir. Une fiche d'identification est disponible sur demande.</p>
-   <div class="engs" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">{engs_html}</div>
+<section class="x-hero" id="xHero">
+ <div class="x-pin">
+  <div class="x-ph" id="xHeroPh"><img src="img/maison/hero.webp" alt="Grenat à couleur changeante taillé, tenu à la brucelle en lumière naturelle" width="864" height="1147" fetchpriority="high"></div>
+  <h1 class="x-hlogo" id="xLogo"><img src="img/logo/logo.webp" alt="Gems of Rod, pierres précieuses et fines taillées à la main en France" width="1000" height="617"></h1>
+  <div class="x-veil" id="xVeil"></div>
+  <div class="x-row">
+   <p>Pierres précieuses et fines, taillées à la main, choisies une à une par un lapidaire.</p>
+   <span class="x-arrow" aria-hidden="true">↓</span>
   </div>
  </div>
 </section>
 
-<section class="band atelier" id="sur-mesure">
- <div class="wrap">
-  <h2>Votre bijou, dessiné autour de votre pierre</h2>
-  <p class="lead" style="margin-top:14px">Bague, pendentif, boucles d'oreilles ou chevalière : la pièce est créée autour de la pierre que vous aurez choisie.</p>
-  <div class="steps">
-   <div class="step"><h3>Un premier échange</h3><p>Vos envies, l'occasion, votre budget et vos mesures, de vive voix ou par message.</p></div>
-   <div class="step"><h3>Le choix de la pierre</h3><p>Une sélection de pierres avec leur poids, leur origine et leurs traitements.</p></div>
-   <div class="step"><h3>Le dessin en 3D</h3><p>Modélisation, vues cotées et rendu réaliste pour valider chaque détail avant la fonte.</p></div>
-   <div class="step"><h3>La fabrication</h3><p>Fonte, sertissage et polissage, puis remise en main propre ou envoi assuré.</p></div>
-  </div>
-  <div class="terms"><p>Chaque devis est valable {MAISON['devis_validite_jours']} jours. Un acompte de {MAISON['acompte_pourcent']} % est demandé à la commande : son versement vaut validation de celle-ci.</p><a class="btn solid" href="{contact('Demande de devis sur mesure')}">Demander un devis <span class="arrow">→</span></a></div>
+<section class="x-manif">
+ <p class="x-cap">La maison</p>
+ <h2 id="xManif">Chaque pierre a traversé des millions d'années avant d'arriver jusqu'à vous. <em>Nous choisissons celles qui méritent la lumière.</em></h2>
+ <div class="x-sub x-rv">
+  <p>Une sélection resserrée : peu de pierres, mais chacune regardée à la loupe, pesée et décrite avec exactitude.</p>
+  <p>Des pièces uniques, souvent sans traitement, accompagnées de leur fiche d'identification sur demande.</p>
+  <p>Et pour un bijou sur mesure, la pierre de votre choix montée par nos joailliers partenaires.</p>
  </div>
+</section>
+
+<section class="x-facts">{"".join(facts)}</section>
+
+<section class="x-work" id="xWork" aria-label="Nos pièces" style="height:{len(pieces) * 100}svh">
+ <div class="x-pin">
+  <h2>Nos pièces</h2>
+  <div class="x-frame">{slides}</div>
+  <div class="x-info">
+   <div class="x-num"><i><span id="xNum">01</span></i><small>/ {len(pieces):02d}</small></div>
+   <div class="x-txt" id="xTxt">
+    <h3 id="xName">{e(t0)}</h3>
+    <div class="x-meta" id="xMeta">{e(m0)}</div>
+    <span class="x-price" id="xPrice">{eur(p0["price"])}</span>
+    <a class="x-go" id="xLink" href="produit/{p0["slug"]}.html">Voir la pièce →</a>
+   </div>
+  </div>
+  <div class="x-bar"><i id="xBar"></i></div>
+ </div>
+</section>
+
+<section class="x-atl" id="atelier">
+ <figure class="x-shot" id="xShot" style="margin:0"><img src="img/maison/bruts.webp" alt="Cristaux bruts de gemmes avant la taille à la main" loading="lazy"></figure>
+ <div class="x-rv">
+  <p class="x-cap">L'atelier</p>
+  <h2>Taillées dans <em>mon atelier</em>, en France.</h2>
+  <p>Spinelles, topazes, grenats, aigues-marines : je les taille facette par facette pour faire ressortir leur éclat et leur couleur.</p>
+  <p>Je choisis la taille selon la pierre brute que j'ai sur la table. Les joailliers et les créateurs les montent en bijoux, les collectionneurs les gardent telles quelles.</p>
+  <a class="btn" href="boutique.html#pierres-fines" style="margin-top:10px">Voir les pierres taillées <span class="arrow">→</span></a>
+ </div>
+</section>
+
+<section class="x-me">
+ <div class="x-in">
+  <figure style="margin:0"><div class="x-pic" id="xPic"><img src="img/maison/portrait.webp" alt="{e(MAISON['fondateur'])}, artisan lapidaire et fondateur de Gems of Rod" loading="lazy"></div><figcaption class="x-cap">{e(MAISON['fondateur'])} — lapidaire, fondateur</figcaption></figure>
+  <div class="x-rv">
+   <p class="x-cap">Le lapidaire</p>
+   <h2>Chaque pierre, <em>décrite sans détour.</em></h2>
+   <p>Pour chaque pierre, j'indique le poids, les dimensions, le traitement, et l'origine quand on peut l'établir. Une fiche d'identification est disponible sur demande.</p>
+  </div>
+ </div>
+</section>
+
+<section class="x-sm" id="sur-mesure">
+ <p class="x-cap">Sur mesure</p>
+ <h2>Votre bijou, <em>dessiné autour de votre pierre.</em></h2>
+ <p class="x-lead">Bague, pendentif, boucles d'oreilles ou chevalière : la pièce est créée autour de la pierre que vous aurez choisie.</p>
+ <div class="x-steps" id="xSteps">
+  <div class="x-step" style="--d:0s"><b>1</b><h3>Un premier échange</h3><p>Vos envies, l'occasion, votre budget et vos mesures, de vive voix ou par message.</p></div>
+  <div class="x-step" style="--d:.18s"><b>2</b><h3>Le choix de la pierre</h3><p>Une sélection de pierres avec leur poids, leur origine et leurs traitements.</p></div>
+  <div class="x-step" style="--d:.36s"><b>3</b><h3>Le dessin en 3D</h3><p>Modélisation, vues cotées et rendu réaliste pour valider chaque détail avant la fonte.</p></div>
+  <div class="x-step" style="--d:.54s"><b>4</b><h3>La fabrication</h3><p>Fonte, sertissage et polissage, puis remise en main propre ou envoi assuré.</p></div>
+ </div>
+ <div class="x-terms"><span>Devis valable {MAISON['devis_validite_jours']} jours · acompte de {MAISON['acompte_pourcent']} % à la commande, qui vaut validation.</span><a class="btn solid" href="{contact('Demande de devis sur mesure')}">Demander un devis <span class="arrow">→</span></a></div>
+</section>
+
+<section class="x-cats" id="xCats">
+ <div class="x-head"><h2>Explorer</h2><span class="x-cap">{len(univ)} univers</span></div>
+ <div>{rows}</div>
+ <div class="x-peek" id="xPeek" aria-hidden="true">{peeks}</div>
+</section>
+
+<section class="x-hz" id="xHz">
+ <div class="x-pin">
+  <div class="x-ttl"><h2>La <em>vitrine</em></h2><a class="x-cap" href="boutique.html">Toute la boutique →</a></div>
+  <div class="x-track" id="xTrack">{track}</div>
+ </div>
+</section>
+
+<section class="x-end">
+ <p class="x-big x-rv">Pour une pierre précise<br><em>et un bijou</em> sur mesure.</p>
+ <div class="x-row x-rv">{mail}</div>
 </section>
 
 {app}
@@ -245,9 +315,13 @@ def home():
     org = {"@context": "https://schema.org", "@type": "Organization", "name": "Gems of Rod", "url": SITE, "logo": f"{SITE}/img/logo/logo.webp"}
     if INSTAGRAM:
         org["sameAs"] = [INSTAGRAM]
+    head = (f'<link rel="stylesheet" href="assets/home.css?v={ver("home.css")}">\n'
+            f'<meta property="og:image" content="{SITE}/img/maison/hero.webp">\n'
+            '<script>document.documentElement.classList.add("js")</script>\n'
+            f'<script type="application/ld+json">{json.dumps(org, ensure_ascii=False)}</script>\n')
     return page(r, "Lapidaire en France, pierres taillées main | Gems of Rod",
                 "Atelier lapidaire en France : pierres précieuses et fines naturelles, taillées à la main et documentées, pour créateurs de bijoux et collectionneurs.",
-                body, "", head_extra=f'<script type="application/ld+json">{json.dumps(org, ensure_ascii=False)}</script>\n')
+                body, "", head_extra=head, home=True)
 
 def shop():
     r = ""
@@ -320,7 +394,7 @@ def main():
         shutil.rmtree(DIST)
     shutil.copytree(ROOT / "public", DIST)
     (DIST / "assets").mkdir()
-    for f in ("site.css", "site.js"):
+    for f in ("site.css", "site.js", "home.css", "home.js"):
         shutil.copy(ROOT / "src" / f, DIST / "assets" / f)
     mini = {p["slug"]: {"name": p["name"], "price": p["price"], "img": img(p)} for p in avail}
     ship = {k: z.get("prix") for k, z in MAISON.get("livraison", {}).items()}

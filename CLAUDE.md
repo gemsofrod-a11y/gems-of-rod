@@ -666,4 +666,4 @@ d'information (10/12/2026) : inscriptions du site ajoutées à la liste Brevo n�
 gratuit de Sébastien, réglages `BREVO_API_KEY` secret + `BREVO_LIST_ID` dans Cloudflare) ;
 lettre rédigée par Claude, relue et envoyée par Sébastien depuis Brevo. Dans Cloudflare,
 « Retry deployment » sur une ligne ancienne remet cette ancienne version en ligne : ne relancer
-que la ligne du haut. Voir `site/README.md`.
+que la ligne du haut. Accueil immersif (10/12/2026, validé par Sébastien sur la page test « accueil animé ») : logo en ouverture sur sa photo du grenat, manifeste qui s'allume, pièces 01/06 au défilement, atelier, portrait, sur mesure, univers, vitrine horizontale ; `site/src/home.css` + `home.js` (classes `x-`), pièces et vitrine choisies dans `maison.json` (`accueil_pieces`, `accueil_vitrine`, une pièce vendue disparaît d'elle-même) ; photos et cartes du site à coins arrondis et liseré or. Voir `site/README.md`.
