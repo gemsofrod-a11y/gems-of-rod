@@ -28,6 +28,17 @@ python3 site/tools/build.py          # génère le site dans site/dist/
 - `public/fonts/` : Cormorant Garamond et Jost hébergées sur le site (licence OFL),
   aucun appel à Google Fonts.
 
+## Accueil immersif
+
+Page d'accueil animée au défilement (validée par Sébastien le 10/12/2026) : logo en ouverture sur
+la photo du grenat (`public/img/maison/hero.webp`), manifeste qui s'allume mot à mot, chiffres,
+« Nos pièces » 01/06 (fondu d'une photo à l'autre), atelier, portrait, sur mesure, univers et vitrine
+horizontale. Styles `src/home.css`, script `src/home.js` (classes préfixées `x-` pour ne pas croiser
+`site.css`), contenu généré par `home()` dans `tools/build.py` : le texte reste lisible sans
+JavaScript. Les pièces et la vitrine se choisissent dans `data/maison.json` (`accueil_pieces` :
+slug, titre court, détail ; `accueil_vitrine` : slug, titre court) ; une pièce vendue disparaît
+d'elle-même à la reconstruction. Animations coupées si le visiteur a demandé moins de mouvement.
+
 ## Paiement et commandes (Cloudflare Pages Functions)
 
 - `functions/api/checkout.js` : recalcule le prix depuis le catalogue (jamais celui
