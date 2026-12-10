@@ -7,7 +7,7 @@ Entrées : site/data/catalogue.json (repris de SumUp par import_sumup.py),
 site/data/maison.json (coordonnées affichées), site/public/ (photos, logo),
 site/src/ (styles et script). Sortie : des pages HTML prêtes à publier.
 """
-import html, json, re, shutil, sys
+import hashlib, html, json, re, shutil, sys
 from datetime import date
 from pathlib import Path
 from urllib.parse import quote
@@ -67,6 +67,12 @@ ICON = {
  "next": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="m10 6 6 6-6 6"/></svg>',
 }
 
+def ver(name):
+    """Empreinte du fichier : change à chaque modification, ce qui oblige les navigateurs
+    à recharger le CSS/JS au lieu de garder l'ancienne version en mémoire."""
+    return hashlib.sha1((DIST / "assets" / name).read_bytes()).hexdigest()[:8]
+
+
 def page(r, title, desc, body, path, current="", head_extra="", search=""):
     nav = [(f"{r}boutique.html", "Boutique"), (f"{r}index.html#atelier", "L'atelier"), (f"{r}index.html#sur-mesure", "Sur mesure"), ("#contact", "Contact")]
     links = "".join(f'<a href="{h}"{" aria-current=page" if l == current else ""}>{l}</a>' for h, l in nav)
@@ -86,7 +92,7 @@ def page(r, title, desc, body, path, current="", head_extra="", search=""):
 <meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:type" content="website"><meta property="og:site_name" content="Gems of Rod">
 <link rel="icon" href="{r}img/logo/icone-32.png" sizes="32x32"><link rel="apple-touch-icon" href="{r}img/logo/icone-180.png">
 <meta name="theme-color" content="#1a050b">
-<link rel="stylesheet" href="{r}assets/site.css">
+<link rel="stylesheet" href="{r}assets/site.css?v={ver('site.css')}">
 {head_extra}</head>
 <body>
 <div class="ribbon">{" · ".join(e(t) for t in TERMS)}</div>
@@ -116,8 +122,8 @@ def page(r, title, desc, body, path, current="", head_extra="", search=""):
 <small id="payMsg">{e(TERMS[0])}. Paiement par carte via SumUp.</small></div>
 </aside>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="{r}assets/catalogue.js"></script>
-<script src="{r}assets/site.js"></script>
+<script src="{r}assets/catalogue.js?v={ver('catalogue.js')}"></script>
+<script src="{r}assets/site.js?v={ver('site.js')}"></script>
 </body>
 </html>
 """
