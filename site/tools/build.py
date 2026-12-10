@@ -350,17 +350,23 @@ def main():
     for f in sorted((ROOT / "emails").glob("*.html")):
         code = f.read_text()
         (DIST / "outils" / f.name).write_text(code)
+        # Version « bloc HTML » de l'éditeur glisser-déposer de Brevo : styles + contenu du body.
+        bloc = (re.search(r"<style>.*?</style>", code, re.S).group(0) + "\n"
+                + re.search(r"<body[^>]*>(.*)</body>", code, re.S).group(1).strip())
         (DIST / "outils" / f"{f.stem}-code.html").write_text(
             '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="robots" content="noindex">'
             '<meta name="viewport" content="width=device-width,initial-scale=1"><title>Code de l\'email</title>'
             '<style>body{margin:0;padding:18px;background:#1a050b;color:#f4e6df;font:16px Helvetica,Arial,sans-serif}'
             'button{width:100%;padding:18px;font-size:18px;background:#d9b673;color:#24080f;border:0;border-radius:6px;font-weight:600}'
-            'textarea{width:100%;height:50vh;margin-top:14px;box-sizing:border-box;background:#24080f;color:#e8d3cc;border:1px solid #4a1c28;font:11px monospace}'
+            'textarea{width:100%;height:22vh;margin-top:14px;box-sizing:border-box;background:#24080f;color:#e8d3cc;border:1px solid #4a1c28;font:11px monospace}'
             'p{line-height:1.5}a{color:#e2c07e}</style></head><body>'
             f'<p>Code de l\'email <b>{f.stem}</b> : touchez le bouton puis collez-le dans Brevo. '
             f'<a href="{f.name}">Voir l\'email</a></p>'
-            '<button id="b">Copier le code</button><textarea id="t" readonly>' + html.escape(code) + '</textarea>'
-            '<script>b.onclick=async()=>{try{await navigator.clipboard.writeText(t.value)}catch(e){t.select();document.execCommand("copy")}'
+            '<p><b>Éditeur glisser-déposer de Brevo</b> (bloc « HTML ») :</p>'
+            '<button id="b2">Copier le code du bloc HTML</button><textarea id="t2" readonly>' + html.escape(bloc) + '</textarea>'
+            '<p><b>Éditeur « Coder votre propre contenu »</b> (page entière) :</p>'
+            '<button id="b">Copier le code complet</button><textarea id="t" readonly>' + html.escape(code) + '</textarea>'
+            '<script>for(const[b,t]of[[b,t],[b2,t2]])b.onclick=async()=>{try{await navigator.clipboard.writeText(t.value)}catch(e){t.select();document.execCommand("copy")}'
             'b.textContent="Code copié ✓"}</script></body></html>')
     # Anciennes adresses de la boutique SumUp (gemsofrod.com/product/<slug>), connues de Google :
     # redirigées pour de bon vers la fiche du nouveau site, le reste vers la boutique.
