@@ -80,7 +80,7 @@ def cgv(m, updated):
 <p>Le paiement s'effectue par carte bancaire sur la page de paiement sécurisée de SumUp. Gems of Rod n'a jamais accès aux données de la carte du client.</p>
 
 <h2>Article 5 – Livraison</h2>
-<p>Les commandes sont livrées en France métropolitaine par Colissimo, en envoi suivi et assuré. Frais de livraison : {prix_livraison(m)}. {exp_txt} Le numéro de suivi est communiqué au client lors de l'expédition.</p>
+<p>Les commandes sont livrées en France métropolitaine par Colissimo, en envoi suivi et assuré. Frais de livraison : {prix_livraison(m)}. {exp_txt} L'acheminement prend ensuite 1 à 3 jours ouvrés. Le numéro de suivi est communiqué au client lors de l'expédition.</p>
 <p>Le risque de perte ou d'endommagement est transféré au client lorsque celui-ci, ou un tiers qu'il a désigné, prend physiquement possession du colis. Le client est invité à vérifier l'état du colis à la réception et à signaler toute anomalie au transporteur et à Gems of Rod dans les meilleurs délais.</p>
 
 <h2>Article 6 – Droit de rétractation</h2>
@@ -105,14 +105,33 @@ def cgv(m, updated):
 
 
 def livraison(m, updated):
-    retour = "à la charge du client" if m.get("retour_frais") == "client" else "pris en charge par Gems of Rod"
-    z = m.get("livraison", {}).get("FR", {})
+    """Livraison et retours : doit rester identique aux réglages déclarés dans Google Merchant Center
+    (10/12/2026 : France, Colissimo, préparation 1-2 j ouvrés, transport 1-3 j, retours 14 j, neufs/état d'origine,
+    par courrier, renvoi à la charge du client, sans frais de remise en stock, remboursement sous 14 j, pas d'échange)."""
+    client = m.get("retour_frais") == "client"
+    retour = "à la charge du client" if client else "pris en charge par Gems of Rod"
+    mail = f'<a href="mailto:{e(m.get("email", ""))}">{e(m.get("email", ""))}</a>'
+    exp = e(m.get("expedition_sous_jours_ouvres", "1 à 2"))
+    rows = [("Destination", "France métropolitaine"), ("Transporteur", "Colissimo, envoi suivi et assuré"),
+            ("Frais de livraison", prix_livraison(m)), ("Préparation", f"{exp} jours ouvrés après le paiement"),
+            ("Acheminement", "1 à 3 jours ouvrés"), ("Expéditions", "du lundi au vendredi"),
+            ("Délai de retour", "14 jours à compter de la réception"), ("État accepté", "pièce neuve, dans son état d'origine, avec ses documents"),
+            ("Mode de retour", "par envoi postal suivi et assuré"), ("Frais de renvoi", retour),
+            ("Frais de remise en stock", "aucun"), ("Remboursement", "sous 14 jours, par le moyen de paiement utilisé"),
+            ("Échange", "non proposé : la pièce est remboursée")]
+    table = "".join(f"<tr><th>{k}</th><td>{v}</td></tr>" for k, v in rows)
     return legal_wrap("Livraison et retours", updated, f"""
+<table class="specs"><caption>En bref</caption><tbody>{table}</tbody></table>
 <h2>Livraison</h2>
-<p>Toutes les commandes partent par Colissimo, en envoi suivi et assuré, dans un emballage discret. Livraison en France métropolitaine : {prix_livraison(m)}.{(' Délai indicatif : ' + e(z['delai']) + '.') if z.get('delai') else ''}</p>
-<p>Pour une livraison hors de France métropolitaine, écrivez-nous avant de commander : <a href="mailto:{e(m.get('email', ''))}">{e(m.get('email', ''))}</a>.</p>
+<p>Toutes les commandes partent par Colissimo, en envoi suivi et assuré, dans un emballage discret. Livraison en France métropolitaine : {prix_livraison(m)}. Chaque commande est préparée sous {exp} jours ouvrés après le paiement, puis acheminée en 1 à 3 jours ouvrés. Les expéditions ont lieu du lundi au vendredi.</p>
+<p>Pour une livraison hors de France métropolitaine, écrivez-nous avant de commander : {mail}.</p>
 <h2>Retours</h2>
-<p>Vous disposez de quatorze jours à compter de la réception pour changer d'avis. Prévenez-nous par email, puis renvoyez la pièce dans son état d'origine avec ses documents, en envoi suivi et assuré. Les frais de retour sont {retour}. Le remboursement intervient au plus tard quatorze jours après votre demande, et au plus tard à la réception de la pièce.</p>
+<p>Vous disposez de quatorze jours à compter de la réception pour changer d'avis, que la pièce présente un défaut ou non. Prévenez-nous par email à {mail}, puis renvoyez la pièce par la poste, neuve et dans son état d'origine, avec ses documents, en envoi suivi et assuré. Les frais de renvoi sont {retour} ; aucun frais de remise en stock n'est retenu.</p>
+<h2>Remboursement</h2>
+<p>Le remboursement couvre le prix de la pièce et les frais de livraison initiaux (sur la base du mode de livraison standard). Il intervient au plus tard quatorze jours après votre demande, par le moyen de paiement utilisé lors de la commande, et peut attendre la réception de la pièce retournée.</p>
+<h2>Échanges</h2>
+<p>Nos pierres étant le plus souvent des pièces uniques, nous ne proposons pas d'échange : la pièce retournée est remboursée, et vous restez libre de passer une nouvelle commande.</p>
+<h2>Exceptions</h2>
 <p>Les bijoux créés sur mesure et les pierres taillées à la demande ne peuvent pas être retournés, sauf défaut de conformité. Le détail figure dans les <a href="cgv.html">conditions générales de vente</a>.</p>""")
 
 
