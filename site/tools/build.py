@@ -21,6 +21,7 @@ DIST = ROOT / "dist"
 SITE = "https://gemsofrod.com"
 CAT = json.loads((ROOT / "data" / "catalogue.json").read_text())["products"]
 MAISON = json.loads((ROOT / "data" / "maison.json").read_text())
+TARIFS = json.loads((ROOT / "data" / "tarifs.json").read_text())
 BY = {p["slug"]: p for p in CAT}
 EMAIL = MAISON.get("email", "").strip()
 INSTAGRAM = MAISON.get("instagram", "")
@@ -83,11 +84,11 @@ def home_header(r):
     return f"""<header class="x-top">
 <a href="{r}index.html" id="xTopLogo" class="x-tl" aria-label="Gems of Rod, accueil"><img src="{r}img/logo/logo.webp" alt="" width="1000" height="617"></a>
 <span class="x-mid">PIERRES PRÉCIEUSES &amp; FINES</span>
-<nav class="x-nav" aria-label="Navigation principale"><a class="x-menu x-hideS" href="{r}histoire.html">Notre histoire</a><a class="x-menu x-hideS" href="#atelier">L'atelier</a><a class="x-menu x-hideS" href="#sur-mesure">Sur mesure</a><a class="x-shop" href="{r}boutique.html">{ICON['cart']}Boutique</a>{TOOLS}</nav>
+<nav class="x-nav" aria-label="Navigation principale"><a class="x-menu x-hideS" href="{r}histoire.html">Notre histoire</a><a class="x-menu x-hideS" href="{r}tarifs.html">Tarifs</a><a class="x-menu x-hideS" href="#atelier">L'atelier</a><a class="x-menu x-hideS" href="#sur-mesure">Sur mesure</a><a class="x-shop" href="{r}boutique.html">{ICON['cart']}Boutique</a>{TOOLS}</nav>
 </header>"""
 
 def page(r, title, desc, body, path, current="", head_extra="", search="", home=False):
-    nav = [(f"{r}boutique.html", "Boutique"), (f"{r}histoire.html", "Notre histoire"), (f"{r}index.html#atelier", "L'atelier"), (f"{r}index.html#sur-mesure", "Sur mesure"), ("#contact", "Contact")]
+    nav = [(f"{r}boutique.html", "Boutique"), (f"{r}histoire.html", "Notre histoire"), (f"{r}tarifs.html", "Tarifs"), (f"{r}index.html#atelier", "L'atelier"), (f"{r}index.html#sur-mesure", "Sur mesure"), ("#contact", "Contact")]
     links = "".join(f'<a href="{h}"{" aria-current=page" if l == current else ""}>{l}</a>' for h, l in nav)
     shop_links = "".join(f'<li><a href="{r}boutique.html#{k}">{l}</a></li>' for k, l, _ in CATS if any(catkey(p)[0] == k for p in avail))
     contact_links = (f'<li><a href="mailto:{e(EMAIL)}">{e(EMAIL)}</a></li>' if EMAIL else "") + \
@@ -367,6 +368,86 @@ if('IntersectionObserver' in window){{const io=new IntersectionObserver(es=>es.f
                 "L'histoire de Gems of Rod : une passion pour les pierres née pendant le confinement, un apprentissage de lapidaire en autodidacte, une maison officielle depuis mars 2024.",
                 body, "histoire.html", current="Notre histoire", head_extra=head)
 
+def tarifs():
+    """Page « Tarifs & cours des métaux » : grille de site/data/tarifs.json (reprise de backend/app/pricing.py)."""
+    t = TARIFS
+    prix = lambda v: f"{v} €" if v is not None else "sur devis"
+    cats = "".join(
+        f'<tr><th scope="row"><b>{e(c["nom"])}</b><span>{e(c["titre"])}</span><small>{e(c["ex"])}</small></th>'
+        + "".join(f'<td data-l="{l}">{prix(v)}</td>' for l, v in zip(("≤ 1 ct", "1 à 3 ct", "3 à 10 ct", "> 10 ct"), c["prix"]))
+        + f'<td data-l="Au-delà">+{c["sup"]} €/ct</td></tr>' for c in t["categories"])
+    rows = lambda lst: "".join(f'<li><div><b>{e(a)}</b>{f"<small>{e(b)}</small>" if c else ""}</div><span>{e(c or b)}</span></li>'
+                               for a, b, c in ((x[0], x[1], x[2] if len(x) > 2 else None) for x in lst))
+    sert = "".join(f'<li><div><b>{e(n)}</b><small>{e(d)}</small></div><span>' + "<br>".join(f"{e(a)} : {e(b)}" for a, b in g) + '</span></li>'
+                   for n, d, g in t["sertissage"])
+    met = "".join(f'<li data-s="{s}" data-k="{k}"><div><b>{e(n)}</b><small>{e(d)}</small></div><span><em class="x-px">{eur(v)}</em>/g</span></li>'
+                  for s, k, n, d, v in t["metaux"])
+    poin = "".join(f'<li><div><b>{e(a)}</b></div><span>{e(b)}</span></li>' for a, b in t["poincons"])
+    cond = "".join(f"<li>{e(c)}</li>" for c in t["conditions"])
+    body = f"""
+<section class="x-hist">
+ <p class="x-cap">Tarifs de l'atelier</p>
+ <h1>La taille, <em>au juste prix.</em></h1>
+ <p class="x-lead">Forfaits par pièce pour la taille de vos pierres et le sertissage, et le cours des métaux précieux. TVA non applicable, article 293 B du CGI.</p>
+ <nav class="x-chips" aria-label="Sur cette page"><a href="#taille">Taille</a><a href="#speciales">Tailles spéciales</a><a href="#sertissage">Sertissage</a><a href="#metaux">Cours des métaux</a></nav>
+</section>
+
+<section class="x-tar" id="taille">
+ <div class="x-rv"><p class="x-cap">Facettage</p><h2>Taille classique</h2>
+ <p class="x-note">Rond, ovale, coussin, marquise, poire, émeraude, trillion… Le prix dépend de la pierre et de son poids final.</p></div>
+ <table class="x-grid"><thead><tr><th scope="col">Pierre</th><th scope="col">≤ 1 ct</th><th scope="col">1 à 3 ct</th><th scope="col">3 à 10 ct</th><th scope="col">&gt; 10 ct</th><th scope="col">Au-delà du seuil</th></tr></thead>
+ <tbody>{cats}</tbody></table>
+</section>
+
+<section class="x-tar" id="speciales">
+ <div class="x-rv"><p class="x-cap">Sur mesure</p><h2>Tailles spéciales et fantaisie</h2></div>
+ <ul class="x-list">{rows(t["speciales"])}</ul>
+ <div class="x-rv"><h3>Prestations annexes</h3></div>
+ <ul class="x-list">{rows(t["annexes"])}</ul>
+</section>
+
+<section class="x-tar" id="sertissage">
+ <div class="x-rv"><p class="x-cap">Bijouterie</p><h2>Sertissage</h2>
+ <p class="x-note">Main d'œuvre seule, hors pierre et monture. Chaque bijou fait l'objet d'un devis personnalisé.</p></div>
+ <ul class="x-list">{sert}</ul>
+</section>
+
+<section class="x-tar" id="conditions">
+ <div class="x-rv"><p class="x-cap">À savoir</p><h2>Conditions</h2></div>
+ <ul class="x-cond">{cond}</ul>
+ <blockquote class="x-clause"><p class="x-cap">Clause de risque de casse</p><p>« {e(t["clause_casse"])} »</p></blockquote>
+</section>
+
+<section class="x-tar" id="metaux">
+ <div class="x-rv"><p class="x-cap">Marchés</p><h2>Cours des métaux précieux</h2>
+ <p class="x-note" id="xMaj">Valeur du métal au gramme, relevée le {e(t["metaux_releve"])}.</p></div>
+ <ul class="x-list x-met" id="xMet">{met}</ul>
+ <p class="x-note">Cours de référence du marché, à titre indicatif : ce n'est ni un prix d'achat ni un prix de vente. Le prix du métal retenu pour un bijou est celui du jour de la commande. Sources : gold-api.com et taux de change de la Banque centrale européenne.</p>
+ <div class="x-rv"><h3>Lire un poinçon</h3></div>
+ <ul class="x-list">{poin}</ul>
+ <p class="x-note">L'or gris est rhodié pour sa teinte blanche ; ce dépôt s'use avec le temps et se renouvelle à l'atelier.</p>
+</section>
+
+<section class="x-tar x-end x-rv">
+ <h2>Un projet, <em>une pierre à tailler ?</em></h2>
+ <p class="x-note">Devis gratuit, établi selon votre pierre.</p>
+ <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:18px"><a class="btn solid" href="index.html#sur-mesure">Demander un devis <span class="arrow">→</span></a><a class="btn" href="boutique.html">Voir la boutique</a></div>
+</section>
+<script>
+{{const els=document.querySelectorAll('.x-rv');
+if('IntersectionObserver' in window){{const io=new IntersectionObserver(es=>es.forEach(x=>{{if(x.isIntersecting){{x.target.classList.add('x-shown');io.unobserve(x.target);}}}}),{{threshold:.2}});els.forEach(el=>io.observe(el));}}else els.forEach(el=>el.classList.add('x-shown'));
+const fmt=v=>v.toLocaleString('fr-FR',{{minimumFractionDigits:2,maximumFractionDigits:2}})+'\u00a0€';
+fetch('api/cours').then(r=>r.ok?r.json():null).then(d=>{{if(!d||!d.eurGramme)return;
+document.querySelectorAll('#xMet li').forEach(li=>{{const g=d.eurGramme[li.dataset.s];if(g>0)li.querySelector('.x-px').textContent=fmt(g*parseFloat(li.dataset.k));}});
+const m=new Date(d.maj);document.getElementById('xMaj').textContent='Valeur du métal au gramme, cours en direct'+(isNaN(m)?'':' du '+m.toLocaleDateString('fr-FR')+' à '+m.toLocaleTimeString('fr-FR',{{hour:'2-digit',minute:'2-digit'}}))+'.';
+document.getElementById('xMet').classList.add('x-live');}}).catch(()=>{{}});}}
+</script>"""
+    head = (f'<link rel="stylesheet" href="assets/home.css?v={ver("home.css")}">\n'
+            '<script>document.documentElement.classList.add("js")</script>\n')
+    return page("", "Tarifs et cours des métaux précieux | Gems of Rod",
+                "Tarifs de l'atelier Gems of Rod : taille de pierres précieuses et fines par catégorie et par poids, tailles spéciales, sertissage, et cours de l'or, de l'argent, du platine et du palladium au gramme.",
+                body, "tarifs.html", current="Tarifs", head_extra=head)
+
 def shop():
     r = ""
     present = [(k, l) for k, l, _ in CATS if any(catkey(p)[0] == k for p in avail)]
@@ -447,6 +528,7 @@ def main():
     (DIST / "index.html").write_text(home())
     (DIST / "boutique.html").write_text(shop())
     (DIST / "histoire.html").write_text(histoire())
+    (DIST / "tarifs.html").write_text(tarifs())
     upd = date.today().strftime("%d/%m/%Y")
     extra = [("commande.html", "Votre commande | Gems of Rod", "Finaliser votre commande Gems of Rod.", pages.commande(MAISON)),
              ("merci.html", "Merci | Gems of Rod", "Confirmation de commande Gems of Rod.", pages.merci()),
@@ -459,7 +541,7 @@ def main():
     (DIST / "produit").mkdir()
     for p in CAT:
         (DIST / "produit" / f"{p['slug']}.html").write_text(product(p))
-    urls = [f"{SITE}/", f"{SITE}/boutique.html", f"{SITE}/histoire.html"] + [f"{SITE}/produit/{p['slug']}.html" for p in avail]
+    urls = [f"{SITE}/", f"{SITE}/boutique.html", f"{SITE}/histoire.html", f"{SITE}/tarifs.html"] + [f"{SITE}/produit/{p['slug']}.html" for p in avail]
     (DIST / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
                                       + "".join(f"<url><loc>{u}</loc></url>\n" for u in urls) + "</urlset>\n")
     (DIST / "robots.txt").write_text(f"User-agent: *\nAllow: /\nDisallow: /outils/\nSitemap: {SITE}/sitemap.xml\n")

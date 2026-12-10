@@ -106,3 +106,12 @@ www → gemsofrod.com dans Cloudflare).
    SumUp sur gemsofrod.com, qui ne sera plus là ; passer à l'export Excel SumUp
    ou éditer le catalogue directement.
 3. Sitemap `https://gemsofrod.com/sitemap.xml` à envoyer dans la Search Console.
+
+## Tarifs et cours des métaux
+
+`tarifs.html` est générée depuis `data/tarifs.json` (copie publique de la grille de
+`backend/app/pricing.py` : modifier les deux ensemble). Le cours des métaux se met à jour
+tout seul : la page appelle `/api/cours` (`functions/api/cours.js`), qui lit le cours spot
+sur gold-api.com et le taux dollar→euro de la BCE sur frankfurter.dev (gratuits, sans clé),
+gardé 30 minutes en cache. Si la source ne répond pas, la page affiche les valeurs
+relevées dans `tarifs.json` (`metaux_releve`).

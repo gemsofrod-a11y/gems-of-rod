@@ -1,0 +1,236 @@
+{
+ "_source": "Repris de backend/app/pricing.py (grille de Sébastien du 20/09/2026). Modifier les deux ensemble.",
+ "categories": [
+  {
+   "nom": "Catégorie 1",
+   "titre": "Quartz et pierres communes",
+   "ex": "cristal de roche, améthyste, citrine, aventurine, agate…",
+   "prix": [
+    35,
+    55,
+    90,
+    150
+   ],
+   "sup": 8
+  },
+  {
+   "nom": "Catégorie 2",
+   "titre": "Pierres fines courantes",
+   "ex": "grenat almandin, rhodolite, topaze bleue traitée, péridot, tourmaline courante…",
+   "prix": [
+    55,
+    85,
+    140,
+    220
+   ],
+   "sup": 12
+  },
+  {
+   "nom": "Catégorie 3",
+   "titre": "Pierres fines nobles",
+   "ex": "aigue-marine, topaze impériale, spinelle, grenat tsavorite, grenat démantoïde, tourmaline de couleur…",
+   "prix": [
+    85,
+    130,
+    200,
+    320
+   ],
+   "sup": 18
+  },
+  {
+   "nom": "Catégorie 4",
+   "titre": "Pierres précieuses",
+   "ex": "saphir, rubis, alexandrite…",
+   "prix": [
+    130,
+    200,
+    320,
+    500
+   ],
+   "sup": 28
+  },
+  {
+   "nom": "Catégorie 5",
+   "titre": "Émeraude",
+   "ex": "traitement spécial, fragilité, inclusions naturelles fréquentes, risque de casse inhérent élevé",
+   "prix": [
+    160,
+    250,
+    400,
+    null
+   ],
+   "sup": 35
+  }
+ ],
+ "speciales": [
+  [
+   "Taille fantaisie ou sur mesure",
+   "cœur, croix, trillion, bouton, formes libres… — devis préalable recommandé",
+   "tarif de la catégorie + 40 %"
+  ],
+  [
+   "Retaille",
+   "amélioration d'une taille existante, correction de proportions — sur évaluation préalable de la pierre",
+   "tarif de la catégorie × 60 %"
+  ],
+  [
+   "Préforme seulement",
+   "dégrossissage sans polissage final",
+   "tarif de la catégorie × 40 %"
+  ],
+  [
+   "Réparation et repolissage",
+   "polissage partiel, égrisage, réparation d'éclats superficiels",
+   "35 à 80 € selon l'état"
+  ],
+  [
+   "Double cabochon",
+   "dessus et dessous arrondis : lentille, olive…",
+   "tarif de la catégorie + 25 %"
+  ]
+ ],
+ "annexes": [
+  [
+   "Pierre fournie par le client",
+   "inclus dans le tarif ; clause de risque de casse signée avant intervention"
+  ],
+  [
+   "Urgence (délai de moins de 5 jours ouvrés)",
+   "+50 % sur le tarif de base, selon la disponibilité de l'atelier"
+  ],
+  [
+   "Photographie HD de la pierre taillée",
+   "15 €"
+  ],
+  [
+   "Certificat d'authenticité (pierre apportée par le client)",
+   "25 €"
+  ],
+  [
+   "Envoi sécurisé",
+   "selon poids et valeur déclarée, Chronopost ou Colissimo recommandé"
+  ],
+  [
+   "Devis et expertise de pierre brute",
+   "gratuit pour toute commande de taille confirmée"
+  ]
+ ],
+ "sertissage": [
+  [
+   "Serti griffes",
+   "4 ou 6 griffes, pierre ronde ou fantaisie",
+   [
+    [
+     "moins de 5 mm",
+     "25 à 40 €"
+    ],
+    [
+     "5 à 10 mm",
+     "40 à 70 €"
+    ],
+    [
+     "plus de 10 mm",
+     "70 à 120 €"
+    ]
+   ]
+  ],
+  [
+   "Serti clos",
+   "tour complet en métal enveloppant la pierre",
+   [
+    [
+     "moins de 8 mm",
+     "35 à 60 €"
+    ],
+    [
+     "plus de 8 mm",
+     "60 à 100 €"
+    ]
+   ]
+  ]
+ ],
+ "conditions": [
+  "Délai standard : 2 à 4 semaines selon la charge de l'atelier, confirmé à la commande.",
+  "Les chutes et refus éventuels sont retournés avec la pierre taillée.",
+  "Un acompte de 30 % est demandé à la commande pour toute prestation supérieure à 100 € ; son versement vaut validation et confirmation ferme de la commande.",
+  "Validité du devis : 15 jours à compter de sa date d'émission — au-delà, le cours des métaux précieux ayant pu varier, un nouveau chiffrage est nécessaire."
+ ],
+ "clause_casse": "La taille lapidaire implique un risque inhérent de bris ou d'éclat, notamment sur les pierres très incluses, fragiles ou présentant des clivages naturels. Gems of Rod met en œuvre tous les soins nécessaires lors de chaque intervention. Sa responsabilité ne saurait être engagée en cas de casse liée aux caractéristiques naturelles de la pierre. Le client est informé de ce risque et l'accepte formellement avant toute intervention, par signature d'une clause de risque.",
+ "metaux_releve": "13/09/2026",
+ "metaux": [
+  [
+   "XAU",
+   1.0,
+   "Or 24 carats",
+   "999 ‰, or pur",
+   120.66
+  ],
+  [
+   "XAU",
+   0.75,
+   "Or 18 carats",
+   "750 ‰, l'alliage de la joaillerie en France",
+   90.5
+  ],
+  [
+   "XAU",
+   0.585,
+   "Or 14 carats",
+   "585 ‰, robuste",
+   70.59
+  ],
+  [
+   "XAU",
+   0.375,
+   "Or 9 carats",
+   "375 ‰, titre minimum poinçonnable « or » en France",
+   45.25
+  ],
+  [
+   "XPT",
+   0.95,
+   "Platine 950",
+   "prestige, hypoallergénique",
+   49.75
+  ],
+  [
+   "XPD",
+   1.0,
+   "Palladium",
+   "999 ‰, pour les ors blancs hypoallergéniques",
+   36.13
+  ],
+  [
+   "XAG",
+   1.0,
+   "Argent fin",
+   "999 ‰",
+   1.77
+  ],
+  [
+   "XAG",
+   0.925,
+   "Argent 925",
+   "sterling, obligatoire pour le poinçon",
+   1.64
+  ]
+ ],
+ "poincons": [
+  [
+   "Tête d'aigle",
+   "or 18 carats (750 ‰)"
+  ],
+  [
+   "Hibou",
+   "or 9 ou 14 carats importé"
+  ],
+  [
+   "Tête de Minerve",
+   "argent 925 ‰"
+  ],
+  [
+   "Lion ailé",
+   "platine 950 ‰"
+  ]
+ ]
+}
