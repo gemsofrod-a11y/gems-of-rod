@@ -32,6 +32,8 @@ TARIFS = json.loads((ROOT / "data" / "tarifs.json").read_text())
 BY = {p["slug"]: p for p in CAT}
 EMAIL = MAISON.get("email", "").strip()
 INSTAGRAM = MAISON.get("instagram", "")
+PHONE = MAISON.get("legal", {}).get("telephone", "").strip()
+PHONE_INTL = "+33" + re.sub(r"\D", "", PHONE)[1:] if PHONE.startswith("0") else re.sub(r"[^\d+]", "", PHONE)
 GOOGLE = MAISON.get("fiche_google", "")  # fiche Google Business Profile (lien « Partager »)
 PLAY = MAISON.get("application", "")
 TERMS = MAISON["conditions"]
@@ -100,6 +102,7 @@ def page(r, title, desc, body, path, current="", head_extra="", search="", home=
     links = "".join(f'<a href="{h}"{" aria-current=page" if l == current else ""}>{l}</a>' for h, l in nav)
     shop_links = "".join(f'<li><a href="{r}boutique.html#{k}">{l}</a></li>' for k, l, _ in CATS if any(catkey(p)[0] == k for p in avail))
     contact_links = (f'<li><a href="mailto:{e(EMAIL)}">{e(EMAIL)}</a></li>' if EMAIL else "") + \
+                    (f'<li><a href="tel:{PHONE_INTL}">{e(PHONE)}</a></li>' if PHONE else "") + \
                     (f'<li><a href="{e(INSTAGRAM)}">Instagram</a></li>' if INSTAGRAM else "") + \
                     (f'<li><a href="{e(GOOGLE)}" rel="noopener" target="_blank">Avis Google</a></li>' if GOOGLE else "") + \
                     f'<li><a href="{r}index.html#sur-mesure">Demander un devis</a></li>'
@@ -331,6 +334,8 @@ def home():
            "knowsAbout": ["taille de pierres précieuses", "lapidaire", "pierres fines", "gemmologie", "sertissage", "bijoux sur mesure"]}
     if EMAIL:
         org["email"] = EMAIL
+    if PHONE:
+        org["telephone"] = PHONE_INTL
     same = [u for u in (INSTAGRAM, GOOGLE) if u]
     if same:
         org["sameAs"] = same
