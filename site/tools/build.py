@@ -641,6 +641,13 @@ def main():
              ("confidentialite.html", "Confidentialité | Gems of Rod", "Politique de confidentialité de gemsofrod.com.", pages.confidentialite(MAISON, upd))]
     for name, title, desc, body in extra:
         (DIST / name).write_text(page("", title, desc, body, name))
+    # Page introuvable : Cloudflare Pages la sert avec le code 404 (sinon toute adresse inconnue
+    # renvoie l'accueil en 200, ce que Google prend pour des pages en double).
+    (DIST / "404.html").write_text(page("/", "Page introuvable | Gems of Rod", "Cette page n'existe pas ou plus.",
+        '<section class="band"><div class="wrap" style="text-align:center;padding:12vh 0">'
+        '<h1>Page introuvable</h1><p class="lead" style="margin:18px auto 30px">Cette page n\'existe pas ou plus. Les pierres vendues quittent la boutique, mais la vitrine continue.</p>'
+        '<a class="btn solid" href="/boutique">Voir la boutique</a> <a class="btn" href="/">Retour à l\'accueil</a></div></section>',
+        "404.html", head_extra='<meta name="robots" content="noindex">\n'))
     (DIST / "produit").mkdir()
     for p in CAT:
         (DIST / "produit" / f"{p['slug']}.html").write_text(product(p))
