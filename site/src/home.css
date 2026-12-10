@@ -321,3 +321,16 @@ html:not(.js) .x-manif h2 .x-w{opacity:1}
 .x-sm2{margin:14px 0 0;color:var(--mute);font-size:12.5px;line-height:1.55}
 @media(max-width:860px){.x-sim{grid-template-columns:minmax(0,1fr)}.x-simr{position:static}}
 @media(max-width:480px){.x-simf,.x-simr{padding:18px}.x-simr li{flex-direction:column;gap:2px}}
+/* Les tailles en détail (page Tarifs) */
+.x-cuts{display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:16px;margin-bottom:10px}
+.x-cutc{display:flex;flex-direction:column;padding:22px;border:1px solid #d9b6738c;border-radius:18px;background:#24080f}
+.x-cut{width:96px;height:96px;color:var(--gold2);margin:0 0 12px}
+.x-cut .o{stroke-width:1.6;fill:#d9b67314}
+.x-cut .d{stroke-dasharray:3 3;opacity:.6}
+.x-cutc h3{margin:0 0 8px;font:500 24px/1.15 var(--serif);color:var(--ink)}
+.x-cutc>p{margin:0 0 12px;color:var(--mute);font-size:14.5px;line-height:1.55}
+.x-cutc dl{margin:0 0 12px;font-size:14px;line-height:1.5}
+.x-cutc dt{font:400 11px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+.x-cutc dd{margin:2px 0 8px;color:var(--ink)}
+.x-cutc .x-cutp{margin-top:auto;padding-top:12px;border-top:1px solid var(--line);color:var(--gold2);font:500 17px var(--serif)}
+@media(min-width:1800px){.x-cut{width:120px;height:120px}}

@@ -15,6 +15,7 @@ from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pages  # noqa: E402
+import cuts  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
@@ -384,6 +385,10 @@ def tarifs():
                   for s, k, n, d, v in t["metaux"])
     poin = "".join(f'<li><div><b>{e(a)}</b></div><span>{e(b)}</span></li>' for a, b in t["poincons"])
     cond = "".join(f"<li>{e(c)}</li>" for c in t["conditions"])
+    tc = "".join(f'<article class="x-cutc x-rv">{cuts.svg(k)}<h3>{e(n)}</h3><p>{e(d)}</p><dl><dt>Atout</dt><dd>{e(a)}</dd><dt>À savoir</dt><dd>{e(v)}</dd></dl><p class="x-cutp">Tarif de la catégorie</p></article>'
+                 for k, n, d, a, v in t["tailles"]["classiques"])
+    ts = "".join(f'<article class="x-cutc x-rv">{cuts.svg(k)}<h3>{e(n)}</h3><p>{e(d)}</p><p class="x-cutp">{e(pr[0].upper() + pr[1:])}</p></article>'
+                 for k, n, d, pr in t["tailles"]["speciales"])
     sim = t["simulateur"]
     prest = "".join(f'<option value="{k}">{e(l)}</option>' for k, l, _ in sim["prestations"])
     groups = {}
@@ -398,7 +403,7 @@ def tarifs():
  <p class="x-cap">Tarifs de l'atelier</p>
  <h1>La taille, <em>au juste prix.</em></h1>
  <p class="x-lead">Forfaits par pièce pour la taille de vos pierres et le sertissage, et le cours des métaux précieux. TVA non applicable, article 293 B du CGI.</p>
- <nav class="x-chips" aria-label="Sur cette page"><a href="#simulateur">Simulateur</a><a href="#taille">Taille</a><a href="#speciales">Tailles spéciales</a><a href="#sertissage">Sertissage</a><a href="#metaux">Cours des métaux</a></nav>
+ <nav class="x-chips" aria-label="Sur cette page"><a href="#simulateur">Simulateur</a><a href="#tailles">Les tailles</a><a href="#taille">Taille</a><a href="#speciales">Tailles spéciales</a><a href="#sertissage">Sertissage</a><a href="#metaux">Cours des métaux</a></nav>
 </section>
 
 <section class="x-tar" id="simulateur">
@@ -428,6 +433,14 @@ def tarifs():
   </aside>
  </div>
  <script type="application/json" id="xSimData">{simdata}</script>
+</section>
+
+<section class="x-tar" id="tailles">
+ <div class="x-rv"><p class="x-cap">Guide</p><h2>Les tailles <em>en détail</em></h2>
+ <p class="x-note">Chaque pierre brute se prête mieux à certaines formes : je choisis la taille avec vous selon la forme du brut, sa couleur et le bijou prévu. Les tailles classiques suivent le tarif de leur catégorie.</p></div>
+ <div class="x-cuts">{tc}</div>
+ <div class="x-rv"><h3>Tailles spéciales</h3></div>
+ <div class="x-cuts">{ts}</div>
 </section>
 
 <section class="x-tar" id="taille">

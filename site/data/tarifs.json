@@ -547,5 +547,84 @@
   "acompte_pourcent": 30,
   "acompte_seuil": 100,
   "validite_jours": 15
+ },
+ "tailles": {
+  "classiques": [
+   [
+    "rond",
+    "Rond brillant",
+    "La plus classique : un dessus rond facetté en étoile, pensé pour renvoyer un maximum de lumière vers l'œil.",
+    "Éclat et feu au maximum, s'accorde à tous les bijoux.",
+    "C'est la taille qui retire le plus de matière à la pierre brute."
+   ],
+   [
+    "ovale",
+    "Ovale",
+    "Un rond étiré : il garde l'éclat de la taille brillant tout en allongeant la pierre.",
+    "Paraît plus grande que sa taille réelle, garde du poids sur un brut allongé.",
+    "Une zone plus sombre en « nœud papillon » peut apparaître au centre si les proportions ne sont pas justes."
+   ],
+   [
+    "coussin",
+    "Coussin",
+    "Un carré ou un rectangle aux coins arrondis et aux flancs légèrement bombés.",
+    "Très flatteuse pour les pierres de couleur, coins arrondis moins exposés aux chocs.",
+    "Les facettes plus larges montrent davantage les inclusions qu'une taille brillant."
+   ],
+   [
+    "marquise",
+    "Marquise (navette)",
+    "Une forme allongée terminée par deux pointes, comme une coque de bateau.",
+    "Allonge le doigt, grande surface visible pour le poids.",
+    "Les deux pointes sont fragiles : elles doivent être protégées par les griffes au sertissage."
+   ],
+   [
+    "poire",
+    "Poire (goutte)",
+    "Mi-ronde, mi-marquise : arrondie d'un côté, pointue de l'autre.",
+    "Idéale en pendentif et en boucles d'oreilles, très élégante en bague.",
+    "La pointe est à protéger au sertissage, la symétrie demande beaucoup de soin."
+   ],
+   [
+    "emeraude",
+    "Émeraude (taille à degrés)",
+    "Un rectangle aux angles coupés, taillé en marches parallèles plutôt qu'en étoile.",
+    "Met en valeur la couleur et la pureté, angles coupés qui protègent la pierre.",
+    "Moins de scintillement qu'une taille brillant ; elle demande une pierre assez propre."
+   ],
+   [
+    "trillion",
+    "Trillion",
+    "Un triangle aux côtés légèrement bombés.",
+    "Beaucoup d'éclat, forme moderne, parfaite en pierres d'accompagnement.",
+    "Les trois pointes sont à protéger au sertissage."
+   ]
+  ],
+  "speciales": [
+   [
+    "coeur",
+    "Taille fantaisie ou sur mesure",
+    "Cœur, croix, bouton, formes libres ou dessin créé pour votre pierre : chaque facette est calculée à l'atelier.",
+    "tarif de la catégorie + 40 %"
+   ],
+   [
+    "cabochon",
+    "Double cabochon",
+    "Sans facettes : dessus et dessous arrondis et polis, en lentille ou en olive. Pour les pierres opaques ou translucides et les effets de lumière (œil-de-chat, étoile).",
+    "tarif de la catégorie + 25 %"
+   ],
+   [
+    "retaille",
+    "Retaille",
+    "Reprendre une pierre déjà taillée : corriger des proportions, supprimer une zone sans éclat ou des éclats. La pierre perd un peu de poids mais gagne en beauté.",
+    "tarif de la catégorie × 60 %"
+   ],
+   [
+    "preforme",
+    "Préforme",
+    "Donner la forme et les angles à la pierre brute, sans le polissage final : utile pour valider une forme ou confier la finition.",
+    "tarif de la catégorie × 40 %"
+   ]
+  ]
  }
 }
