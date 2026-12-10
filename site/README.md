@@ -139,3 +139,4 @@ tailles sans tarif dans la grille de Sébastien affichent « Tarif confirmé sur
 - `sitemap.xml` : pages principales et pièces disponibles, `lastmod` et photos (`image:image`).
 - JSON-LD : `OnlineStore` + `WebSite` sur l'accueil, `Product` + `BreadcrumbList` sur chaque fiche, offres avec frais de port (`maison.json` → `livraison.FR`) et retours 14 jours (`OFFER_TERMS`).
 - À faire côté Sébastien : Google Search Console (validation du domaine par DNS Cloudflare, envoi du sitemap) et fiche Google Business Profile.
+- Flux produits Google Merchant Center : `https://gemsofrod.com/google-produits.xml` (pièces disponibles, prix, photos, livraison 9 €), refait à chaque build ; à déclarer dans Merchant Center comme « flux programmé ».

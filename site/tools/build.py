@@ -667,6 +667,26 @@ def main():
                                       + "".join(f"<url><loc>{u}</loc><lastmod>{today}</lastmod>"
                                                 + "".join(f"<image:image><image:loc>{html.escape(i)}</image:loc></image:image>" for i in ims)
                                                 + "</url>\n" for u, ims in urls) + "</urlset>\n")
+    # Flux produits pour Google Merchant Center (fiches gratuites de l'onglet Shopping) :
+    # https://gemsofrod.com/google-produits.xml, refait à chaque mise en ligne, pièces disponibles seulement.
+    x = html.escape
+    items = []
+    for p in avail:
+        url = clean(f"produit/{p['slug']}.html")
+        title = re.sub(r"\s*\|\s*Gems of Rod\s*$", "", p.get("seo_title") or p["name"])[:150]
+        ims = [f"{SITE}/{i['file']}" for i in p["images"]]
+        it = [f"<g:id>{x(p['slug'][:50])}</g:id>", f"<title>{x(title)}</title>", f"<description>{x(p['summary'])}</description>",
+              f"<link>{url}</link>", f"<g:image_link>{x(ims[0])}</g:image_link>",
+              *[f"<g:additional_image_link>{x(i)}</g:additional_image_link>" for i in ims[1:10]],
+              "<g:availability>in_stock</g:availability>", f"<g:price>{p['price']:.2f} EUR</g:price>",
+              "<g:brand>Gems of Rod</g:brand>", "<g:condition>new</g:condition>", "<g:identifier_exists>no</g:identifier_exists>",
+              f"<g:product_type>{x(catkey(p)[1])}</g:product_type>"]
+        if _fr.get("prix") is not None:
+            it.append(f"<g:shipping><g:country>FR</g:country><g:service>Colissimo suivi et assuré</g:service><g:price>{_fr['prix']:.2f} EUR</g:price></g:shipping>")
+        items.append("<item>" + "".join(it) + "</item>")
+    (DIST / "google-produits.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel>'
+        f'<title>Gems of Rod</title><link>{SITE}/</link><description>Pierres précieuses et fines taillées à la main</description>\n'
+        + "\n".join(items) + "\n</channel></rss>\n")
     (DIST / "robots.txt").write_text(f"User-agent: *\nAllow: /\nDisallow: /outils/\nSitemap: {SITE}/sitemap.xml\n")
     # Emails de la lettre (site/emails/) : servis tels quels et sur une page « Copier le code »,
     # pour les coller dans Brevo depuis un téléphone. Hors index (robots + noindex).
