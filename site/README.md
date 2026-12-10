@@ -47,13 +47,20 @@ python3 site/tools/build.py          # génère le site dans site/dist/
   excuses au client) : le remboursement se fait à la main depuis SumUp.
 - `functions/api/commande.js` : statut d'une commande pour la page merci (sans
   donnée personnelle). `vendus.js` : pièces vendues. `lettre.js` : inscription à
-  la lettre avec consentement.
+  la lettre avec consentement (gardée dans KV, puis ajoutée à la liste Brevo).
 - `lib/shop.js` : outils communs et emails (Resend, facultatif).
 
 Réglages Cloudflare (jamais dans le code, le dépôt est public) : espace KV lié
 sous le nom `ORDERS` ; variables `SUMUP_API_KEY` (secret), `SUMUP_MERCHANT_CODE`,
 et pour les emails `RESEND_API_KEY` (secret) + `MAIL_FROM` (domaine vérifié chez
-Resend par DNS). Sans ces réglages, le site s'affiche et refuse poliment le paiement.
+Resend par DNS), et pour la lettre `BREVO_API_KEY` (secret) + `BREVO_LIST_ID`
+(numéro de la liste « Lettre Gems of Rod » dans Brevo). Sans ces réglages, le site s'affiche et refuse poliment le paiement.
+
+Lettre d'information (10/12/2026) : envoyée par Brevo (offre gratuite, 300 emails
+par jour, compte de Sébastien). Rédigée chaque mois par Claude aux couleurs du site,
+relue et envoyée par Sébastien depuis Brevo, qui ajoute la désinscription en un clic.
+Une inscription faite alors que Brevo n'était pas réglé reste dans KV avec
+`brevo: false`, à rajouter dans Brevo.
 
 Les paiements restant chez SumUp, l'app Gestion continue de voir les ventes.
 
