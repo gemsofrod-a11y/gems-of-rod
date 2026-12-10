@@ -1,6 +1,7 @@
 /* Accueil immersif (validé par Sébastien le 10/12/2026) : classes préfixées x- pour ne pas
    croiser celles de site.css. Héros collant au logo, manifeste qui s'allume, chiffres, pièces 01/06,
    atelier, lapidaire, sur mesure, univers, vitrine horizontale. */
+:root{--pad:max(5vw,18px)}
 body.imm{--bg:#1a050b;--bg2:#24080f;--wine:#3d121d;--line:#5a2030;--mute:#c9aeab;--pad:max(5vw,18px);background:var(--bg)}
 body.imm main h2,body.imm main h3{letter-spacing:normal}
 .x-cap{font:400 11.5px/1.4 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--mute)}
@@ -186,3 +187,23 @@ html:not(.js) .x-manif h2 .x-w{opacity:1}
 @media(max-width:760px){.x-top .x-nav{gap:8px}.x-top .icon-btn{width:40px;height:40px}}
 @media(min-width:861px){.x-top #menuBtn{display:none}}
 @media(min-width:761px){.x-me .x-pic{max-width:520px}}
+
+/* page « Notre histoire » : frise qui se remplit d'or au défilement */
+.x-hist{padding:12vh var(--pad) 6vh;max-width:1000px;margin:0 auto}
+.x-hist h1{margin:14px 0 22px;font:500 clamp(46px,8vw,112px)/.98 var(--serif);letter-spacing:-.01em}
+.x-hist h1 em{color:var(--gold2)}
+.x-hist .x-lead{color:var(--mute);font-size:18px;max-width:40ch;margin:0}
+.x-tline{padding:4vh var(--pad) 10vh;max-width:1000px;margin:0 auto}
+.x-tline ol{position:relative;list-style:none;margin:0;padding:0 0 0 46px}
+.x-tline ol::before{content:"";position:absolute;left:8px;top:6px;bottom:6px;width:1px;background:var(--line)}
+.x-fill{position:absolute;left:8px;top:6px;bottom:6px;width:1px;background:linear-gradient(var(--gold2),var(--gold));transform-origin:top;transform:scaleY(0)}
+.x-ts{position:relative;padding:0 0 9vh}
+.x-ts:last-child{padding-bottom:0}
+.x-dot{position:absolute;left:-46px;top:10px;width:17px;height:17px;border-radius:50%;border:1px solid var(--gold);background:var(--bg);transition:background .6s,box-shadow .6s}
+.x-ts.x-shown .x-dot{background:var(--gold2);box-shadow:0 0 18px #d9b67399}
+.x-ts .x-yr{margin:0;font:500 italic clamp(22px,2.6vw,30px) var(--serif);color:var(--gold)}
+.x-ts h2{margin:6px 0 12px;font:500 clamp(32px,4.6vw,58px)/1.02 var(--serif)}
+.x-ts p:last-child{margin:0;color:var(--mute);font-size:17px;max-width:52ch}
+.x-shot.x-open{clip-path:none}
+.x-me .x-go{display:inline-flex;margin-top:14px;min-height:44px;align-items:center;text-decoration:none;font:400 12px var(--sans);letter-spacing:.2em;text-transform:uppercase;border-bottom:1px solid var(--gold);color:var(--gold2)}
+@media(max-width:760px){.x-tline ol{padding-left:36px}.x-dot{left:-36px}}

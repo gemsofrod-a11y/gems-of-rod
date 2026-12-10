@@ -83,11 +83,11 @@ def home_header(r):
     return f"""<header class="x-top">
 <a href="{r}index.html" id="xTopLogo" class="x-tl" aria-label="Gems of Rod, accueil"><img src="{r}img/logo/logo.webp" alt="" width="1000" height="617"></a>
 <span class="x-mid">PIERRES PRÉCIEUSES &amp; FINES</span>
-<nav class="x-nav" aria-label="Navigation principale"><a class="x-menu x-hideS" href="#atelier">L'atelier</a><a class="x-menu x-hideS" href="#sur-mesure">Sur mesure</a><a class="x-shop" href="{r}boutique.html">{ICON['cart']}Boutique</a>{TOOLS}</nav>
+<nav class="x-nav" aria-label="Navigation principale"><a class="x-menu x-hideS" href="{r}histoire.html">Notre histoire</a><a class="x-menu x-hideS" href="#atelier">L'atelier</a><a class="x-menu x-hideS" href="#sur-mesure">Sur mesure</a><a class="x-shop" href="{r}boutique.html">{ICON['cart']}Boutique</a>{TOOLS}</nav>
 </header>"""
 
 def page(r, title, desc, body, path, current="", head_extra="", search="", home=False):
-    nav = [(f"{r}boutique.html", "Boutique"), (f"{r}index.html#atelier", "L'atelier"), (f"{r}index.html#sur-mesure", "Sur mesure"), ("#contact", "Contact")]
+    nav = [(f"{r}boutique.html", "Boutique"), (f"{r}histoire.html", "Notre histoire"), (f"{r}index.html#atelier", "L'atelier"), (f"{r}index.html#sur-mesure", "Sur mesure"), ("#contact", "Contact")]
     links = "".join(f'<a href="{h}"{" aria-current=page" if l == current else ""}>{l}</a>' for h, l in nav)
     shop_links = "".join(f'<li><a href="{r}boutique.html#{k}">{l}</a></li>' for k, l, _ in CATS if any(catkey(p)[0] == k for p in avail))
     contact_links = (f'<li><a href="mailto:{e(EMAIL)}">{e(EMAIL)}</a></li>' if EMAIL else "") + \
@@ -269,6 +269,7 @@ def home():
    <p class="x-cap">Le lapidaire</p>
    <h2>Chaque pierre, <em>décrite sans détour.</em></h2>
    <p>Pour chaque pierre, j'indique le poids, les dimensions, le traitement, et l'origine quand on peut l'établir. Une fiche d'identification est disponible sur demande.</p>
+   <a class="x-go" href="histoire.html">Lire notre histoire →</a>
   </div>
  </div>
 </section>
@@ -322,6 +323,49 @@ def home():
     return page(r, "Lapidaire en France, pierres taillées main | Gems of Rod",
                 "Atelier lapidaire en France : pierres précieuses et fines naturelles, taillées à la main et documentées, pour créateurs de bijoux et collectionneurs.",
                 body, "", head_extra=head, home=True)
+
+def histoire():
+    """Page « Notre histoire » : uniquement les faits donnés par Sébastien (10/12/2026)."""
+    r = ""
+    steps = [
+        ("2020", "Pendant le confinement", "Tout commence pendant le confinement. Le temps s'arrête, et une passion naît pour les pierres : leur couleur, leur origine, la lumière qu'elles renvoient."),
+        ("Ensuite", "En autodidacte", "J'apprends seul : la gemmologie, la lecture d'une pierre brute, puis la taille, facette par facette."),
+        ("Mars 2024", "Gems of Rod devient officiel", "La passion devient une maison : la sélection, la taille et la vente de pierres précieuses et de pierres fines naturelles."),
+        ("Aujourd'hui", "L'atelier et la boutique", "Je taille dans mon atelier, en France, des spinelles, des grenats, des aigues-marines, et bien d'autres. Les pierres sont en vente sur gemsofrod.com, les bijoux se créent sur mesure autour de la pierre choisie, et l'application Gems of Rod Encyclopédie partage gratuitement ce que j'apprends."),
+    ]
+    items = "".join(f'<li class="x-ts x-rv"><span class="x-dot" aria-hidden="true"></span><p class="x-yr">{y}</p><h2>{t}</h2><p>{d}</p></li>' for y, t, d in steps)
+    body = f"""
+<section class="x-hist">
+ <p class="x-cap">Notre histoire</p>
+ <h1>Née d'une passion, <em>devenue une maison.</em></h1>
+ <p class="x-lead">Gems of Rod, c'est l'histoire d'un lapidaire autodidacte : {e(MAISON['fondateur'])}.</p>
+</section>
+
+<section class="x-tline">
+ <ol id="xTl"><span class="x-fill" id="xFill" aria-hidden="true"></span>{items}</ol>
+</section>
+
+<section class="x-atl" style="padding-top:6vh">
+ <figure class="x-shot x-open" style="margin:0"><img src="img/maison/bruts.webp" alt="Cristaux bruts de gemmes avant la taille à la main" loading="lazy"></figure>
+ <div class="x-rv">
+  <p class="x-cap">L'atelier</p>
+  <h2>Chaque pierre, <em>taillée à la main.</em></h2>
+  <p>Je choisis la taille selon la pierre brute que j'ai sur la table. Les joailliers et les créateurs les montent en bijoux, les collectionneurs les gardent telles quelles.</p>
+  <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:18px"><a class="btn solid" href="boutique.html">Découvrir la boutique <span class="arrow">→</span></a><a class="btn" href="index.html#sur-mesure">Créer un bijou sur mesure</a></div>
+ </div>
+</section>
+<script>
+{{const tl=document.getElementById('xTl'),fill=document.getElementById('xFill'),red=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const f=()=>{{const r=tl.getBoundingClientRect(),p=Math.min(1,Math.max(0,(innerHeight*0.6-r.top)/r.height));fill.style.transform='scaleY('+(red?1:p)+')';}};
+addEventListener('scroll',f,{{passive:true}});addEventListener('resize',f);f();
+const els=document.querySelectorAll('.x-rv');
+if('IntersectionObserver' in window){{const io=new IntersectionObserver(es=>es.forEach(x=>{{if(x.isIntersecting){{x.target.classList.add('x-shown');io.unobserve(x.target);}}}}),{{threshold:.3}});els.forEach(el=>io.observe(el));}}else els.forEach(el=>el.classList.add('x-shown'));}}
+</script>"""
+    head = (f'<link rel="stylesheet" href="assets/home.css?v={ver("home.css")}">\n'
+            '<script>document.documentElement.classList.add("js")</script>\n')
+    return page(r, "Notre histoire | Gems of Rod",
+                "L'histoire de Gems of Rod : une passion pour les pierres née pendant le confinement, un apprentissage de lapidaire en autodidacte, une maison officielle depuis mars 2024.",
+                body, "histoire.html", current="Notre histoire", head_extra=head)
 
 def shop():
     r = ""
@@ -402,6 +446,7 @@ def main():
                                                  + ";\nwindow.GOR_SHIP=" + json.dumps(ship) + ";\n")
     (DIST / "index.html").write_text(home())
     (DIST / "boutique.html").write_text(shop())
+    (DIST / "histoire.html").write_text(histoire())
     upd = date.today().strftime("%d/%m/%Y")
     extra = [("commande.html", "Votre commande | Gems of Rod", "Finaliser votre commande Gems of Rod.", pages.commande(MAISON)),
              ("merci.html", "Merci | Gems of Rod", "Confirmation de commande Gems of Rod.", pages.merci()),
@@ -414,7 +459,7 @@ def main():
     (DIST / "produit").mkdir()
     for p in CAT:
         (DIST / "produit" / f"{p['slug']}.html").write_text(product(p))
-    urls = [f"{SITE}/", f"{SITE}/boutique.html"] + [f"{SITE}/produit/{p['slug']}.html" for p in avail]
+    urls = [f"{SITE}/", f"{SITE}/boutique.html", f"{SITE}/histoire.html"] + [f"{SITE}/produit/{p['slug']}.html" for p in avail]
     (DIST / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
                                       + "".join(f"<url><loc>{u}</loc></url>\n" for u in urls) + "</urlset>\n")
     (DIST / "robots.txt").write_text(f"User-agent: *\nAllow: /\nDisallow: /outils/\nSitemap: {SITE}/sitemap.xml\n")
