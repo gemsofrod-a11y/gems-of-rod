@@ -102,7 +102,7 @@ function drawSummary() {
   if (!form) return;
   const items = cart.filter(s => !sold.has(s)).map(s => CAT[s]);
   $('#sumList').innerHTML = cart.length ? cart.map(line).join('')
-    : '<p class="empty">Votre panier est vide. <a href="boutique.html">Voir la boutique</a></p>';
+    : '<p class="empty">Votre panier est vide. <a href="boutique">Voir la boutique</a></p>';
   const ship = SHIP[$('#f-pays').value];
   const sub = items.reduce((a, p) => a + p.price, 0);
   $('#sumShip').textContent = typeof ship === 'number' ? (ship ? eur.format(ship) : 'Offerte') : 'À confirmer';

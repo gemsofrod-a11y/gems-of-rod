@@ -20,6 +20,12 @@ import cuts  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
 SITE = "https://gemsofrod.com"
+
+def clean(path):
+    """Adresse publique d'une page : Cloudflare Pages sert /tarifs et redirige /tarifs.html (308).
+    Google doit recevoir l'adresse finale (canonical, sitemap, données structurées)."""
+    path = re.sub(r"(^|/)index\.html$", r"\1", path)
+    return f"{SITE}/" + re.sub(r"\.html$", "", path)
 CAT = json.loads((ROOT / "data" / "catalogue.json").read_text())["products"]
 MAISON = json.loads((ROOT / "data" / "maison.json").read_text())
 TARIFS = json.loads((ROOT / "data" / "tarifs.json").read_text())
@@ -111,8 +117,9 @@ def page(r, title, desc, body, path, current="", head_extra="", search="", home=
 <title>{e(title)}</title>
 <meta name="claude:search" content="{e(search or 'Site de la boutique en ligne Gems of Rod, atelier lapidaire : pierres précieuses et fines taillées à la main, bijoux et créations sur mesure. Thème sombre bordeaux et or, photos des pierres, panier et fiches techniques.')}">
 <meta name="description" content="{e(desc)}">
-<link rel="canonical" href="{SITE}/{path}">
-<meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:type" content="website"><meta property="og:site_name" content="Gems of Rod">
+<link rel="canonical" href="{clean(path)}">
+<meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:url" content="{clean(path)}"><meta property="og:locale" content="fr_FR"><meta property="og:site_name" content="Gems of Rod">
+{'' if 'og:type' in head_extra else '<meta property="og:type" content="website">'}{'' if 'og:image' in head_extra else f'<meta property="og:image" content="{SITE}/img/maison/hero.webp">'}<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="{r}img/logo/icone-32.png" sizes="32x32"><link rel="apple-touch-icon" href="{r}img/logo/icone-180.png">
 <meta name="theme-color" content="#1a050b">
 <link rel="stylesheet" href="{r}assets/site.css?v={ver('site.css')}">
@@ -315,9 +322,17 @@ def home():
   <form class="nl" id="nl" novalidate><label for="nlEmail" class="vh">Votre adresse email</label><input id="nlEmail" type="email" placeholder="Votre adresse email" autocomplete="email"><button class="btn solid" type="submit">S'inscrire</button><label class="check"><input type="checkbox" id="nlConsent"> <span>J'accepte de recevoir la lettre de Gems of Rod. Désinscription en un clic, voir la <a href="confidentialite.html">confidentialité</a>.</span></label><p class="msg" id="nlMsg" aria-live="polite"></p></form>
  </div>
 </section>"""
-    org = {"@context": "https://schema.org", "@type": "Organization", "name": "Gems of Rod", "url": SITE, "logo": f"{SITE}/img/logo/logo.webp"}
+    org = {"@context": "https://schema.org", "@type": "OnlineStore", "@id": f"{SITE}/#maison", "name": "Gems of Rod",
+           "url": f"{SITE}/", "logo": f"{SITE}/img/logo/logo.webp", "image": f"{SITE}/img/maison/hero.webp",
+           "description": "Atelier lapidaire en France : pierres précieuses et fines naturelles taillées à la main, bijoux et créations sur mesure.",
+           "foundingDate": "2024-03", "areaServed": "FR", "knowsLanguage": "fr",
+           "knowsAbout": ["taille de pierres précieuses", "lapidaire", "pierres fines", "gemmologie", "sertissage", "bijoux sur mesure"]}
+    if EMAIL:
+        org["email"] = EMAIL
     if INSTAGRAM:
         org["sameAs"] = [INSTAGRAM]
+    org = [org, {"@context": "https://schema.org", "@type": "WebSite", "name": "Gems of Rod", "url": f"{SITE}/",
+                 "inLanguage": "fr-FR", "publisher": {"@id": f"{SITE}/#maison"}}]
     head = (f'<link rel="stylesheet" href="assets/home.css?v={ver("home.css")}">\n'
             f'<meta property="og:image" content="{SITE}/img/maison/hero.webp">\n'
             '<script>document.documentElement.classList.add("js")</script>\n'
@@ -512,7 +527,7 @@ document.getElementById('xMet').classList.add('x-live');}}).catch(()=>{{}});}}
     head = (f'<link rel="stylesheet" href="assets/home.css?v={ver("home.css")}">\n'
             '<script>document.documentElement.classList.add("js")</script>\n')
     return page("", "Tarifs et cours des métaux précieux | Gems of Rod",
-                "Tarifs de l'atelier Gems of Rod : taille de pierres précieuses et fines par catégorie et par poids, tailles spéciales, sertissage, et cours de l'or, de l'argent, du platine et du palladium au gramme.",
+                "Tarifs de taille de pierres précieuses et fines par poids, 19 tailles expliquées, sertissage, simulateur de prix et cours de l'or et de l'argent actualisé.",
                 body, "tarifs.html", current="Tarifs", head_extra=head)
 
 def shop():
@@ -574,12 +589,33 @@ def product(p):
     ld = {"@context": "https://schema.org", "@type": "Product", "name": p["name"], "description": p["summary"],
           "image": [f"{SITE}/{i['file']}" for i in imgs], "category": label, "sku": p.get("id"),
           "brand": {"@type": "Brand", "name": "Gems of Rod"},
-          "offers": {"@type": "Offer", "price": f"{p['price']:.2f}", "priceCurrency": "EUR", "url": f"{SITE}/produit/{p['slug']}.html",
+          "offers": {"@type": "Offer", "price": f"{p['price']:.2f}", "priceCurrency": "EUR", "url": clean(f"produit/{p['slug']}.html"),
                      "availability": "https://schema.org/InStock" if p["available"] else "https://schema.org/SoldOut",
-                     "itemCondition": "https://schema.org/NewCondition"}}
-    extra = f'<meta property="og:image" content="{SITE}/{e(img(p))}">\n<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>\n'
+                     "itemCondition": "https://schema.org/NewCondition", "seller": {"@type": "Organization", "name": "Gems of Rod", "url": f"{SITE}/"},
+                     **OFFER_TERMS}}
+    crumbs = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
+        {"@type": "ListItem", "position": 1, "name": "Accueil", "item": f"{SITE}/"},
+        {"@type": "ListItem", "position": 2, "name": "Boutique", "item": clean("boutique.html")},
+        {"@type": "ListItem", "position": 3, "name": p["name"], "item": clean(f"produit/{p['slug']}.html")}]}
+    extra = f'<meta property="og:type" content="product"><meta property="product:price:amount" content="{p["price"]:.2f}"><meta property="product:price:currency" content="EUR">\n<script type="application/ld+json">{json.dumps(crumbs, ensure_ascii=False)}</script>\n<meta property="og:image" content="{SITE}/{e(img(p))}">\n<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>\n'
     return page(r, p["seo_title"], p["summary"], body, f"produit/{p['slug']}.html", head_extra=extra,
                 search=f"Fiche produit de la boutique Gems of Rod : {p['name']}. Galerie de photos, prix, fiche technique et ajout au panier, sur fond bordeaux et or.")
+
+# Livraison et retours déclarés à Google (fiches marchandes), d'après data/maison.json et les CGV.
+_fr = MAISON.get("livraison", {}).get("FR", {})
+_exp = [int(x) for x in re.findall(r"\d+", str(MAISON.get("expedition_sous_jours_ouvres", "")))] or [1, 2]
+OFFER_TERMS = {
+    "hasMerchantReturnPolicy": {"@type": "MerchantReturnPolicy", "applicableCountry": "FR",
+                                "returnPolicyCategory": "https://schema.org/MerchantReturnFiniteReturnWindow", "merchantReturnDays": 14,
+                                "returnMethod": "https://schema.org/ReturnByMail",
+                                "returnFees": "https://schema.org/ReturnShippingFees" if MAISON.get("retour_frais") == "client" else "https://schema.org/FreeReturn"}}
+if _fr.get("prix") is not None:
+    OFFER_TERMS["shippingDetails"] = {"@type": "OfferShippingDetails",
+        "shippingRate": {"@type": "MonetaryAmount", "value": f"{_fr['prix']:.2f}", "currency": "EUR"},
+        "shippingDestination": {"@type": "DefinedRegion", "addressCountry": "FR"},
+        "deliveryTime": {"@type": "ShippingDeliveryTime",
+                         "handlingTime": {"@type": "QuantitativeValue", "minValue": min(_exp), "maxValue": max(_exp), "unitCode": "DAY"},
+                         "transitTime": {"@type": "QuantitativeValue", "minValue": 1, "maxValue": 3, "unitCode": "DAY"}}}
 
 def main():
     if DIST.exists():
@@ -608,9 +644,14 @@ def main():
     (DIST / "produit").mkdir()
     for p in CAT:
         (DIST / "produit" / f"{p['slug']}.html").write_text(product(p))
-    urls = [f"{SITE}/", f"{SITE}/boutique.html", f"{SITE}/histoire.html", f"{SITE}/tarifs.html"] + [f"{SITE}/produit/{p['slug']}.html" for p in avail]
-    (DIST / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-                                      + "".join(f"<url><loc>{u}</loc></url>\n" for u in urls) + "</urlset>\n")
+    today = date.today().isoformat()
+    urls = [(clean(x), []) for x in ("index.html", "boutique.html", "tarifs.html", "histoire.html", "livraison-retours.html")]
+    urls += [(clean(f"produit/{p['slug']}.html"), [f"{SITE}/{i['file']}" for i in p.get("images", [])][:5]) for p in avail]
+    (DIST / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
+                                      'xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n'
+                                      + "".join(f"<url><loc>{u}</loc><lastmod>{today}</lastmod>"
+                                                + "".join(f"<image:image><image:loc>{html.escape(i)}</image:loc></image:image>" for i in ims)
+                                                + "</url>\n" for u, ims in urls) + "</urlset>\n")
     (DIST / "robots.txt").write_text(f"User-agent: *\nAllow: /\nDisallow: /outils/\nSitemap: {SITE}/sitemap.xml\n")
     # Emails de la lettre (site/emails/) : servis tels quels et sur une page « Copier le code »,
     # pour les coller dans Brevo depuis un téléphone. Hors index (robots + noindex).
@@ -638,8 +679,16 @@ def main():
             'b.textContent="Code copié ✓"}</script></body></html>')
     # Anciennes adresses de la boutique SumUp (gemsofrod.com/product/<slug>), connues de Google :
     # redirigées pour de bon vers la fiche du nouveau site, le reste vers la boutique.
-    (DIST / "_redirects").write_text("".join(f"/product/{p['slug']} /produit/{p['slug']}.html 301\n" for p in CAT)
-                                     + "/product/* /boutique.html 301\n")
+    (DIST / "_redirects").write_text("".join(f"/product/{p['slug']} /produit/{p['slug']} 301\n" for p in CAT)
+                                     + "/product/* /boutique 301\n")
+    # Liens internes vers l'adresse finale (sans « .html ») : plus de redirection à chaque clic ni pour Google.
+    for f in DIST.rglob("*.html"):
+        if f.parts[-2] == "outils":
+            continue
+        t = f.read_text()
+        t = re.sub(r'href="((?:\.\./)*)index\.html', lambda m: f'href="{m.group(1) or "./"}', t)
+        t = re.sub(r'href="((?:\.\./)*[a-z0-9/-]+)\.html', r'href="\1', t)
+        f.write_text(t)
     print(f"site construit dans {DIST} : {len(CAT)} fiches produits")
     if pages.MISSING:
         print("À compléter dans data/maison.json avant la mise en ligne :")

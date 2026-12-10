@@ -34,7 +34,7 @@ export async function onRequestPost({ request, env }) {
       currency: 'EUR',
       merchant_code: env.SUMUP_MERCHANT_CODE,
       description: `${ref} : ${items.map(p => p.name).join(', ')}`.slice(0, 250),
-      redirect_url: `${origin}/merci.html?commande=${ref}`,
+      redirect_url: `${origin}/merci?commande=${ref}`,
       return_url: `${origin}/api/sumup-webhook`,
       hosted_checkout: { enabled: true },
     }),

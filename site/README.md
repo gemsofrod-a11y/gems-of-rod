@@ -132,3 +132,10 @@ savoir, clé de tarif). Dessins vue de dessus calculés facette par facette par
 `tools/cuts.py` (une teinte par facette selon son orientation ; planche de contrôle :
 `python3 tools/cuts.py > planche.html`). Filtres par famille dans `src/simu.js`. Les
 tailles sans tarif dans la grille de Sébastien affichent « Tarif confirmé sur devis ».
+
+## Référencement (SEO)
+
+- Adresses publiques sans `.html` (`clean()` dans `tools/build.py`) : canonical, `og:url`, sitemap, JSON-LD et liens internes. Cloudflare Pages redirige `x.html` → `x` (308), Google doit recevoir l'adresse finale.
+- `sitemap.xml` : pages principales et pièces disponibles, `lastmod` et photos (`image:image`).
+- JSON-LD : `OnlineStore` + `WebSite` sur l'accueil, `Product` + `BreadcrumbList` sur chaque fiche, offres avec frais de port (`maison.json` → `livraison.FR`) et retours 14 jours (`OFFER_TERMS`).
+- À faire côté Sébastien : Google Search Console (validation du domaine par DNS Cloudflare, envoi du sitemap) et fiche Google Business Profile.
