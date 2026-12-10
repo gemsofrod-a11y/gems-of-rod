@@ -301,3 +301,23 @@ html:not(.js) .x-manif h2 .x-w{opacity:1}
   .x-hero .x-row p{font-size:16px}
   .x-hist,.x-tline,.x-tar{max-width:1240px}
 }
+/* Simulateur de tarif (page Tarifs) */
+.x-sim{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:22px;align-items:start}
+.x-simf{display:grid;gap:16px;padding:24px;border:1px solid #d9b6738c;border-radius:18px;background:#24080f}
+.x-simf label{display:grid;gap:7px;font:400 12px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.x-simf select,.x-simf input[type=number]{width:100%;min-height:50px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:#1a050b;color:var(--ink);font:400 16px var(--sans);letter-spacing:normal;text-transform:none}
+.x-simf select:focus,.x-simf input:focus{outline:2px solid var(--gold);outline-offset:1px}
+.x-simf fieldset{margin:0;padding:0;border:0;display:grid;gap:10px}
+.x-simf legend{padding:0;margin-bottom:8px;font:400 12px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.x-simf label.x-ck{display:flex;gap:12px;align-items:center;font:400 15px/1.4 var(--sans);letter-spacing:normal;text-transform:none;color:var(--ink);cursor:pointer}
+.x-ck input{width:22px;height:22px;margin:0;accent-color:var(--gold);flex:none}
+.x-simf [hidden]{display:none}
+.x-simr{position:sticky;top:96px;padding:24px;border:1px solid #d9b6738c;border-radius:18px;background:linear-gradient(160deg,#3d121d,#24080f)}
+.x-simr ul{list-style:none;margin:12px 0 0;padding:0}
+.x-simr li{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14.5px;color:var(--mute)}
+.x-simr li b{font:500 17px var(--serif);color:var(--ink);white-space:nowrap}
+.x-tot{margin:18px 0 6px;font:500 clamp(36px,4vw,50px)/1.05 var(--serif);color:var(--gold2)}
+.x-ac{margin:0 0 18px;color:var(--mute);font-size:14px;line-height:1.5}
+.x-sm2{margin:14px 0 0;color:var(--mute);font-size:12.5px;line-height:1.55}
+@media(max-width:860px){.x-sim{grid-template-columns:minmax(0,1fr)}.x-simr{position:static}}
+@media(max-width:480px){.x-simf,.x-simr{padding:18px}.x-simr li{flex-direction:column;gap:2px}}

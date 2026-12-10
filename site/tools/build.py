@@ -384,12 +384,50 @@ def tarifs():
                   for s, k, n, d, v in t["metaux"])
     poin = "".join(f'<li><div><b>{e(a)}</b></div><span>{e(b)}</span></li>' for a, b in t["poincons"])
     cond = "".join(f"<li>{e(c)}</li>" for c in t["conditions"])
+    sim = t["simulateur"]
+    prest = "".join(f'<option value="{k}">{e(l)}</option>' for k, l, _ in sim["prestations"])
+    groups = {}
+    for n, c in sim["pierres"]:
+        groups.setdefault(c, []).append(f'<option value="{e(n)}" data-c="{c}"{" selected" if n == "Spinelle" else ""}>{e(n)}</option>')
+    pierres = "".join(f'<optgroup label="{e(t["categories"][c-1]["nom"])} · {e(t["categories"][c-1]["titre"])}">' + "".join(o) + "</optgroup>" for c, o in sorted(groups.items()))
+    cats = "".join(f'<option value="{i+1}">{e(c["nom"])} · {e(c["titre"])}</option>' for i, c in enumerate(t["categories"]))
+    mailattr = f'href="mailto:{e(EMAIL)}" data-to="{e(EMAIL)}"' if EMAIL else 'href="index.html#sur-mesure"'
+    simdata = json.dumps({"categories": t["categories"], "simulateur": sim}, ensure_ascii=False).replace("</", "<\\/")
     body = f"""
 <section class="x-hist">
  <p class="x-cap">Tarifs de l'atelier</p>
  <h1>La taille, <em>au juste prix.</em></h1>
  <p class="x-lead">Forfaits par pièce pour la taille de vos pierres et le sertissage, et le cours des métaux précieux. TVA non applicable, article 293 B du CGI.</p>
- <nav class="x-chips" aria-label="Sur cette page"><a href="#taille">Taille</a><a href="#speciales">Tailles spéciales</a><a href="#sertissage">Sertissage</a><a href="#metaux">Cours des métaux</a></nav>
+ <nav class="x-chips" aria-label="Sur cette page"><a href="#simulateur">Simulateur</a><a href="#taille">Taille</a><a href="#speciales">Tailles spéciales</a><a href="#sertissage">Sertissage</a><a href="#metaux">Cours des métaux</a></nav>
+</section>
+
+<section class="x-tar" id="simulateur">
+ <div class="x-rv"><p class="x-cap">Estimation en ligne</p><h2>Simulez <em>votre tarif</em></h2>
+ <p class="x-note">Choisissez la pierre, son poids une fois taillée et la prestation : l'estimation se calcule d'après la grille de l'atelier.</p></div>
+ <div class="x-sim">
+  <form class="x-simf" id="xSim" onsubmit="return false">
+   <label>Prestation<select id="sPrest">{prest}</select></label>
+   <label class="sStone">Pierre<select id="sPierre">{pierres}<option value="autre">Autre pierre…</option></select></label>
+   <label id="sCatWrap" hidden>Catégorie de la pierre<select id="sCat">{cats}</select></label>
+   <label class="sW">Poids de la pierre taillée (carats)<input id="sPoids" type="number" inputmode="decimal" min="0.01" step="0.01" value="2"></label>
+   <fieldset><legend>Options</legend>
+    <label class="x-ck" id="sUrgWrap"><input type="checkbox" id="sUrg"> Urgence, moins de 5 jours ouvrés (+50 %)</label>
+    <label class="x-ck"><input type="checkbox" id="sPhoto"> Photographie HD de la pierre ({t["simulateur"]["photo"]} €)</label>
+    <label class="x-ck"><input type="checkbox" id="sCert"> Certificat d'authenticité ({t["simulateur"]["certificat"]} €)</label>
+   </fieldset>
+   <label>Sertissage<select id="sSerti"><option value="aucun">Pas de sertissage</option><option value="griffes">Serti griffes</option><option value="clos">Serti clos</option></select></label>
+   <label id="sMmWrap" hidden>Taille de la pierre à sertir (mm)<input id="sMm" type="number" inputmode="decimal" min="0.5" step="0.1" value="6"></label>
+  </form>
+  <aside class="x-simr" aria-live="polite">
+   <p class="x-cap">Votre estimation</p>
+   <ul id="sLignes"></ul>
+   <p class="x-tot" id="sTotal">—</p>
+   <p class="x-ac" id="sAcompte"></p>
+   <a class="btn solid wide" id="sMail" {mailattr}>Demander ce devis <span class="arrow">→</span></a>
+   <p class="x-sm2">Estimation indicative, sans engagement : le prix ferme est donné après examen de la pierre. Tarifs HT, TVA non applicable (art. 293 B du CGI). Sertissage : main d'œuvre seule, hors pierre et monture. Devis valable {t["simulateur"]["validite_jours"]} jours.</p>
+  </aside>
+ </div>
+ <script type="application/json" id="xSimData">{simdata}</script>
 </section>
 
 <section class="x-tar" id="taille">
@@ -441,7 +479,8 @@ fetch('api/cours').then(r=>r.ok?r.json():null).then(d=>{{if(!d||!d.eurGramme)ret
 document.querySelectorAll('#xMet li').forEach(li=>{{const g=d.eurGramme[li.dataset.s];if(g>0)li.querySelector('.x-px').textContent=fmt(g*parseFloat(li.dataset.k));}});
 const m=new Date(d.maj);document.getElementById('xMaj').textContent='Valeur du métal au gramme, cours en direct'+(isNaN(m)?'':' du '+m.toLocaleDateString('fr-FR')+' à '+m.toLocaleTimeString('fr-FR',{{hour:'2-digit',minute:'2-digit'}}))+'.';
 document.getElementById('xMet').classList.add('x-live');}}).catch(()=>{{}});}}
-</script>"""
+</script>
+<script src="assets/simu.js?v={ver("simu.js")}"></script>"""
     head = (f'<link rel="stylesheet" href="assets/home.css?v={ver("home.css")}">\n'
             '<script>document.documentElement.classList.add("js")</script>\n')
     return page("", "Tarifs et cours des métaux précieux | Gems of Rod",
@@ -519,7 +558,7 @@ def main():
         shutil.rmtree(DIST)
     shutil.copytree(ROOT / "public", DIST)
     (DIST / "assets").mkdir()
-    for f in ("site.css", "site.js", "home.css", "home.js"):
+    for f in ("site.css", "site.js", "home.css", "home.js", "simu.js"):
         shutil.copy(ROOT / "src" / f, DIST / "assets" / f)
     mini = {p["slug"]: {"name": p["name"], "price": p["price"], "img": img(p)} for p in avail}
     ship = {k: z.get("prix") for k, z in MAISON.get("livraison", {}).items()}

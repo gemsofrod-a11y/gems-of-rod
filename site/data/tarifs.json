@@ -232,5 +232,176 @@
    "Lion ailé",
    "platine 950 ‰"
   ]
- ]
+ ],
+ "simulateur": {
+  "_regle": "Prix de taille = forfait de la tranche + supplément × (poids − début de la tranche). Règle confirmée par Sébastien le 10/12/2026.",
+  "tranches": [
+   0,
+   1,
+   3,
+   10
+  ],
+  "pierres": [
+   [
+    "Cristal de roche",
+    1
+   ],
+   [
+    "Améthyste",
+    1
+   ],
+   [
+    "Citrine",
+    1
+   ],
+   [
+    "Aventurine",
+    1
+   ],
+   [
+    "Agate",
+    1
+   ],
+   [
+    "Autre quartz",
+    1
+   ],
+   [
+    "Grenat almandin",
+    2
+   ],
+   [
+    "Rhodolite",
+    2
+   ],
+   [
+    "Topaze bleue",
+    2
+   ],
+   [
+    "Péridot",
+    2
+   ],
+   [
+    "Tourmaline courante",
+    2
+   ],
+   [
+    "Aigue-marine",
+    3
+   ],
+   [
+    "Topaze impériale",
+    3
+   ],
+   [
+    "Spinelle",
+    3
+   ],
+   [
+    "Grenat tsavorite",
+    3
+   ],
+   [
+    "Grenat démantoïde",
+    3
+   ],
+   [
+    "Tourmaline de couleur",
+    3
+   ],
+   [
+    "Saphir",
+    4
+   ],
+   [
+    "Rubis",
+    4
+   ],
+   [
+    "Alexandrite",
+    4
+   ],
+   [
+    "Émeraude",
+    5
+   ]
+  ],
+  "prestations": [
+   [
+    "classique",
+    "Taille classique",
+    1.0
+   ],
+   [
+    "fantaisie",
+    "Taille fantaisie ou sur mesure",
+    1.4
+   ],
+   [
+    "double",
+    "Double cabochon",
+    1.25
+   ],
+   [
+    "retaille",
+    "Retaille",
+    0.6
+   ],
+   [
+    "preforme",
+    "Préforme seulement",
+    0.4
+   ],
+   [
+    "reparation",
+    "Réparation et repolissage",
+    null
+   ],
+   [
+    "aucune",
+    "Aucune taille (sertissage seul)",
+    null
+   ]
+  ],
+  "reparation": [
+   35,
+   80
+  ],
+  "urgence": 0.5,
+  "photo": 15,
+  "certificat": 25,
+  "griffes": [
+   [
+    5,
+    25,
+    40
+   ],
+   [
+    10,
+    40,
+    70
+   ],
+   [
+    null,
+    70,
+    120
+   ]
+  ],
+  "clos": [
+   [
+    8,
+    35,
+    60
+   ],
+   [
+    null,
+    60,
+    100
+   ]
+  ],
+  "acompte_pourcent": 30,
+  "acompte_seuil": 100,
+  "validite_jours": 15
+ }
 }

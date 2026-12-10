@@ -115,3 +115,11 @@ tout seul : la page appelle `/api/cours` (`functions/api/cours.js`), qui lit le 
 sur gold-api.com et le taux dollar→euro de la BCE sur frankfurter.dev (gratuits, sans clé),
 gardé 30 minutes en cache. Si la source ne répond pas, la page affiche les valeurs
 relevées dans `tarifs.json` (`metaux_releve`).
+
+### Simulateur de tarif
+
+En tête de `tarifs.html` : `src/simu.js` calcule une estimation indicative à partir de
+`data/tarifs.json` (bloc `simulateur` + grille `categories`). Règle de calcul confirmée par
+Sébastien le 10/12/2026 : prix de taille = forfait de la tranche + supplément par carat ×
+(poids − début de la tranche) ; tranches 0–1, 1–3, 3–10, plus de 10 ct ; émeraude au-delà de
+10 ct « sur devis ». Le bouton « Demander ce devis » ouvre un email prérempli.
