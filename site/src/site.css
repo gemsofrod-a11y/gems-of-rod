@@ -268,3 +268,7 @@ mark.todo{background:#d9b67333;color:var(--gold2);border:1px dashed var(--gold);
 @media(max-width:760px){.hero .wrap,.split,.me,.letter .wrap{grid-template-columns:minmax(0,1fr)}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.cols{grid-template-columns:minmax(0,1fr)}.col{min-height:180px}.app{grid-template-columns:auto minmax(0,1fr)}.app .btn{grid-column:1/-1}.me .photo{max-width:360px}}
 @media(max-width:560px){.case a{border-radius:12px}.card{border-radius:12px}.steps,.engs,.foot{grid-template-columns:minmax(0,1fr)}.ctas .btn{flex:1 1 100%}.logo{font-size:22px}.logo img{height:40px}.cb{padding:12px 12px 14px}.cb h3{font-size:18px}.price{font-size:21px}.row .btn{width:100%;padding:0 10px}.meta{font-size:13.5px}.case{gap:10px}.case span{font-size:15px;padding:20px 10px 8px}.case a:nth-child(2) span,.case a:nth-child(3) span{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+
+/* Adaptation à tous les écrans (10/12/2026) */
+form.nl .check input{flex:none;min-height:0;width:22px;height:22px;padding:0;border-radius:4px}
+@media(max-width:480px){.app{grid-template-columns:minmax(0,1fr);text-align:left}.app img{width:72px;height:72px}}

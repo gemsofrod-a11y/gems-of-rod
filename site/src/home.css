@@ -237,8 +237,8 @@ html:not(.js) .x-manif h2 .x-w{opacity:1}
 .x-cond{margin:0 0 22px;padding-left:20px;color:var(--mute);line-height:1.7}
 .x-clause{margin:0;padding:22px 24px;border:1px solid #d9b6738c;border-left:3px solid var(--gold);border-radius:18px;background:#2d0c15}
 .x-clause p:last-child{margin:8px 0 0;font:italic 400 18px/1.6 var(--serif)}
-.x-end{text-align:center;padding:10vh var(--pad) 12vh}
-.x-end .x-note{margin:0 auto}
+.x-tend{text-align:center;padding:10vh var(--pad) 12vh}
+.x-tend .x-note{margin:0 auto}
 @media(max-width:760px){
  .x-grid thead{display:none}
  .x-grid,.x-grid tbody,.x-grid tr,.x-grid th,.x-grid td{display:block}
@@ -253,3 +253,51 @@ html:not(.js) .x-manif h2 .x-w{opacity:1}
  .x-list span{text-align:left;max-width:none}
 }
 .x-list+.x-note{margin-top:14px}
+
+/* Adaptation à tous les écrans (10/12/2026) */
+.x-top .x-nav,.x-top a.x-menu,.x-top .x-mid{white-space:nowrap}
+/* barre du haut : liens texte seulement s'il y a la place, sinon le menu ☰ */
+@media(max-width:1180px){.x-top .x-hideS{display:none}.x-top #menuBtn{display:grid}body.imm .mnav{display:grid}}
+@media(max-width:1380px){.x-top .x-mid{display:none}}
+@media(min-width:1181px){body.imm .mnav{display:none}}
+/* pièces 01/06 sur téléphone : la photo laisse toujours la place au nom et au prix */
+@media(max-width:760px){
+  .x-frame{width:min(100%,calc((100svh - 370px)*.75));min-width:150px;align-self:start}
+  .x-work .x-pin{padding-top:112px}.x-work h2{top:72px}
+  .x-info{padding-top:34px;position:relative;z-index:2}
+  .x-peek{width:26vw}
+}
+/* téléphone tenu à l'horizontale et écrans peu hauts */
+@media(max-height:520px) and (min-width:561px){
+  .x-work .x-pin{padding:64px var(--pad) 40px}
+  .x-work h2{top:60px}
+  .x-frame{height:calc(100svh - 120px)}
+  .x-info .x-num{font-size:64px}.x-info h3{margin-top:10px;font-size:30px}.x-info .x-price{font-size:22px;margin-top:6px}.x-info a.x-go{margin-top:8px}
+  .x-hlogo{bottom:16svh}.x-hlogo img{width:min(60vw,62svh*1.6)}
+  .x-peek{width:18vw}
+  .x-hz .x-ttl{margin-bottom:2vh}.x-hz .x-ttl h2{font-size:40px}
+  .x-track a{width:min(28vw,calc((100svh - 150px)*.8))}.x-track a:nth-child(even){margin-top:4vh}
+  .x-track b{font-size:17px;margin-top:6px}
+}
+/* très grands écrans : tout grandit avec l'écran au lieu de rester petit au centre */
+@media(min-width:1800px){
+  :root,body.imm{--pad:max(6vw,18px)}
+  .x-manif,.x-fact,.x-cats,.x-end{max-width:1640px}
+  .x-atl,.x-me .x-in,.x-sm{max-width:1720px}
+  .x-manif h2{font-size:clamp(84px,4.6vw,132px)}
+  .x-manif .x-sub p,.x-fact p,.x-atl p,.x-me p,.x-sm .x-lead,.x-step p{font-size:18px}
+  .x-fact b{font-size:clamp(190px,10vw,260px)}
+  .x-frame{height:min(74svh,1100px)}
+  .x-info .x-num{font-size:clamp(160px,8vw,220px)}.x-info h3{font-size:clamp(48px,2.6vw,68px)}.x-info .x-meta{font-size:18px}.x-info .x-price{font-size:36px}
+  .x-cats a.x-c span:nth-child(2){font-size:clamp(80px,4.4vw,120px)}.x-cats .x-head h2{font-size:60px}
+  .x-peek{width:clamp(280px,15vw,400px)}
+  .x-track a{width:clamp(380px,20vw,560px)}.x-track b{font-size:26px}.x-track span{font-size:17px}
+  .x-hz .x-ttl h2{font-size:clamp(96px,5vw,140px)}
+  .x-atl h2,.x-me h2,.x-sm h2{font-size:clamp(68px,3.6vw,96px)}
+  .x-me .x-pic{max-width:680px}
+  .x-step b{font-size:72px}.x-step h3{font-size:30px}
+  .x-end p.x-big{font-size:clamp(104px,5.4vw,150px)}
+  .x-top img{width:66px}.x-top a.x-menu{font-size:14px}.x-top a.x-shop{min-height:50px;font-size:14px;padding:0 26px}
+  .x-hero .x-row p{font-size:16px}
+  .x-hist,.x-tline,.x-tar{max-width:1240px}
+}

@@ -428,7 +428,7 @@ def tarifs():
  <p class="x-note">L'or gris est rhodié pour sa teinte blanche ; ce dépôt s'use avec le temps et se renouvelle à l'atelier.</p>
 </section>
 
-<section class="x-tar x-end x-rv">
+<section class="x-tar x-tend x-rv">
  <h2>Un projet, <em>une pierre à tailler ?</em></h2>
  <p class="x-note">Devis gratuit, établi selon votre pierre.</p>
  <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:18px"><a class="btn solid" href="index.html#sur-mesure">Demander un devis <span class="arrow">→</span></a><a class="btn" href="boutique.html">Voir la boutique</a></div>

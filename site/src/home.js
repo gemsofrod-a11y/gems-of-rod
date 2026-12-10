@@ -80,7 +80,7 @@ function frame() {
     let best = -1, bd = 1e9;
     rows.forEach((r, k) => { const b = r.getBoundingClientRect(), d = Math.abs(b.top + b.height / 2 - vh * 0.5); if (d < bd && d < vh * 0.3) { bd = d; best = k; } });
     setCat(best);
-    if (best >= 0) { const b = rows[best].getBoundingClientRect(); $('xPeek').style.left = (innerWidth * (innerWidth < 760 ? 0.7 : 0.75)) + 'px'; $('xPeek').style.top = (b.top + b.height / 2) + 'px'; }
+    if (best >= 0) { const b = rows[best].getBoundingClientRect(); $('xPeek').style.left = (innerWidth < 760 ? innerWidth - $('xPeek').offsetWidth / 2 - 10 : innerWidth * 0.75) + 'px'; $('xPeek').style.top = (b.top + b.height / 2) + 'px'; }
   }
   /* vitrine : le défilement vertical fait glisser la galerie */
   const hz = $('xHz'), hr = hz.getBoundingClientRect(), tr = $('xTrack');
