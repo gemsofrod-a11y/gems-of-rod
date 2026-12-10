@@ -32,6 +32,7 @@ TARIFS = json.loads((ROOT / "data" / "tarifs.json").read_text())
 BY = {p["slug"]: p for p in CAT}
 EMAIL = MAISON.get("email", "").strip()
 INSTAGRAM = MAISON.get("instagram", "")
+GOOGLE = MAISON.get("fiche_google", "")  # fiche Google Business Profile (lien « Partager »)
 PLAY = MAISON.get("application", "")
 TERMS = MAISON["conditions"]
 
@@ -100,6 +101,7 @@ def page(r, title, desc, body, path, current="", head_extra="", search="", home=
     shop_links = "".join(f'<li><a href="{r}boutique.html#{k}">{l}</a></li>' for k, l, _ in CATS if any(catkey(p)[0] == k for p in avail))
     contact_links = (f'<li><a href="mailto:{e(EMAIL)}">{e(EMAIL)}</a></li>' if EMAIL else "") + \
                     (f'<li><a href="{e(INSTAGRAM)}">Instagram</a></li>' if INSTAGRAM else "") + \
+                    (f'<li><a href="{e(GOOGLE)}" rel="noopener" target="_blank">Avis Google</a></li>' if GOOGLE else "") + \
                     f'<li><a href="{r}index.html#sur-mesure">Demander un devis</a></li>'
     if home:
         top = home_header(r)
@@ -329,8 +331,9 @@ def home():
            "knowsAbout": ["taille de pierres précieuses", "lapidaire", "pierres fines", "gemmologie", "sertissage", "bijoux sur mesure"]}
     if EMAIL:
         org["email"] = EMAIL
-    if INSTAGRAM:
-        org["sameAs"] = [INSTAGRAM]
+    same = [u for u in (INSTAGRAM, GOOGLE) if u]
+    if same:
+        org["sameAs"] = same
     org = [org, {"@context": "https://schema.org", "@type": "WebSite", "name": "Gems of Rod", "url": f"{SITE}/",
                  "inLanguage": "fr-FR", "publisher": {"@id": f"{SITE}/#maison"}}]
     head = (f'<link rel="stylesheet" href="assets/home.css?v={ver("home.css")}">\n'
