@@ -13,8 +13,25 @@ async function toBrevo(env, email) {
       // nouvelle inscription volontaire : le contact est (ré)autorisé à recevoir la lettre
       body: JSON.stringify({ email, listIds: [Number(env.BREVO_LIST_ID)], updateEnabled: true, emailBlacklisted: false }),
     });
-    return r.status === 201 || r.status === 204;
-  } catch { return false; }
+    if (r.status === 201 || r.status === 204) return true;
+    // gardé dans KV avec l'inscription pour comprendre un refus de Brevo
+    return 'erreur ' + r.status + ' ' + String((await r.json().catch(() => ({}))).message || '').slice(0, 160);
+  } catch { return 'erreur réseau'; }
+}
+
+// GET /api/lettre : vérification en lecture seule de la liaison Brevo (n'ajoute aucun contact,
+// ne montre ni la clé ni les inscrits) : réglages présents, et réponse de Brevo sur la liste.
+export async function onRequestGet({ env }) {
+  const out = { cle: !!env.BREVO_API_KEY, liste: env.BREVO_LIST_ID ? String(env.BREVO_LIST_ID) : null, kv: !!env.ORDERS };
+  if (out.cle && out.liste) {
+    try {
+      const r = await fetch('https://api.brevo.com/v3/contacts/lists/' + encodeURIComponent(out.liste), {
+        headers: { 'api-key': env.BREVO_API_KEY, accept: 'application/json' } });
+      out.brevo = r.status;
+      if (!r.ok) out.message = String((await r.json().catch(() => ({}))).message || '').slice(0, 160);
+    } catch (e) { out.brevo = 'injoignable'; }
+  }
+  return json(out);
 }
 
 export async function onRequestPost({ request, env }) {
