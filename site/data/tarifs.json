@@ -549,82 +549,246 @@
   "validite_jours": 15
  },
  "tailles": {
-  "classiques": [
+  "familles": [
    [
-    "rond",
-    "Rond brillant",
-    "La plus classique : un dessus rond facetté en étoile, pensé pour renvoyer un maximum de lumière vers l'œil.",
-    "Éclat et feu au maximum, s'accorde à tous les bijoux.",
-    "C'est la taille qui retire le plus de matière à la pierre brute."
+    "brillant",
+    "Brillant"
    ],
    [
-    "ovale",
-    "Ovale",
-    "Un rond étiré : il garde l'éclat de la taille brillant tout en allongeant la pierre.",
-    "Paraît plus grande que sa taille réelle, garde du poids sur un brut allongé.",
-    "Une zone plus sombre en « nœud papillon » peut apparaître au centre si les proportions ne sont pas justes."
+    "degres",
+    "À degrés"
    ],
    [
-    "coussin",
-    "Coussin",
-    "Un carré ou un rectangle aux coins arrondis et aux flancs légèrement bombés.",
-    "Très flatteuse pour les pierres de couleur, coins arrondis moins exposés aux chocs.",
-    "Les facettes plus larges montrent davantage les inclusions qu'une taille brillant."
+    "fantaisie",
+    "Fantaisie"
    ],
    [
-    "marquise",
-    "Marquise (navette)",
-    "Une forme allongée terminée par deux pointes, comme une coque de bateau.",
-    "Allonge le doigt, grande surface visible pour le poids.",
-    "Les deux pointes sont fragiles : elles doivent être protégées par les griffes au sertissage."
+    "lisse",
+    "Sans facettes"
    ],
    [
-    "poire",
-    "Poire (goutte)",
-    "Mi-ronde, mi-marquise : arrondie d'un côté, pointue de l'autre.",
-    "Idéale en pendentif et en boucles d'oreilles, très élégante en bague.",
-    "La pointe est à protéger au sertissage, la symétrie demande beaucoup de soin."
-   ],
-   [
-    "emeraude",
-    "Émeraude (taille à degrés)",
-    "Un rectangle aux angles coupés, taillé en marches parallèles plutôt qu'en étoile.",
-    "Met en valeur la couleur et la pureté, angles coupés qui protègent la pierre.",
-    "Moins de scintillement qu'une taille brillant ; elle demande une pierre assez propre."
-   ],
-   [
-    "trillion",
-    "Trillion",
-    "Un triangle aux côtés légèrement bombés.",
-    "Beaucoup d'éclat, forme moderne, parfaite en pierres d'accompagnement.",
-    "Les trois pointes sont à protéger au sertissage."
+    "travaux",
+    "Travaux sur pierre"
    ]
   ],
-  "speciales": [
-   [
-    "coeur",
-    "Taille fantaisie ou sur mesure",
-    "Cœur, croix, bouton, formes libres ou dessin créé pour votre pierre : chaque facette est calculée à l'atelier.",
-    "tarif de la catégorie + 40 %"
-   ],
-   [
-    "cabochon",
-    "Double cabochon",
-    "Sans facettes : dessus et dessous arrondis et polis, en lentille ou en olive. Pour les pierres opaques ou translucides et les effets de lumière (œil-de-chat, étoile).",
-    "tarif de la catégorie + 25 %"
-   ],
-   [
-    "retaille",
-    "Retaille",
-    "Reprendre une pierre déjà taillée : corriger des proportions, supprimer une zone sans éclat ou des éclats. La pierre perd un peu de poids mais gagne en beauté.",
-    "tarif de la catégorie × 60 %"
-   ],
-   [
-    "preforme",
-    "Préforme",
-    "Donner la forme et les angles à la pierre brute, sans le polissage final : utile pour valider une forme ou confier la finition.",
-    "tarif de la catégorie × 40 %"
-   ]
+  "tarifs": {
+   "cat": "Tarif de la catégorie",
+   "fant": "Tarif de la catégorie + 40 %",
+   "dcab": "Tarif de la catégorie + 25 %",
+   "ret": "Tarif de la catégorie × 60 %",
+   "pre": "Tarif de la catégorie × 40 %",
+   "devis": "Tarif confirmé sur devis"
+  },
+  "liste": [
+   {
+    "k": "rond",
+    "nom": "Rond brillant",
+    "fam": "brillant",
+    "ll": "1,00",
+    "fac": "57 à 58",
+    "desc": "La plus classique : un dessus rond facetté en étoile, pensé pour renvoyer un maximum de lumière vers l'œil.",
+    "atout": "Éclat et feu au maximum, s'accorde à tous les bijoux.",
+    "savoir": "C'est la taille qui retire le plus de matière à la pierre brute.",
+    "tarif": "cat"
+   },
+   {
+    "k": "ovale",
+    "nom": "Ovale",
+    "fam": "brillant",
+    "ll": "1,30 à 1,50",
+    "fac": "57 à 69",
+    "desc": "Un rond étiré : il garde l'éclat de la taille brillant tout en allongeant la pierre.",
+    "atout": "Paraît plus grande que sa taille réelle, garde du poids sur un brut allongé.",
+    "savoir": "Une zone plus sombre en « nœud papillon » peut apparaître au centre si les proportions ne sont pas justes.",
+    "tarif": "cat"
+   },
+   {
+    "k": "coussin",
+    "nom": "Coussin",
+    "fam": "brillant",
+    "ll": "1,00 à 1,25",
+    "fac": "58 à 64",
+    "desc": "Un carré ou un rectangle aux coins arrondis et aux flancs légèrement bombés.",
+    "atout": "Très flatteuse pour les pierres de couleur, coins arrondis moins exposés aux chocs.",
+    "savoir": "Les facettes plus larges montrent davantage les inclusions qu'une taille brillant.",
+    "tarif": "cat"
+   },
+   {
+    "k": "marquise",
+    "nom": "Marquise (navette)",
+    "fam": "brillant",
+    "ll": "1,75 à 2,25",
+    "fac": "56 à 58",
+    "desc": "Une forme allongée terminée par deux pointes, comme une coque de bateau.",
+    "atout": "Allonge le doigt, grande surface visible pour le poids.",
+    "savoir": "Les deux pointes sont fragiles : elles doivent être protégées par les griffes au sertissage.",
+    "tarif": "cat"
+   },
+   {
+    "k": "poire",
+    "nom": "Poire (goutte)",
+    "fam": "brillant",
+    "ll": "1,45 à 1,75",
+    "fac": "56 à 58",
+    "desc": "Mi-ronde, mi-marquise : arrondie d'un côté, pointue de l'autre.",
+    "atout": "Idéale en pendentif et en boucles d'oreilles, très élégante en bague.",
+    "savoir": "La pointe est à protéger au sertissage, la symétrie demande beaucoup de soin.",
+    "tarif": "cat"
+   },
+   {
+    "k": "princesse",
+    "nom": "Princesse",
+    "fam": "brillant",
+    "ll": "1,00 à 1,05",
+    "fac": "57 à 58",
+    "desc": "Un carré aux angles vifs, facetté en brillant : ses facettes en chevrons dessinent une croix de lumière.",
+    "atout": "Beaucoup d'éclat dans une forme nette et moderne, garde du poids sur un brut carré.",
+    "savoir": "Les quatre coins vifs sont fragiles : des griffes en V les protègent au sertissage.",
+    "tarif": "devis"
+   },
+   {
+    "k": "radiant",
+    "nom": "Radiant",
+    "fam": "brillant",
+    "ll": "1,00 à 1,35",
+    "fac": "62 à 70",
+    "desc": "Un rectangle ou un carré aux angles coupés, facetté en brillant sur le dessus comme sur le dessous.",
+    "atout": "La ligne d'une taille émeraude avec le scintillement d'un brillant ; une légère inclusion s'y voit moins.",
+    "savoir": "C'est une taille profonde : elle demande un brut assez épais.",
+    "tarif": "devis"
+   },
+   {
+    "k": "emeraude",
+    "nom": "Émeraude (taille à degrés)",
+    "fam": "degres",
+    "ll": "1,30 à 1,50",
+    "fac": "50 à 58",
+    "desc": "Un rectangle aux angles coupés, taillé en marches parallèles plutôt qu'en étoile.",
+    "atout": "Met en valeur la couleur et la pureté, angles coupés qui protègent la pierre.",
+    "savoir": "Moins de scintillement qu'une taille brillant ; elle demande une pierre assez propre.",
+    "tarif": "cat"
+   },
+   {
+    "k": "asscher",
+    "nom": "Carré à degrés (Asscher)",
+    "fam": "degres",
+    "ll": "1,00 à 1,05",
+    "fac": "environ 58",
+    "desc": "Un carré aux grands angles coupés, taillé en marches profondes qui dessinent des reflets en moulin à vent.",
+    "atout": "Une allure Art déco qui met en valeur une couleur franche.",
+    "savoir": "Comme toute taille à degrés, elle laisse voir l'intérieur : à réserver aux pierres propres.",
+    "tarif": "devis"
+   },
+   {
+    "k": "baguette",
+    "nom": "Baguette",
+    "fam": "degres",
+    "ll": "1,50 à 3,00",
+    "fac": "14 à 20",
+    "desc": "Un rectangle étroit taillé en marches, souvent en pierres d'accompagnement ou en rang.",
+    "atout": "Des lignes nettes, parfaite pour encadrer une pierre centrale ou en alliance.",
+    "savoir": "Peu de facettes : son éclat vient surtout de la pureté et de la couleur de la pierre.",
+    "tarif": "devis"
+   },
+   {
+    "k": "hexagone",
+    "nom": "Hexagone",
+    "fam": "degres",
+    "ll": "environ 1,15",
+    "fac": "selon le dessin",
+    "desc": "Six côtés égaux, taillés en degrés ou en brillant selon la pierre.",
+    "atout": "Une forme géométrique très actuelle, belle en chevalière ou en boucles d'oreilles.",
+    "savoir": "Les six côtés doivent être parfaitement réguliers : le moindre écart se voit.",
+    "tarif": "devis"
+   },
+   {
+    "k": "trillion",
+    "nom": "Trillion",
+    "fam": "fantaisie",
+    "ll": "1,00",
+    "fac": "31 à 50",
+    "desc": "Un triangle aux côtés légèrement bombés.",
+    "atout": "Beaucoup d'éclat, forme moderne, parfaite en pierres d'accompagnement.",
+    "savoir": "Les trois pointes sont à protéger au sertissage.",
+    "tarif": "fant"
+   },
+   {
+    "k": "coeur",
+    "nom": "Cœur",
+    "fam": "fantaisie",
+    "ll": "0,90 à 1,10",
+    "fac": "56 à 59",
+    "desc": "Deux lobes arrondis et une pointe : la forme la plus symbolique, et l'une des plus exigeantes à tailler.",
+    "atout": "Un cadeau qui se comprend au premier regard, superbe en pendentif.",
+    "savoir": "Sur une très petite pierre la forme se perd : mieux vaut une pierre d'une certaine taille.",
+    "tarif": "fant"
+   },
+   {
+    "k": "rose",
+    "nom": "Taille rose",
+    "fam": "fantaisie",
+    "ll": "1,00",
+    "fac": "3 à 24",
+    "desc": "Une taille ancienne : un dôme de facettes triangulaires sur une base plate, sans pavillon.",
+    "atout": "Une lumière douce et un charme ancien ; garde beaucoup de poids sur un brut plat.",
+    "savoir": "Moins de feu qu'un brillant : c'est la douceur de sa lumière qui fait son charme.",
+    "tarif": "devis"
+   },
+   {
+    "k": "briolette",
+    "nom": "Briolette",
+    "fam": "fantaisie",
+    "ll": "allongée",
+    "fac": "selon le dessin",
+    "desc": "Une goutte facettée sur toute sa surface, sans table ni rondiste, montée en pampille.",
+    "atout": "Joue avec la lumière de tous les côtés : idéale en boucles d'oreilles et en pendentif.",
+    "savoir": "Toute la pierre se voit : elle demande un brut propre et beaucoup d'heures d'atelier.",
+    "tarif": "devis"
+   },
+   {
+    "k": "libre",
+    "nom": "Forme libre ou sur mesure",
+    "fam": "fantaisie",
+    "ll": "libre",
+    "fac": "selon le dessin",
+    "desc": "Croix, écusson, cerf-volant, bouton, formes libres ou dessin créé pour votre pierre : chaque facette est calculée à l'atelier.",
+    "atout": "Une pierre unique, dessinée pour votre brut ou votre bijou.",
+    "savoir": "Un devis préalable est recommandé : le dessin se valide avec vous avant la taille.",
+    "tarif": "fant"
+   },
+   {
+    "k": "cabochon",
+    "nom": "Double cabochon",
+    "fam": "lisse",
+    "ll": "—",
+    "fac": "aucune",
+    "desc": "Sans facettes : dessus et dessous arrondis et polis, en lentille ou en olive. Pour les pierres opaques ou translucides et les effets de lumière (œil-de-chat, étoile).",
+    "atout": "Révèle les effets de lumière et la douceur d'une couleur.",
+    "savoir": "Le poli doit être parfait : la moindre rayure se voit sur une surface lisse.",
+    "tarif": "dcab"
+   },
+   {
+    "k": "retaille",
+    "nom": "Retaille",
+    "fam": "travaux",
+    "ll": "—",
+    "fac": "—",
+    "desc": "Reprendre une pierre déjà taillée : corriger des proportions, supprimer une zone sans éclat ou des éclats. La pierre perd un peu de poids mais gagne en beauté.",
+    "atout": "Redonne vie à une pierre ancienne ou mal taillée.",
+    "savoir": "La pierre est évaluée avant : la perte de poids est annoncée dans le devis.",
+    "tarif": "ret"
+   },
+   {
+    "k": "preforme",
+    "nom": "Préforme",
+    "fam": "travaux",
+    "ll": "—",
+    "fac": "—",
+    "desc": "Donner la forme et les angles à la pierre brute, sans le polissage final : utile pour valider une forme ou confier la finition.",
+    "atout": "Un premier pas moins coûteux pour valider une forme.",
+    "savoir": "Sans polissage, la pierre n'a pas encore son éclat final.",
+    "tarif": "pre"
+   }
   ]
  }
 }

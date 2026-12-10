@@ -385,10 +385,25 @@ def tarifs():
                   for s, k, n, d, v in t["metaux"])
     poin = "".join(f'<li><div><b>{e(a)}</b></div><span>{e(b)}</span></li>' for a, b in t["poincons"])
     cond = "".join(f"<li>{e(c)}</li>" for c in t["conditions"])
-    tc = "".join(f'<article class="x-cutc x-rv">{cuts.svg(k)}<h3>{e(n)}</h3><p>{e(d)}</p><dl><dt>Atout</dt><dd>{e(a)}</dd><dt>À savoir</dt><dd>{e(v)}</dd></dl><p class="x-cutp">Tarif de la catégorie</p></article>'
-                 for k, n, d, a, v in t["tailles"]["classiques"])
-    ts = "".join(f'<article class="x-cutc x-rv">{cuts.svg(k)}<h3>{e(n)}</h3><p>{e(d)}</p><p class="x-cutp">{e(pr[0].upper() + pr[1:])}</p></article>'
-                 for k, n, d, pr in t["tailles"]["speciales"])
+    tl = t["tailles"]
+    fams = dict(tl["familles"])
+    def cutcard(c):
+        pills = f'<li>{e(fams[c["fam"]])}</li>'
+        if any(ch.isdigit() for ch in c["ll"]):
+            pills += f'<li>L/l {e(c["ll"])}</li>'
+        fac = c["fac"]
+        if fac == "aucune":
+            pass
+        elif fac.startswith("selon"):
+            pills += f"<li>facettes {e(fac)}</li>"
+        elif fac != "—":
+            pills += f"<li>{e(fac)} facettes</li>"
+        return (f'<article class="x-cutc x-rv" data-f="{c["fam"]}"><div class="x-cutv">{cuts.svg(c["k"])}</div><h3>{e(c["nom"])}</h3>'
+                f'<ul class="x-pills">{pills}</ul><p>{e(c["desc"])}</p><dl><dt>Atout</dt><dd>{e(c["atout"])}</dd><dt>À savoir</dt><dd>{e(c["savoir"])}</dd></dl>'
+                f'<p class="x-cutp">{e(tl["tarifs"][c["tarif"]])}</p></article>')
+    tc = "".join(cutcard(c) for c in tl["liste"])
+    tfilt = '<button type="button" aria-pressed="true" data-f="">Toutes</button>' + "".join(
+        f'<button type="button" aria-pressed="false" data-f="{k}">{e(n)}</button>' for k, n in tl["familles"])
     sim = t["simulateur"]
     prest = "".join(f'<option value="{k}">{e(l)}</option>' for k, l, _ in sim["prestations"])
     groups = {}
@@ -437,10 +452,10 @@ def tarifs():
 
 <section class="x-tar" id="tailles">
  <div class="x-rv"><p class="x-cap">Guide</p><h2>Les tailles <em>en détail</em></h2>
- <p class="x-note">Chaque pierre brute se prête mieux à certaines formes : je choisis la taille avec vous selon la forme du brut, sa couleur et le bijou prévu. Les tailles classiques suivent le tarif de leur catégorie.</p></div>
- <div class="x-cuts">{tc}</div>
- <div class="x-rv"><h3>Tailles spéciales</h3></div>
- <div class="x-cuts">{ts}</div>
+ <p class="x-note">Chaque pierre brute se prête mieux à certaines formes : je choisis la taille avec vous selon la forme du brut, sa couleur et le bijou prévu. Chaque dessin montre la pierre vue de dessus, facette par facette.</p></div>
+ <div class="x-cfilt" role="group" aria-label="Filtrer les tailles par famille">{tfilt}</div>
+ <div class="x-cuts" id="xCuts">{tc}</div>
+ <p class="x-note x-sm2">L/l : rapport longueur / largeur. Rapports et nombres de facettes sont des repères pour une taille standard : ils varient selon la pierre et le dessin choisi. « Tarif confirmé sur devis » : forme chiffrée après examen du brut.</p>
 </section>
 
 <section class="x-tar" id="taille">

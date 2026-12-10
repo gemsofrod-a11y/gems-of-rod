@@ -324,13 +324,28 @@ html:not(.js) .x-manif h2 .x-w{opacity:1}
 /* Les tailles en détail (page Tarifs) */
 .x-cuts{display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:16px;margin-bottom:10px}
 .x-cutc{display:flex;flex-direction:column;padding:22px;border:1px solid #d9b6738c;border-radius:18px;background:#24080f}
-.x-cut{width:96px;height:96px;color:var(--gold2);margin:0 0 12px}
-.x-cut .o{stroke-width:1.6;fill:#d9b67314}
-.x-cut .d{stroke-dasharray:3 3;opacity:.6}
+.x-cutv{display:grid;place-items:center;margin:-8px -8px 16px;padding:18px 0;border-radius:12px;background:radial-gradient(circle at 50% 45%,#3a1220 0,#1a050b 72%)}
+.x-cut{width:132px;height:132px;overflow:visible;filter:drop-shadow(0 6px 14px #0009);transition:transform .6s cubic-bezier(.2,.7,.2,1)}
+.x-cut .o{stroke:#e9c98a;stroke-width:1.1;stroke-opacity:.9}
+.x-cut .d{stroke:#e9c98a;stroke-dasharray:3 3;stroke-opacity:.6}
+.x-cutc:hover .x-cut{transform:scale(1.06) rotate(-2deg)}
+.x-cutc:hover .x-cut .s{animation:xSpark 1.6s ease-in-out infinite}
+.x-cutc:hover .x-cut .s:nth-of-type(3n){animation-delay:.5s}
+.x-cutc:hover .x-cut .s:nth-of-type(3n+1){animation-delay:1s}
+@keyframes xSpark{0%,100%{filter:none}45%{filter:brightness(1.9) saturate(.6)}}
+@media(prefers-reduced-motion:reduce){.x-cutc:hover .x-cut,.x-cutc:hover .x-cut .s{transform:none;animation:none}}
+.x-pills{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;padding:0;list-style:none}
+.x-pills li{padding:3px 10px;border:1px solid #d9b67366;border-radius:99px;font:400 12px/1.5 var(--sans);color:var(--gold2);background:#d9b67312}
+.x-pills li:first-child{background:#d9b67333;color:var(--ink)}
+.x-cfilt{display:none;flex-wrap:wrap;gap:8px;margin:0 0 20px}
+html.js .x-cfilt{display:flex}
+.x-cfilt button{padding:9px 16px;border:1px solid #d9b67366;border-radius:99px;background:transparent;color:var(--ink);font:400 14px var(--sans);cursor:pointer;min-height:40px}
+.x-cfilt button[aria-pressed=true]{background:linear-gradient(135deg,#e8cf94,#b8904a);color:#2a0a12;border-color:transparent}
+.x-cuts .x-cutc[hidden]{display:none}
 .x-cutc h3{margin:0 0 8px;font:500 24px/1.15 var(--serif);color:var(--ink)}
 .x-cutc>p{margin:0 0 12px;color:var(--mute);font-size:14.5px;line-height:1.55}
 .x-cutc dl{margin:0 0 12px;font-size:14px;line-height:1.5}
 .x-cutc dt{font:400 11px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
 .x-cutc dd{margin:2px 0 8px;color:var(--ink)}
 .x-cutc .x-cutp{margin-top:auto;padding-top:12px;border-top:1px solid var(--line);color:var(--gold2);font:500 17px var(--serif)}
-@media(min-width:1800px){.x-cut{width:120px;height:120px}}
+@media(min-width:1800px){.x-cut{width:160px;height:160px}}

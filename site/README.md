@@ -123,3 +123,12 @@ En tête de `tarifs.html` : `src/simu.js` calcule une estimation indicative à p
 Sébastien le 10/12/2026 : prix de taille = forfait de la tranche + supplément par carat ×
 (poids − début de la tranche) ; tranches 0–1, 1–3, 3–10, plus de 10 ct ; émeraude au-delà de
 10 ct « sur devis ». Le bouton « Demander ce devis » ouvre un email prérempli.
+
+### Les tailles en détail
+
+Section `#tailles` de `tarifs.html`, données `tailles` de `data/tarifs.json` (`familles`,
+`tarifs`, `liste` : nom, famille, rapport L/l, nombre de facettes, description, atout, à
+savoir, clé de tarif). Dessins vue de dessus calculés facette par facette par
+`tools/cuts.py` (une teinte par facette selon son orientation ; planche de contrôle :
+`python3 tools/cuts.py > planche.html`). Filtres par famille dans `src/simu.js`. Les
+tailles sans tarif dans la grille de Sébastien affichent « Tarif confirmé sur devis ».

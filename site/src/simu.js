@@ -73,3 +73,12 @@ function out(lignes, lo, hi, devis, msg) {
 }
 f.addEventListener('input', calc); f.addEventListener('change', calc); calc();
 })();
+
+(function () {
+const g = document.getElementById('xCuts'); if (!g) return;
+const bs = document.querySelectorAll('.x-cfilt button');
+bs.forEach(b => b.addEventListener('click', () => {
+  bs.forEach(x => x.setAttribute('aria-pressed', x === b));
+  g.querySelectorAll('.x-cutc').forEach(c => { c.hidden = !!b.dataset.f && c.dataset.f !== b.dataset.f; if (!c.hidden) c.classList.add('x-shown'); });
+}));
+})();
