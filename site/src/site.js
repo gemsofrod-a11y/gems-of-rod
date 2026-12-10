@@ -14,7 +14,8 @@ let sold = new Set();  /* pièces déjà vendues : restent affichées, marquées
 const save = () => { try { localStorage.setItem('gor-cart', JSON.stringify(cart)); } catch (e) {} };
 
 const SOLD_MSG = 'Vendue avant votre paiement : cette pierre a trouvé preneur entre-temps.';
-const line = s => { const p = CAT[s], v = sold.has(s); return `<div class="it${v ? ' gone' : ''}"><img src="${ROOT}${esc(p.img)}" alt="" loading="lazy"><div><b>${esc(p.name)}</b>${v ? `<em class="gone-msg">${SOLD_MSG}</em>` : ''}<button data-rm="${esc(s)}">Retirer</button></div><span class="price">${v ? 'Vendue' : eur.format(p.price)}</span></div>`; };
+const BIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><g class="lid"><path d="M4 6.5h16"/><path d="M9.5 6.5V4.8c0-.7.5-1.2 1.2-1.2h2.6c.7 0 1.2.5 1.2 1.2v1.7"/></g><path d="M6 6.5l.9 12.6c.1 1 .9 1.8 1.9 1.8h6.4c1 0 1.8-.8 1.9-1.8L18 6.5"/><path d="M10 10.5v6.5M14 10.5v6.5"/></svg>';
+const line = s => { const p = CAT[s], v = sold.has(s); return `<div class="it${v ? ' gone' : ''}"><img src="${ROOT}${esc(p.img)}" alt="" loading="lazy"><div><b>${esc(p.name)}</b>${v ? `<em class="gone-msg">${SOLD_MSG}</em>` : ''}</div><div class="end"><span class="price">${v ? 'Vendue' : eur.format(p.price)}</span><button class="rm" data-rm="${esc(s)}" aria-label="Retirer ${esc(p.name)} du panier" title="Retirer du panier">${BIN}</button></div></div>`; };
 function drawCart() {
   const c = $('#count');
   if (c) { c.textContent = cart.length || ''; c.dataset.n = cart.length; }
@@ -51,7 +52,9 @@ document.addEventListener('click', e => {
     toast('Ajouté au panier : ' + CAT[s].name);
   }
   const rm = e.target.closest('[data-rm]');
-  if (rm) { cart = cart.filter(x => x !== rm.dataset.rm); save(); drawCart(); }
+  if (rm && !rm.disabled) { // la ligne glisse et se replie, puis le panier est redessiné
+    rm.disabled = true; const it = rm.closest('.it'); it.style.height = it.offsetHeight + 'px'; void it.offsetWidth; it.classList.add('out');
+    setTimeout(() => { cart = cart.filter(x => x !== rm.dataset.rm); save(); drawCart(); document.dispatchEvent(new Event('cartchange')); }, 380); }
   if (e.target.closest('.mnav a')) toggleMenu(false);
 });
 const toggleMenu = on => { $('#mnav').classList.toggle('on', on); $('#menuBtn').setAttribute('aria-expanded', String(on)); };
@@ -109,7 +112,7 @@ function drawSummary() {
 if (form) {
   try { const saved = JSON.parse(localStorage.getItem('gor-client') || '{}'); for (const [k, v] of Object.entries(saved)) { const el = $('#f-' + k); if (el && k !== 'message') el.value = v; } } catch (e) {}
   $('#f-pays').addEventListener('change', drawSummary);
-  document.addEventListener('click', e => { if (e.target.closest('[data-rm]')) setTimeout(drawSummary); });
+  document.addEventListener('cartchange', drawSummary);
   form.addEventListener('submit', async e => {
     e.preventDefault();
     const msg = $('#orderMsg'), btn = $('#orderPay');
