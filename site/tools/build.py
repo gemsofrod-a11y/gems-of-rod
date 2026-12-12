@@ -31,6 +31,8 @@ MAISON = json.loads((ROOT / "data" / "maison.json").read_text())
 # Stock en ligne : pièce unique (1) sauf les articles listés dans stock.json (ex. loupes).
 STOCK = {k: v for k, v in json.loads((ROOT / "data" / "stock.json").read_text()).items() if isinstance(v, dict)}
 def qty(p): return int(STOCK.get(p["slug"], {}).get("quantite", 1)) if p["available"] else 0
+def unique(p): return p["slug"] not in STOCK
+UNIQUE = '<span class="uniq">Pièce unique</span>'
 def qty_txt(n): return f"En stock : {n}" if n > 0 else "Épuisé"
 TARIFS = json.loads((ROOT / "data" / "tarifs.json").read_text())
 BY = {p["slug"]: p for p in CAT}
@@ -165,7 +167,7 @@ def card(p, r, lazy=True):
     key, label = catkey(p)
     second = f'<img src="{r}{e(img(p, 1))}" alt="" loading="lazy">' if len(p["images"]) > 1 else ""
     return f"""<article class="card" data-cat="{key}" data-price="{p['price']}" data-name="{e(p['name'])}">
-<div class="pic"><img src="{r}{e(img(p))}" alt="{e(p['name'])}"{' loading="lazy"' if lazy else ''}>{second}</div>
+<div class="pic"><img src="{r}{e(img(p))}" alt="{e(p['name'])}"{' loading="lazy"' if lazy else ''}>{second}{UNIQUE if unique(p) else ''}</div>
 <div class="cb"><h3><a href="{r}produit/{p['slug']}.html">{e(p['name'])}</a></h3><p class="meta">{e(card_meta(p))}</p>
 <p class="qty" data-qty="{p['slug']}">{qty_txt(qty(p))}</p>
 <div class="row"><span class="price">{eur(p['price'])}</span><button class="btn sm add" data-slug="{p['slug']}">Ajouter au panier</button></div></div>
@@ -582,7 +584,7 @@ def product(p):
   <div class="prod">
    <div class="gal"><div class="galbox"><div class="slides" id="slides" tabindex="0" aria-label="Photos">{slides}</div>{nav}</div><div class="thumbs">{thumbs}</div></div>
    <div class="info">
-    <span class="tag">{e(label)}</span>
+    <span class="tag">{e(label)}</span>{(' ' + UNIQUE) if unique(p) else ''}
     <h1>{e(p['name'])}</h1>
     <span class="price">{eur(p['price'])}</span>
     <p class="stock" data-qty="{p['slug']}">{qty_txt(qty(p))}</p>
