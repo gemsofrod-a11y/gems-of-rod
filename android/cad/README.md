@@ -134,6 +134,9 @@ projets restent dans le téléphone (`filesDir/projets`).
 - `bridge.js` — API appelée par l'app (`window.cad.load / report / exportStl / render / views`)
   et réponses via l'interface Java `Android`. Fusion du métal en un seul solide
   étanche par `manifold-3d` : poids exact et STL imprimable.
+  Rendu, vignette et vidéo 360° (`render`, `turntable`) : une bague garde la vue choisie dans l'atelier ; un bijou
+  porté à plat (pendentif, dessin, boucle d'oreille — `flatJewel`) est montré de face, bélière en haut, et tourne
+  autour de son fil.
 
 ### Contrôle continu
 

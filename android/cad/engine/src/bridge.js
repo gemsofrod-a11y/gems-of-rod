@@ -421,10 +421,16 @@ function snapshot(w, h, cam, amb = view.ambiance, jpeg = false) {
 }
 // Caméra du rendu : même angle que la vue de l'atelier, mais la bague remplit l'image (86 % du côté le plus serré),
 // quel que soit le recul choisi dans l'atelier.
+// Bijoux portés à plat (pendentif, dessin, boucle d'oreille) : repère du pendentif, face vers +Y, haut vers −Z. Le rendu, la
+// vignette et la vidéo 360° les montrent de face, bélière en haut (12/12/2026, demande de Sébastien), vus un
+// peu d'en haut pour garder le relief ; une bague garde la vue choisie dans l'atelier.
+const flatJewel = () => cfg.jewel === 'pendentif' || cfg.jewel === 'dessin' || cfg.jewel === 'boucle';
+const FRONT_DIR = new THREE.Vector3(0, 1, -0.14).normalize(), FRONT_UP = new THREE.Vector3(0, 0, -1);
 function fitCamera(aspect, fill = 0.86) {
   const c = camera.clone(); c.aspect = aspect; c.updateProjectionMatrix();
-  const box = jewelBox(), mid = box.getCenter(new THREE.Vector3());
-  const dir = camera.position.clone().sub(controls.target).normalize();
+  const box = jewelBox(), mid = box.getCenter(new THREE.Vector3()), flat = flatJewel() && !ring.necklace;
+  const dir = flat ? FRONT_DIR.clone() : camera.position.clone().sub(controls.target).normalize();
+  c.up.copy(flat ? FRONT_UP : camera.up);
   const pts = []; for (let i = 0; i < 8; i++) pts.push(new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z));
   let d = Math.max(4, box.getSize(new THREE.Vector3()).length() * 1.5), target = mid.clone();
   for (let k = 0; k < 6; k++) {
@@ -541,11 +547,11 @@ window.cad = {
     try {
       const o = JSON.parse(json || '{}'), w = o.w || 720, h = o.h || 720, n = o.frames || 120, amb = o.ambiance || view.ambiance;
       const base = fitCamera(w / h, 0.72), box = jewelBox(), c = box.getCenter(new THREE.Vector3());
-      const rel = base.position.clone().sub(c);
+      const rel = base.position.clone().sub(c), axis = base.up.clone().normalize();   // bague : autour de Y ; pendentif : autour de son fil (−Z)
       let i = 0;
       const step = () => {
         const a = i / n * 2 * Math.PI, cam = base.clone();
-        cam.position.copy(c).add(rel.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), a)); cam.lookAt(c); cam.updateProjectionMatrix();
+        cam.up.copy(axis); cam.position.copy(c).add(rel.clone().applyAxisAngle(axis, a)); cam.lookAt(c); cam.updateProjectionMatrix();
         send('onFile', { kind: 'frame', index: i, total: n, w, h, data: snapshot(w, h, cam, amb, true) });
         if (++i < n) setTimeout(step, 0);
       };

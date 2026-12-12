@@ -496,7 +496,8 @@ le marché » : 11 modèles `bail.type` dans `engine/src/bail.js` — fils : ann
 sans toucher la pierre centrale), ruban, coulissante — réglages ouverture, épaisseur, largeur, effilement, hauteur, Ø des
 diamants ; vignettes `thumbs/belieres` par `npm run thumbs belieres`), jonc et créole (création libre avec `innerD`, diamètre
 intérieur) ; ajourés (motifs voronoï, dentelle, quadrillage, écailles ; option `through` : percés de part en part) ;
-**lot 5** — vidéo 360° depuis l'écran Rendu (le moteur filme le tour, `cad.turntable`,
+**lot 5** — vidéo 360° depuis l'écran Rendu (le moteur filme le tour, `cad.turntable` ; pendentifs, dessins et boucles
+d'oreilles rendus et filmés de face, bélière en haut, en tournant autour de leur fil — `flatJewel` dans `bridge.js`, 12/12/2026 ;
 l'app encode le MP4 par MediaCodec, `VideoEncoder.kt`), « Ma bibliothèque » (éléments, chatons, compositions gardés,
 `Library.kt`) ; le copilote IA de ce lot a été **retiré le 09/12/2026** à la demande de Sébastien (plus
 aucune génération par IA ni permission INTERNET dans l'app, dans les deux variantes). **Mode Dessin**
