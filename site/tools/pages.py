@@ -19,14 +19,21 @@ def val(m, key, label, sub="legal"):
 
 
 def mediation(m):
-    """Nom, adresse et lien de saisine du médiateur (champs vides -> « à compléter »)."""
+    """Mention fournie par CM2C (espace adhérent, 12/12/2026), reproduite telle quelle.
+    Champs vides -> « à compléter »."""
     L = lambda k, l: val(m, k, l)
-    site = m["legal"].get("mediateur_site")
-    saisine = m["legal"].get("mediateur_saisine") or site
-    lien = (f'<a href="{e(saisine)}" target="_blank" rel="noopener">{e(saisine.replace("https://", ""))}</a>'
+    g = m["legal"]
+    saisine = g.get("mediateur_saisine") or g.get("mediateur_site")
+    lien = (f'<a href="{e(saisine)}" target="_blank" rel="noopener">{e(saisine)}</a>'
             if saisine else L('mediateur_site', 'Site internet du médiateur'))
-    return (f"{L('mediateur_nom', 'Nom du médiateur de la consommation')}, "
-            f"{L('mediateur_adresse', 'Adresse du médiateur')}, saisine en ligne : {lien}.")
+    tel = f"<br>Tél. : {e(g['mediateur_tel'])}" if g.get("mediateur_tel") else ""
+    mail = (f'<br>Mail : <a href="mailto:{e(g["mediateur_mail"])}">{e(g["mediateur_mail"])}</a>'
+            if g.get("mediateur_mail") else "")
+    return (f"<p>Conformément aux dispositions du Code de la consommation concernant « le processus de médiation "
+            f"des litiges de la consommation », après nous avoir sollicités et à défaut de réponse vous satisfaisant, "
+            f"vous avez la possibilité de recourir gratuitement à une procédure de médiation de la consommation "
+            f"auprès de :</p>\n<p><strong>{L('mediateur_nom', 'Nom du médiateur de la consommation')}</strong><br>"
+            f"{L('mediateur_adresse', 'Adresse du médiateur')}{tel}<br>Site internet : {lien}{mail}</p>")
 
 
 def prix_livraison(m):
@@ -63,7 +70,7 @@ TVA : {L('mention_tva', 'Numéro de TVA intracommunautaire ou mention « TVA non
 <p>Les textes, photographies, le logo et la marque Gems of Rod sont la propriété de leur éditeur. Toute reproduction, même partielle, sans autorisation écrite est interdite.</p>
 <p>Polices de caractères Cormorant Garamond et Jost, sous licence SIL Open Font License 1.1, servies depuis ce site.</p>
 <h2>Médiation de la consommation</h2>
-<p>Conformément aux articles L612-1 et suivants du Code de la consommation, le client consommateur peut recourir gratuitement au médiateur dont relève Gems of Rod : {mediation(m)}</p>
+{mediation(m)}
 <h2>Contact</h2>
 <p>Pour toute question : <a href="mailto:{e(m.get('email', ''))}">{e(m.get('email', ''))}</a>.</p>""")
 
@@ -110,8 +117,9 @@ def cgv(m, updated):
 <h2>Article 9 – Données personnelles</h2>
 <p>Les données nécessaires au traitement des commandes sont traitées conformément à la <a href="confidentialite.html">politique de confidentialité</a>.</p>
 
-<h2>Article 10 – Réclamations et médiation</h2>
-<p>Toute réclamation peut être adressée à <a href="mailto:{e(m.get('email', ''))}">{e(m.get('email', ''))}</a>. À défaut de solution amiable, le client peut recourir gratuitement au médiateur de la consommation dont relève Gems of Rod, conformément aux articles L612-1 et suivants du Code de la consommation : {mediation(m)}</p>
+<h2 id="mediation">Article 10 – Réclamations et médiation</h2>
+<p>Toute réclamation peut être adressée à <a href="mailto:{e(m.get('email', ''))}">{e(m.get('email', ''))}</a>.</p>
+{mediation(m)}
 <p>Le médiateur ne peut être saisi qu'après une réclamation écrite adressée au préalable à Gems of Rod, et dans un délai d'un an à compter de cette réclamation.</p>
 
 <h2>Article 11 – Droit applicable</h2>
@@ -189,6 +197,7 @@ def commande(m):
      <label class="full">Un message pour l'atelier <small>(facultatif)</small><textarea id="f-message" name="message" rows="3"></textarea></label>
     </div>
     <label class="check"><input type="checkbox" id="f-cgv"> <span>J'ai lu et j'accepte les <a href="cgv.html">conditions générales de vente</a>.</span></label>
+    <p style="margin-top:8px;color:var(--mute);font-size:12.5px;line-height:1.55">En cas de litige, après nous avoir sollicités et à défaut de réponse vous satisfaisant, vous pouvez recourir gratuitement à la médiation de la consommation auprès de {e(m['legal'].get('mediateur_nom', ''))}, {e(m['legal'].get('mediateur_adresse', ''))} (<a href="{e(m['legal'].get('mediateur_saisine', ''))}" target="_blank" rel="noopener">déclarer un litige</a>, {e(m['legal'].get('mediateur_mail', ''))}). Voir <a href="cgv.html#mediation">l'article 10 des CGV</a>.</p>
     <button class="btn solid wide" type="submit" id="orderPay">Payer par carte</button>
     <p class="msg" id="orderMsg" aria-live="polite"></p>
     <p class="small">Vous serez dirigé vers la page de paiement sécurisée de SumUp. Gems of Rod ne voit jamais les données de votre carte.</p>

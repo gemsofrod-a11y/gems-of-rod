@@ -139,7 +139,7 @@ def page(r, title, desc, body, path, current="", head_extra="", search="", home=
 <div><img class="brandf" src="{r}img/logo/logo.webp" alt="Gems of Rod" width="210" height="130" loading="lazy"><p>Atelier lapidaire et maison de gemmes de couleur. Pierres précieuses et fines naturelles, taillées à la main en France.</p></div>
 <div><h4>Boutique</h4><ul>{shop_links}</ul></div>
 <div><h4>Contact</h4><ul>{contact_links}</ul></div>
-<div><h4>Informations</h4><ul><li><a href="{r}livraison-retours.html">Livraison et retours</a></li><li><a href="{r}cgv.html">Conditions générales de vente</a></li><li><a href="{r}mentions-legales.html">Mentions légales</a></li><li><a href="{r}confidentialite.html">Confidentialité</a></li></ul></div>
+<div><h4>Informations</h4><ul><li><a href="{r}livraison-retours.html">Livraison et retours</a></li><li><a href="{r}cgv.html">Conditions générales de vente</a></li><li><a href="{r}mentions-legales.html">Mentions légales</a></li><li><a href="{r}cgv.html#mediation">Médiation : CM2C</a></li><li><a href="{r}confidentialite.html">Confidentialité</a></li></ul></div>
 </div>
 <div class="legal"><span>© {date.today().year} Gems of Rod, gemsofrod.com</span><span>Paiement sécurisé par SumUp</span></div></footer>
 <div class="veil" id="veil"></div>
