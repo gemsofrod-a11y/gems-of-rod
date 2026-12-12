@@ -1,0 +1,193 @@
+--------- beginning of main
+12-12 12:57:07.002  1817  2330 W chromium: [1212/125707.002794:WARNING:dns_config_service_android.cc(81)] Failed to read DnsConfig.
+12-12 12:57:11.585  2641  2913 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 12:57:59.526  5122  5169 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 12:57:59.643  5122  5168 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/fr.gemsofrod.cad/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+12-12 12:57:59.643  5122  5168 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-12 12:57:59.643  5122  5167 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/fr.gemsofrod.cad/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-12 12:57:59.643  5122  5167 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-12 12:58:42.074  6190  6239 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 12:59:26.622  6443  6479 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 12:59:26.649  6443  6470 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-12 12:59:26.650  6443  6473 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-12 13:00:11.389  6616  6648 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:00:11.425  6616  6648 E chromium: [ERROR:simple_index_file.cc(302)] Could not create a directory to hold the index file
+12-12 13:00:55.040  6775  6805 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:01:39.933  6922  6951 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:01:39.962  6922  6951 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/fr.gemsofrod.cad/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-12 13:01:39.963  6922  6951 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-12 13:01:39.964  6922  6951 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/fr.gemsofrod.cad/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+12-12 13:01:39.964  6922  6951 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-12 13:02:24.794  7099  7130 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:02:24.840  7099  7137 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-12 13:02:24.840  7099  7139 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-12 13:03:09.485  7241  7282 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:03:09.521  7241  7281 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/fr.gemsofrod.cad/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+12-12 13:03:09.521  7241  7281 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-12 13:03:53.546  7393  7422 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:03:53.615  7393  7424 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-12 13:03:53.618  7393  7423 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-12 13:04:38.480  7535  7580 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:04:38.513  7535  7565 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-12 13:04:38.518  7535  7564 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/fr.gemsofrod.cad/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-12 13:04:38.518  7535  7564 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-12 13:05:22.714  7674  7708 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:06:07.145  7809  7837 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:06:07.174  7809  7849 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-12 13:06:07.184  7809  7837 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/fr.gemsofrod.cad/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+12-12 13:06:07.184  7809  7837 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-12 13:06:51.883  7947  7975 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:07:36.260  8094  8129 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:07:36.310  8094  8125 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-12 13:07:36.310  8094  8131 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-12 13:08:20.598  8247  8278 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:09:04.658  8383  8424 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:09:49.069  8521  8551 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:10:33.629  8662  8693 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:11:17.620  8802  8837 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:11:17.652  8802  8831 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/fr.gemsofrod.cad/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-12 13:11:17.652  8802  8831 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-12 13:11:17.652  8802  8833 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/fr.gemsofrod.cad/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+12-12 13:11:17.652  8802  8833 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-12 13:12:02.573  8940  8981 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:12:02.621  8940  8970 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/fr.gemsofrod.cad/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+12-12 13:12:02.622  8940  8970 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-12 13:12:02.622  8940  8970 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/fr.gemsofrod.cad/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-12 13:12:02.622  8940  8970 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-12 13:12:47.034  9080  9109 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:12:47.069  9080  9111 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-12 13:12:47.070  9080  9113 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-12 13:13:31.240  9224  9259 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:14:16.139  9360  9390 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:15:00.153  9498  9531 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:15:44.607  9635  9668 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:15:44.638  9635  9662 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/fr.gemsofrod.cad/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-12 13:15:44.638  9635  9662 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-12 13:15:44.638  9635  9662 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/fr.gemsofrod.cad/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+12-12 13:15:44.638  9635  9662 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-12 13:16:28.912  9773  9802 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:17:12.676  9910  9937 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:17:57.611 10095 10138 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:17:57.629 10095 10140 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-12 13:18:42.194 10232 10260 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:18:42.223 10232 10262 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-12 13:18:42.224 10232 10267 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-12 13:19:26.722 10406 10437 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:19:26.749 10406 10436 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-12 13:19:26.751 10406 10434 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/fr.gemsofrod.cad/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-12 13:19:26.751 10406 10434 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-12 13:20:11.112 10546 10576 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:20:11.138 10546 10578 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-12 13:20:11.139 10546 10576 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-12 13:20:55.239 10684 10711 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:21:39.090 10818 10854 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:22:23.300 10959 10988 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:23:07.356 11096 11138 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:23:51.742 11236 11265 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:23:51.783 11236 11266 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/fr.gemsofrod.cad/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+12-12 13:23:51.784 11236 11266 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-12 13:24:36.281 11374 11403 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:25:20.544 11512 11545 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:26:05.723 11649 11679 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:26:05.745 11649 11679 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-12 13:26:05.747 11649 11685 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-12 13:26:49.889 11783 11821 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:26:49.914 11783 11815 E chromium: [ERROR:simple_index_file.cc(322)] Failed to write the temporary index file
+12-12 13:27:33.875 11920 11951 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:28:18.422 12063 12092 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:28:18.466 12063 12092 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-12 13:28:18.470 12063 12092 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/fr.gemsofrod.cad/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-12 13:28:18.470 12063 12092 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-12 13:29:02.467 12201 12229 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:29:46.470 12342 12374 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:29:46.518 12342 12371 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-12 13:29:46.518 12342 12372 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-12 13:30:30.328 12480 12516 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:31:14.270 12618 12647 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:31:58.186 12753 12786 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:31:58.208 12753 12780 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/fr.gemsofrod.cad/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-12 13:31:58.209 12753 12780 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-12 13:31:58.209 12753 12780 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/fr.gemsofrod.cad/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+12-12 13:31:58.210 12753 12780 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-12 13:32:43.230 12890 12936 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:33:27.060 13029 13062 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:33:27.082 13029 13057 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/fr.gemsofrod.cad/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+12-12 13:33:27.083 13029 13057 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-12 13:33:27.084 13029 13065 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/fr.gemsofrod.cad/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-12 13:33:27.084 13029 13065 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-12 13:34:10.964 13186 13216 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:34:54.916 13323 13358 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:34:54.957 13323 13358 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/fr.gemsofrod.cad/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+12-12 13:34:54.957 13323 13358 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-12 13:35:38.885 13459 13489 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:35:38.910 13459 13489 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/fr.gemsofrod.cad/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-12 13:35:38.910 13459 13489 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-12 13:35:38.910 13459 13489 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/fr.gemsofrod.cad/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+12-12 13:35:38.910 13459 13489 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-12 13:36:23.307 13608 13640 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:36:23.322 13608 13656 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/fr.gemsofrod.cad/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-12 13:36:23.322 13608 13656 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-12 13:36:23.333 13608 13640 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-12 13:37:07.202 13746 13776 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:37:07.210 13746 13776 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-12 13:37:51.706 13883 13913 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:37:51.763 13883 13912 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/fr.gemsofrod.cad/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-12 13:37:51.765 13883 13912 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-12 13:37:51.765 13883 13912 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/fr.gemsofrod.cad/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+12-12 13:37:51.765 13883 13912 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-12 13:38:36.166 14022 14048 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:39:20.162 14158 14195 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:40:04.816 14295 14327 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:40:04.856 14295 14333 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-12 13:40:04.856 14295 14334 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-12 13:40:48.882 14431 14464 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:41:32.854 14569 14598 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:41:32.893 14569 14600 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-12 13:41:32.895 14569 14598 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/fr.gemsofrod.cad/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-12 13:41:32.895 14569 14598 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-12 13:42:16.814 14707 14740 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:42:16.841 14707 14739 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-12 13:42:16.843 14707 14738 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/fr.gemsofrod.cad/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+12-12 13:42:16.844 14707 14738 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-12 13:43:00.528 14847 14876 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:43:00.563 14847 14877 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-12 13:43:00.563 14847 14876 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-12 13:43:44.285 14987 15023 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:43:44.313 14987 15015 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/fr.gemsofrod.cad/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+12-12 13:43:44.317 14987 15015 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-12 13:43:44.317 14987 15014 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/fr.gemsofrod.cad/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-12 13:43:44.317 14987 15014 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-12 13:44:28.694 15128 15163 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:45:12.911 15267 15301 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:45:56.778 15403 15432 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:45:56.824 15403 15445 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-12 13:45:56.828 15403 15445 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/fr.gemsofrod.cad/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-12 13:45:56.833 15403 15445 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-12 13:46:40.272 15544 15575 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:47:23.902 15679 15706 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:47:24.047 15679 15708 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-12 13:47:24.053 15679 15707 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-12 13:48:08.757 15814 15849 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:48:08.770 15814 15850 E chromium: [ERROR:simple_backend_impl.cc(79)] Failed to create directory: /data/user/0/fr.gemsofrod.cad/cache/WebView/Default/HTTP Cache/Code Cache/js
+12-12 13:48:08.770 15814 15851 E chromium: [ERROR:simple_backend_impl.cc(79)] Failed to create directory: /data/user/0/fr.gemsofrod.cad/cache/WebView/Default/HTTP Cache/Code Cache/wasm
+12-12 13:48:52.810 15955 15986 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:48:52.885 15955 15987 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-12 13:48:52.887 15955 15985 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-12 13:49:37.183 16095 16126 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:49:37.209 16095 16127 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/fr.gemsofrod.cad/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+12-12 13:49:37.209 16095 16127 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-12 13:49:37.209 16095 16127 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/fr.gemsofrod.cad/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-12 13:49:37.209 16095 16127 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-12 13:50:21.049 16231 16265 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:51:05.050 16367 16396 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:51:05.082 16367 16395 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/fr.gemsofrod.cad/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+12-12 13:51:05.082 16367 16395 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-12 13:51:05.089 16367 16395 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/fr.gemsofrod.cad/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-12 13:51:05.090 16367 16395 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-12 13:51:49.384 16501 16530 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:51:49.401 16501 16530 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-12 13:51:49.404 16501 16529 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/fr.gemsofrod.cad/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-12 13:51:49.404 16501 16529 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-12 13:52:33.224 16636 16670 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:53:17.036 16776 16809 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-12 13:54:01.031 16918 16956 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
