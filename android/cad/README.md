@@ -161,7 +161,7 @@ Dimension de variante `canal` (`build.gradle.kts`) :
 
 **Version gratuite** (12/12/2026, demande de Sébastien : « donner l'envie de payer ») : objet `Free` (`Pro.kt`).
 Ouverts : chevalière, pendentif, jonc, créole, boucles d'oreilles, collier ; 3 modèles (solitaire, halo, trilogie) ;
-10 pierres, 8 tailles, 5 corps, 4 sertis, les 3 premiers motifs et gravures de chaque famille. Création libre, Dessin
+4 pierres (diamant, rubis, saphir, émeraude), 3 tailles (rond, ovale, poire), 5 corps, 4 sertis, les 3 premiers motifs et gravures de chaque famille. Création libre, Dessin
 (et l'outil Dessiner de l'atelier), collier libre et le reste du catalogue sont montrés avec un cadenas « PRO » et
 ouvrent l'écran Studio Pro (`Pro.ask`, `Pro.onLocked`). Un réglage déjà présent dans un projet n'est jamais retiré.
 Tests : `FreeTierTest`.

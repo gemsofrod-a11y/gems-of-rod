@@ -564,7 +564,7 @@ perles et montage de collier, main d'œuvre, acompte, validité — ne jamais me
 dans `src/main` ou `src/play`. **Studio Pro** par Google Play Billing (`studio_pro` mensuel 12,99 € /
 annuel 99,99 € avec 7 jours d'essai, `studio_pro_a_vie` 249 €) : gratuit (12/12/2026, demande de Sébastien :
 « donner l'envie de payer ») = bijoux classiques, 3 modèles, une sélection du catalogue (objet `Free` dans `Pro.kt` :
-10 pierres, 8 tailles, 5 corps, 4 sertis, 3 motifs et gravures par famille ; le reste montré avec un cadenas « PRO »),
+4 pierres, 3 tailles, 5 corps, 4 sertis, 3 motifs et gravures par famille ; le reste montré avec un cadenas « PRO »),
 rendu filigrané, 3 projets ; Pro = création libre, Dessin (et l'outil Dessiner), collier libre, tout le catalogue et
 tous les modèles, exports, plans PDF, vidéo 360°, illimité, chiffrage. **Pour l'instant tout reste gratuit**
 (période de test, `PRO_FREE: "true"` dans `cad-apk.yml`) : ne pas activer le paiement sans demande de

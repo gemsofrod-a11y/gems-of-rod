@@ -36,8 +36,8 @@ object Free {
     /** Cases « Créer de A à Z » ouvertes : la création libre, le dessin et le collier libre sont Pro. */
     val creations = setOf("chevaliere", "pendentif", "jonc", "creole", "boucle", "collier")
     val templates = setOf("solitaire", "halo", "trilogie")
-    val gems = setOf("diamant", "rubis", "saphir", "emeraude", "amethyste", "citrine", "aigue-marine", "topaze-bleue", "onyx", "perle-akoya")
-    val cuts = setOf("rond", "ovale", "coussin", "princesse", "poire", "emeraude", "cabochon-ovale", "perle")
+    val gems = setOf("diamant", "rubis", "saphir", "emeraude")
+    val cuts = setOf("rond", "ovale", "poire")
     val shanks = setOf("droit", "effile", "fendu", "chevaliere", "bombe")
     val settings = setOf("griffes", "clos", "demi-clos", "clos-ras")
     /** Motifs, breloques et gravures : les premiers de chaque famille. */
