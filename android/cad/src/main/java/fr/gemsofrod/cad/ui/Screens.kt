@@ -31,6 +31,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.ui.draw.alpha
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
@@ -119,18 +121,28 @@ fun ProjectsScreen(store: ProjectStore, refresh: Int, onOpen: (Project) -> Unit,
             }
             item(span = { GridItemSpan(3) }) { Text("Créer de A à Z", color = C.text2, fontSize = 12.sp) }
             items(Ring.CREATIONS, span = { GridItemSpan(1) }) { (id, label, ring) ->
-                Column(Modifier.clip(RoundedCornerShape(14.dp)).background(cellBg).border(1.dp, C.gold.copy(alpha = 0.55f), RoundedCornerShape(14.dp)).clickable { asking = label to ring }.padding(bottom = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally) {
-                    Thumbs.get(ctx, "templates", id)?.let { Image(it.asImageBitmap(), label, Modifier.fillMaxWidth().aspectRatio(120f / 104f)) }
-                    Text(label, color = C.gold2, fontSize = 12.sp)
+                val locked = !Pro.active && id !in fr.gemsofrod.cad.Free.creations
+                Box {
+                    Column(Modifier.clip(RoundedCornerShape(14.dp)).background(cellBg).border(1.dp, C.gold.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                        .clickable { if (locked) Pro.onLocked("« $label »") else asking = label to ring }.padding(bottom = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        Thumbs.get(ctx, "templates", id)?.let { Image(it.asImageBitmap(), label, Modifier.fillMaxWidth().aspectRatio(120f / 104f)) }
+                        Text(label, color = C.gold2, fontSize = 12.sp)
+                    }
+                    if (locked) ProTag(Modifier.align(Alignment.TopEnd))
                 }
             }
             item(span = { GridItemSpan(3) }) { Text("Modèles", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) }
             items(Ring.TEMPLATES) { (id, label, ring) ->
-                Column(Modifier.clip(RoundedCornerShape(14.dp)).background(cellBg).border(1.dp, C.line, RoundedCornerShape(14.dp)).clickable { asking = label to ring }.padding(bottom = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally) {
-                    Thumbs.get(ctx, "templates", id)?.let { Image(it.asImageBitmap(), label, Modifier.fillMaxWidth().aspectRatio(120f / 104f)) }
-                    Text(label, color = Color(0xFFCFCAC0), fontSize = 12.sp)
+                val locked = !Pro.active && id !in fr.gemsofrod.cad.Free.templates
+                Box {
+                    Column(Modifier.clip(RoundedCornerShape(14.dp)).background(cellBg).border(1.dp, C.line, RoundedCornerShape(14.dp))
+                        .clickable { if (locked) Pro.onLocked("Le modèle « $label »") else asking = label to ring }.padding(bottom = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        Thumbs.get(ctx, "templates", id)?.let { Image(it.asImageBitmap(), label, Modifier.fillMaxWidth().aspectRatio(120f / 104f)) }
+                        Text(label, color = Color(0xFFCFCAC0), fontSize = 12.sp)
+                    }
+                    if (locked) ProTag(Modifier.align(Alignment.TopEnd))
                 }
             }
             item(span = { GridItemSpan(3) }) { Text(if (projects.isEmpty()) "Aucun projet pour l’instant : touchez un modèle pour commencer." else "Récents", color = if (projects.isEmpty()) C.text2 else C.text, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 14.dp)) }
@@ -170,6 +182,14 @@ fun ProjectsScreen(store: ProjectStore, refresh: Int, onOpen: (Project) -> Unit,
     }
 }
 
+/** Pastille « PRO » posée sur une case verrouillée dans la version gratuite. */
+@Composable
+fun ProTag(modifier: Modifier = Modifier) =
+    Row(modifier.padding(5.dp).clip(RoundedCornerShape(50)).background(Color(0xE6101216)).border(1.dp, C.gold, RoundedCornerShape(50)).padding(horizontal = 6.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Filled.Lock, null, tint = C.gold, modifier = Modifier.size(11.dp)); Text(" PRO", color = C.gold, fontSize = 9.sp, letterSpacing = 1.sp)
+    }
+
 // ---------------- Catalogues (choix de la pierre, de la taille, du corps, du serti) ----------------
 
 @Composable
@@ -189,23 +209,36 @@ fun PickerScreen(kind: String, catalog: Catalog, current: String, onBack: () -> 
         else -> Triple("Serti de la pierre centrale", "settings", catalog.settings.map { Entry(it.id, it.label, "", "Serti") })
     }
     val list = kind == "gem" || kind == "accentGem"
+    // version gratuite : une sélection ouverte, le reste montré avec un cadenas (Studio Pro)
+    val rank = entries.groupBy { it.group }.values.flatMap { l -> l.mapIndexed { i, e -> e.id to i } }.toMap()
+    fun locked(e: Entry) = !Pro.active && e.id != current && when (kind) {
+        "motif", "breloque", "pierre", "gravure", "gravureType" -> (rank[e.id] ?: 0) >= fr.gemsofrod.cad.Free.PER_FAMILY
+        else -> !fr.gemsofrod.cad.Free.allows(kind, e.id)
+    }
+    val open = entries.count { !locked(it) }
+    val pick = { e: Entry -> if (locked(e)) Pro.onLocked("Le catalogue complet « $title » (${entries.size} choix)") else onPick(e.id) }
     Column(Modifier.fillMaxSize().background(C.bg)) {
-        TopBar(title, "${entries.size} choix", onBack)
+        TopBar(title, if (open < entries.size) "$open ouverts sur ${entries.size} · tout avec Studio Pro" else "${entries.size} choix", onBack)
         LazyVerticalGrid(GridCells.Fixed(if (list) 1 else 3), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 14.dp, end = 14.dp, bottom = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(if (list) 4.dp else 8.dp)) {
             entries.groupBy { it.group }.forEach { (group, inGroup) ->
                 item(span = { GridItemSpan(maxLineSpan) }) { Label("$group · ${inGroup.size}") }
                 items(inGroup) { e ->
-                    val on = e.id == current; val bmp = Thumbs.get(ctx, folder, e.id)
-                    if (list) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(C.panel).border(1.dp, if (on) C.gold else Color(0xFF1F232A), RoundedCornerShape(10.dp)).clickable { onPick(e.id) }.padding(6.dp),
+                    val on = e.id == current; val bmp = Thumbs.get(ctx, folder, e.id); val lock = locked(e)
+                    val dim = if (lock) Modifier.alpha(0.55f) else Modifier
+                    if (list) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(C.panel).border(1.dp, if (on) C.gold else Color(0xFF1F232A), RoundedCornerShape(10.dp)).clickable { pick(e) }.padding(6.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        bmp?.let { Image(it.asImageBitmap(), null, Modifier.size(54.dp, 46.dp).clip(RoundedCornerShape(8.dp))) }
-                        Column(Modifier.weight(1f).padding(start = 10.dp)) { Text(e.label, color = C.text, fontSize = 14.sp); Text(e.sub, color = C.text2, fontSize = 11.5.sp) }
+                        bmp?.let { Image(it.asImageBitmap(), null, dim.size(54.dp, 46.dp).clip(RoundedCornerShape(8.dp))) }
+                        Column(dim.weight(1f).padding(start = 10.dp)) { Text(e.label, color = C.text, fontSize = 14.sp); Text(e.sub, color = C.text2, fontSize = 11.5.sp) }
                         if (on) Icon(Icons.Filled.Check, null, tint = C.gold2)
-                    } else Column(Modifier.clip(RoundedCornerShape(12.dp)).background(cellBg).border(if (on) 2.dp else 1.dp, if (on) C.gold else C.line, RoundedCornerShape(12.dp)).clickable { onPick(e.id) }.padding(bottom = 7.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally) {
-                        bmp?.let { Image(it.asImageBitmap(), e.label, Modifier.fillMaxWidth().aspectRatio(it.width.toFloat() / it.height)) }
-                        Text(e.label, color = Color(0xFFCFCAC0), fontSize = 11.sp, lineHeight = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
+                        if (lock) Icon(Icons.Filled.Lock, "Studio Pro", tint = C.gold, modifier = Modifier.size(18.dp))
+                    } else Box {
+                        Column(Modifier.clip(RoundedCornerShape(12.dp)).background(cellBg).border(if (on) 2.dp else 1.dp, if (on) C.gold else C.line, RoundedCornerShape(12.dp)).clickable { pick(e) }.padding(bottom = 7.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally) {
+                            bmp?.let { Image(it.asImageBitmap(), e.label, dim.fillMaxWidth().aspectRatio(it.width.toFloat() / it.height)) }
+                            Text(e.label, color = Color(0xFFCFCAC0), fontSize = 11.sp, lineHeight = 13.sp, modifier = dim.padding(horizontal = 4.dp))
+                        }
+                        if (lock) ProTag(Modifier.align(Alignment.TopEnd))
                     }
                 }
             }

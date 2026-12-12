@@ -40,6 +40,9 @@ import fr.gemsofrod.cad.Tariffs
 
 /** Ce que débloque Studio Pro (même liste sur l'écran d'offre et dans la fiche Play Store). */
 private val PRO_FEATURES = listOf(
+    "Création libre et mode Dessin (formes, points pour courber)",
+    "Tout le catalogue : plus de 70 pierres, 32 tailles, 19 corps, 12 sertis, plus de 70 motifs et 45 gravures",
+    "Tous les modèles de bagues",
     "Exports pour l’impression 3D : STL, 3MF et OBJ",
     "Plans PDF cotés et nomenclature",
     "Rendus sans filigrane et vidéo 360°",
@@ -61,12 +64,12 @@ fun ProScreen(reason: String?, onBack: () -> Unit) {
             if (reason != null && !Pro.active) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.panel2).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Lock, null, tint = C.gold); HGap(10); Text("$reason fait partie de Studio Pro.", color = C.text, fontSize = 13.5.sp)
             }
-            Text("Concevez librement, gratuitement. Passez à Pro pour fabriquer.", style = TitleStyle.copy(fontSize = 22.sp), modifier = Modifier.padding(top = 14.dp))
+            Text("Essayez gratuitement. Passez à Pro pour tout créer et fabriquer.", style = TitleStyle.copy(fontSize = 22.sp), modifier = Modifier.padding(top = 14.dp))
             Gap(10)
             PRO_FEATURES.forEach { f ->
                 Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Filled.Check, null, tint = C.gold2); HGap(8); Text(f, color = C.text, fontSize = 14.sp) }
             }
-            Text("Gratuit : toutes les créations et tout le catalogue, rapport technique, rendus avec filigrane, ${Pro.FREE_PROJECTS} projets.", color = C.text2, fontSize = 12.5.sp, modifier = Modifier.padding(top = 8.dp))
+            Text("Gratuit : bagues, chevalières, pendentifs, boucles d’oreilles, bracelets et colliers, ${fr.gemsofrod.cad.Free.templates.size} modèles, une sélection de pierres, tailles, corps et sertis, rapport technique, rendus avec filigrane, ${Pro.FREE_PROJECTS} projets.", color = C.text2, fontSize = 12.5.sp, modifier = Modifier.padding(top = 8.dp))
             Gap(16)
             if (Pro.active) {
                 Text("Merci ! Studio Pro est actif.", color = C.ok, fontWeight = FontWeight.SemiBold)

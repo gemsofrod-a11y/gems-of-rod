@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Draw
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material3.OutlinedTextField
@@ -378,7 +379,7 @@ fun EditorOverlay(m: EditorModel, state: EngineState, onCamera: (String) -> Unit
             val k = m.ring.numAt("reference.scale", 1.0).toFloat()
             Image(ref.asImageBitmap(), null, Modifier.fillMaxSize().graphicsLayer(scaleX = k, scaleY = k, alpha = m.ring.numAt("reference.opacity", 0.45).toFloat()), contentScale = ContentScale.Fit)
         }
-        ToolRail(m.tool, Modifier.align(Alignment.CenterStart).padding(start = 10.dp), necklace = m.ring.jewel == "collier") { t -> m.tool = t }
+        ToolRail(m.tool, Modifier.align(Alignment.CenterStart).padding(start = 10.dp), necklace = m.ring.jewel == "collier") { t -> if (t == "dessin") fr.gemsofrod.cad.Pro.ask("Dessiner sur la bague") { m.tool = t } else m.tool = t }
         LinkChip(state, Modifier.align(Alignment.TopStart).padding(start = 82.dp, top = 10.dp, end = 78.dp))
         Column(Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("iso" to "ISO", "face" to "FACE", "profil" to "PROFIL", "dessus" to "DESSUS").forEach { (id, l) ->
@@ -432,7 +433,9 @@ private fun ToolRail(tool: String, modifier: Modifier, necklace: Boolean = false
             val on = id == tool
             Column(Modifier.width(52.dp).clip(RoundedCornerShape(10.dp)).background(if (on) C.gold.copy(alpha = 0.15f) else Color.Transparent).clickable { onTool(id) }.padding(vertical = 5.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(icon, label, tint = if (on) C.gold2 else Color(0xFFBDB8AE), modifier = Modifier.size(19.dp))
+                // version gratuite : l'outil Dessiner est montré avec un cadenas (Studio Pro)
+                val locked = id == "dessin" && !fr.gemsofrod.cad.Pro.active
+                Icon(if (locked) Icons.Filled.Lock else icon, label, tint = if (on) C.gold2 else if (locked) C.gold else Color(0xFFBDB8AE), modifier = Modifier.size(19.dp))
                 Text(label, fontSize = 8.5.sp, color = if (on) C.gold2 else Color(0xFFBDB8AE))
             }
         }

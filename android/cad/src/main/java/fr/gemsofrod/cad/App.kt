@@ -65,7 +65,7 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
     val restored = remember { if (demo == null) openId?.let { id -> store.list().firstOrNull { it.id == id } } else null }
     var screen by remember { mutableStateOf(demo?.let { demoScreen(it) } ?: if (restored != null) "atelier" else "projets") }
-    var picker by remember { mutableStateOf<String?>(when (demo) { "libre-catalogue" -> "motif"; "gravure-catalogue" -> "gravure"; "collier-perles" -> "neck:bead:rows.0.pattern.0.gem"; else -> null }) }
+    var picker by remember { mutableStateOf<String?>(when (demo) { "libre-catalogue" -> "motif"; "gravure-catalogue" -> "gravure"; "collier-perles" -> "neck:bead:rows.0.pattern.0.gem"; "gratuit-pierres" -> "gem"; "gratuit-motifs" -> "motif"; else -> null }) }
     var editor by remember { mutableStateOf<EditorModel?>(demo?.let { EditorModel(demoProject(it)).also { m -> demoSetup(m, it) } } ?: restored?.let { EditorModel(it) }) }
     LaunchedEffect(editor) { if (demo == null) openId = editor?.project?.id }
     var refresh by remember { mutableIntStateOf(0) }
@@ -139,6 +139,7 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
     fun needPro(reason: String, action: () -> Unit) {
         if (Pro.active) action() else { proReason = reason; if (screen !in listOf("pro", "tarifs")) backTo = screen; screen = "pro" }
     }
+    Pro.onLocked = { reason -> needPro(reason) {} }
     fun openSide(s: String) { if (screen !in listOf("pro", "tarifs")) backTo = screen; proReason = null; screen = s }
 
     val m = editor
