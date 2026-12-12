@@ -26,6 +26,7 @@ export async function onRequestPost({ request, env }) {
   const total = round(subtotal + shipping);
   const ref = reference();
   const origin = new URL(request.url).origin;
+  const lang = ['en', 'es', 'it', 'de', 'pt', 'ru', 'nl', 'zh-Hans'].includes(body.lang) ? '/' + body.lang.slice(0, 2) : '';
   const { ok, data } = await sumup(env, '/v0.1/checkouts', {
     method: 'POST',
     body: JSON.stringify({
@@ -34,7 +35,7 @@ export async function onRequestPost({ request, env }) {
       currency: 'EUR',
       merchant_code: env.SUMUP_MERCHANT_CODE,
       description: `${ref} : ${items.map(p => p.name).join(', ')}`.slice(0, 250),
-      redirect_url: `${origin}/merci?commande=${ref}`,
+      redirect_url: `${origin}${lang}/merci?commande=${ref}`,
       return_url: `${origin}/api/sumup-webhook`,
       hosted_checkout: { enabled: true },
     }),
