@@ -24,3 +24,4 @@ backend/.env
 
 # Site gemsofrod.com : sortie de build
 site/dist/
+site/i18n/.cles.json

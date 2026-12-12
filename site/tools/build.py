@@ -16,6 +16,7 @@ from urllib.parse import quote
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pages  # noqa: E402
 import cuts  # noqa: E402
+import i18n  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
@@ -100,7 +101,7 @@ def ver(name):
     return hashlib.sha1((DIST / "assets" / name).read_bytes()).hexdigest()[:8]
 
 
-TOOLS = (f'<button class="icon-btn" id="cartBtn" aria-label="Ouvrir le panier">{ICON["cart"]}<span class="count" id="count"></span></button>'
+TOOLS = ('<!--LANGSEL-->' + f'<button class="icon-btn" id="cartBtn" aria-label="Ouvrir le panier">{ICON["cart"]}<span class="count" id="count"></span></button>'
          f'<button class="icon-btn" id="menuBtn" aria-label="Menu" aria-expanded="false">{ICON["menu"]}</button>')
 
 def home_header(r):
@@ -137,11 +138,12 @@ def page(r, title, desc, body, path, current="", head_extra="", search="", home=
 <meta name="claude:search" content="{e(search or 'Site de la boutique en ligne Gems of Rod, atelier lapidaire : pierres précieuses et fines taillées à la main, bijoux et créations sur mesure. Thème sombre bordeaux et or, photos des pierres, panier et fiches techniques.')}">
 <meta name="description" content="{e(desc)}">
 <link rel="canonical" href="{clean(path)}">
-<meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:url" content="{clean(path)}"><meta property="og:locale" content="fr_FR"><meta property="og:site_name" content="Gems of Rod">
+<!--HREFLANG--><meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:url" content="{clean(path)}"><meta property="og:locale" content="fr_FR"><meta property="og:site_name" content="Gems of Rod">
 {'' if 'og:type' in head_extra else '<meta property="og:type" content="website">'}{'' if 'og:image' in head_extra else f'<meta property="og:image" content="{SITE}/img/maison/hero.webp">'}<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="{r}img/logo/icone-32.png" sizes="32x32"><link rel="apple-touch-icon" href="{r}img/logo/icone-180.png">
 <meta name="theme-color" content="#1a050b">
 <link rel="stylesheet" href="{r}assets/site.css?v={ver('site.css')}">
+<!--I18NJS--><script>window.tr=s=>(window.GOR_T||{{}})[s]||s</script>
 {head_extra}</head>
 <body{body_cls}>
 {top}
@@ -540,10 +542,10 @@ def tarifs():
 <script>
 {{const els=document.querySelectorAll('.x-rv');
 if('IntersectionObserver' in window){{const io=new IntersectionObserver(es=>es.forEach(x=>{{if(x.isIntersecting){{x.target.classList.add('x-shown');io.unobserve(x.target);}}}}),{{threshold:.2}});els.forEach(el=>io.observe(el));}}else els.forEach(el=>el.classList.add('x-shown'));
-const fmt=v=>v.toLocaleString('fr-FR',{{minimumFractionDigits:2,maximumFractionDigits:2}})+'\u00a0€';
-fetch('api/cours').then(r=>r.ok?r.json():null).then(d=>{{if(!d||!d.eurGramme)return;
+const L=document.documentElement.lang||'fr',fmt=v=>new Intl.NumberFormat(L,{{style:'currency',currency:'EUR',minimumFractionDigits:2}}).format(v);
+fetch(document.documentElement.dataset.root+'api/cours').then(r=>r.ok?r.json():null).then(d=>{{if(!d||!d.eurGramme)return;
 document.querySelectorAll('#xMet li').forEach(li=>{{const g=d.eurGramme[li.dataset.s];if(g>0)li.querySelector('.x-px').textContent=fmt(g*parseFloat(li.dataset.k));}});
-const m=new Date(d.maj);document.getElementById('xMaj').textContent='Valeur du métal au gramme, cours en direct'+(isNaN(m)?'':' du '+m.toLocaleDateString('fr-FR')+' à '+m.toLocaleTimeString('fr-FR',{{hour:'2-digit',minute:'2-digit'}}))+'.';
+const m=new Date(d.maj);document.getElementById('xMaj').textContent=isNaN(m)?tr('Valeur du métal au gramme, cours en direct.'):tr('Valeur du métal au gramme, cours en direct du %1 à %2.').replace('%1',m.toLocaleDateString(L)).replace('%2',m.toLocaleTimeString(L,{{hour:'2-digit',minute:'2-digit'}}));
 document.getElementById('xMet').classList.add('x-live');}}).catch(()=>{{}});}}
 </script>
 <script src="assets/simu.js?v={ver("simu.js")}"></script>"""
@@ -640,6 +642,73 @@ if _fr.get("prix") is not None:
                          "handlingTime": {"@type": "QuantitativeValue", "minValue": min(_exp), "maxValue": max(_exp), "unitCode": "DAY"},
                          "transitTime": {"@type": "QuantitativeValue", "minValue": 1, "maxValue": 3, "unitCode": "DAY"}}}
 
+# ---------------------------------------------------------------------------
+# Langues (11/12/2026) : le site est construit en français, puis chaque page est
+# traduite par tools/i18n.py dans dist/<langue>/ (dictionnaires site/i18n/<langue>.json).
+# langues publiées (sélecteur, hreflang, sitemap) : celles qui ont leur dictionnaire
+LIVE = [L for L in i18n.CODES if L == "fr" or (i18n.I18N / f"{L}.json").exists()]
+ALTS = [(L, i18n.HREFLANG[L]) for L in LIVE] + [("fr", "x-default")]
+LEGAL = {"cgv.html", "mentions-legales.html", "confidentialite.html", "livraison-retours.html"}
+
+def lang_url(lang, rel):
+    rel = re.sub(r"\.html$", "", re.sub(r"(^|/)index\.html$", r"\1", rel))
+    return f"{SITE}/" + ("" if lang == "fr" else lang + "/") + rel
+
+def langsel(lang, rel):
+    if rel == "404.html":
+        rel = "index.html"
+    path = lambda L: lang_url(L, rel)[len(SITE):]
+    items = "".join(f'<li><a href="{path(L)}" hreflang="{i18n.HREFLANG[L]}" lang="{i18n.HREFLANG[L]}"{" aria-current=true" if L == lang else ""}>'
+                    f'<img src="/img/flags/{L}.svg" alt="" width="24" height="16"><span>{i18n.NAME[L]}</span></a></li>' for L in LIVE)
+    return (f'<div class="lang"><button class="icon-btn lang-btn" id="langBtn" type="button" aria-haspopup="true" aria-expanded="false" '
+            f'aria-controls="langMenu" aria-label="Langue · Language : {i18n.NAME[lang]}" title="{i18n.NAME[lang]}">'
+            f'<img src="/img/flags/{lang}.svg" alt="" width="24" height="16"></button><ul class="lang-menu" id="langMenu" hidden>{items}</ul></div>')
+
+def localise():
+    fr_pages = [f for f in sorted(DIST.rglob("*.html")) if f.relative_to(DIST).parts[0] not in (*i18n.CODES, "outils")]
+    js = i18n.js_keys()
+    src = {f.relative_to(DIST).as_posix(): f.read_text() for f in fr_pages}
+    seen, report = set(), {}
+    for lang in LIVE:
+        T = i18n.Tr(lang)
+        if lang != "fr":
+            names = {p["slug"]: T.get(p["name"], "noms") for p in avail}
+            names = {k: v for k, v in names.items() if v}
+            jsd = {k: re.match(r"^\s*", k).group(0) + v + re.search(r"\s*$", k).group(0)
+                   for k, v in ((k, T.get(k, "scripts")) for k in js) if v}
+            head = ("<script>window.GOR_T=" + json.dumps(jsd, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+                    + ";window.GOR_NAMES=" + json.dumps(names, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/") + "</script>")
+        for rel, doc in src.items():
+            if lang == "fr":
+                T.page(doc, rel)  # relève les morceaux à traduire
+            else:
+                doc = i18n.relocate(T.page(doc, rel))
+                doc = re.sub(r'<html lang="fr" data-root="(?!/)', f'<html lang="{i18n.HREFLANG[lang]}" data-root="../', doc)
+                doc = doc.replace('<html lang="fr"', f'<html lang="{i18n.HREFLANG[lang]}"')
+                doc = re.sub(r'(rel="canonical" href="|property="og:url" content=")' + re.escape(SITE) + "/", rf"\g<1>{SITE}/{lang}/", doc)
+                doc = doc.replace('content="fr_FR"', f'content="{i18n.LOCALE[lang]}"')
+                doc = re.sub(r'(<script type="application/ld\+json">.*?</script>)',
+                             lambda m: re.sub(r'"' + re.escape(SITE) + r'/(?!img/|assets/)', f'"{SITE}/{lang}/', m.group(1))
+                             .replace('"inLanguage": "fr-FR"', f'"inLanguage": "{i18n.HREFLANG[lang]}"'), doc, flags=re.S)
+                doc = doc.replace("<!--I18NJS-->", head)
+                if rel in LEGAL:
+                    note = T.get("Traduction fournie à titre d'information : seule la version française de ce document fait foi.", rel) or ""
+                    doc = doc.replace("<main>\n", f'<main>\n<p class="tr-note">{note}</p>\n', 1) if note else doc
+            alts = "" if rel == "404.html" else "".join(f'<link rel="alternate" hreflang="{h}" href="{lang_url(L, rel)}">' for L, h in ALTS) + "\n"
+            doc = doc.replace("<!--HREFLANG-->", alts).replace("<!--I18NJS-->", "").replace("<!--LANGSEL-->", langsel(lang, rel))
+            out = DIST / rel if lang == "fr" else DIST / lang / rel
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(doc)
+        if lang == "fr":
+            seen = T.seen | set(js) | {"Traduction fournie à titre d'information : seule la version française de ce document fait foi."}
+        else:
+            report[lang] = len(T.missing)
+    i18n.I18N.mkdir(exist_ok=True)
+    (i18n.I18N / ".cles.json").write_text(json.dumps(sorted(seen), ensure_ascii=False, indent=0))
+    if any(report.values()):
+        print("Traductions manquantes (restées en français) : " + ", ".join(f"{k} {v}" for k, v in report.items())
+              + " — voir python3 tools/i18n.py manquants <langue>")
+
 def main():
     if DIST.exists():
         shutil.rmtree(DIST)
@@ -677,11 +746,13 @@ def main():
     today = date.today().isoformat()
     urls = [(clean(x), []) for x in ("index.html", "boutique.html", "tarifs.html", "histoire.html", "livraison-retours.html")]
     urls += [(clean(f"produit/{p['slug']}.html"), [f"{SITE}/{i['file']}" for i in p.get("images", [])][:5]) for p in avail]
+    urls = [(u, ims, rel) for (u, ims), rel in zip(urls, [*(x for x in ("index.html", "boutique.html", "tarifs.html", "histoire.html", "livraison-retours.html")), *(f"produit/{p['slug']}.html" for p in avail)])]
     (DIST / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
-                                      'xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n'
-                                      + "".join(f"<url><loc>{u}</loc><lastmod>{today}</lastmod>"
+                                      'xmlns:image="http://www.google.com/schemas/sitemap-image/1.1" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n'
+                                      + "".join(f"<url><loc>{lang_url(L, rel)}</loc><lastmod>{today}</lastmod>"
+                                                + "".join(f'<xhtml:link rel="alternate" hreflang="{h}" href="{lang_url(K, rel)}"/>' for K, h in ALTS)
                                                 + "".join(f"<image:image><image:loc>{html.escape(i)}</image:loc></image:image>" for i in ims)
-                                                + "</url>\n" for u, ims in urls) + "</urlset>\n")
+                                                + "</url>\n" for u, ims, rel in urls for L in LIVE) + "</urlset>\n")
     # Flux produits pour Google Merchant Center (fiches gratuites de l'onglet Shopping) :
     # https://gemsofrod.com/google-produits.xml, refait à chaque mise en ligne, pièces disponibles seulement.
     x = html.escape
@@ -731,6 +802,7 @@ def main():
     # redirigées pour de bon vers la fiche du nouveau site, le reste vers la boutique.
     (DIST / "_redirects").write_text("".join(f"/product/{p['slug']} /produit/{p['slug']} 301\n" for p in CAT)
                                      + "/product/* /boutique 301\n")
+    localise()
     # Liens internes vers l'adresse finale (sans « .html ») : plus de redirection à chaque clic ni pour Google.
     for f in DIST.rglob("*.html"):
         if f.parts[-2] == "outils":

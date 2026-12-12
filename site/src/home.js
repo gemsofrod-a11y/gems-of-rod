@@ -106,7 +106,7 @@ if (matchMedia('(hover: hover)').matches) {
 /* chiffres qui défilent + blocs qui apparaissent */
 const count = el => {
   const to = +el.dataset.n, d = +el.dataset.d, sm = el.querySelector('small').outerHTML, t0 = performance.now(), dur = 1600;
-  const fmt = v => v.toLocaleString('fr-FR', {minimumFractionDigits: d, maximumFractionDigits: d});
+  const fmt = v => v.toLocaleString(document.documentElement.lang || 'fr', {minimumFractionDigits: d, maximumFractionDigits: d});
   const step = now => { const t = clamp((now - t0) / dur); el.innerHTML = fmt(to * (1 - Math.pow(1 - t, 4))) + sm; if (t < 1) requestAnimationFrame(step); };
   if (reduce) el.innerHTML = fmt(to) + sm; else requestAnimationFrame(step);
 };
