@@ -61,6 +61,13 @@ nav.main a:hover::after,nav.main a[aria-current]::after{transform:scaleX(1)}
 .btn.solid:hover{filter:brightness(1.06)}
 .btn.sm{min-height:44px;padding:0 18px;font-size:14.5px}
 .btn.wide{width:100%}
+.add.ico{position:relative;z-index:2;flex:none;display:inline-grid;place-items:center;width:46px;height:46px;padding:0;border:1px solid var(--gold);border-radius:50%;background:transparent;color:var(--gold2);cursor:pointer;transition:background-color .35s,color .35s,transform .15s}
+.add.ico svg{width:21px;height:21px}.add.ico .ck{display:none}
+.add.ico:hover{background:#d9b6731f}.add.ico:active{transform:scale(.92)}
+.add.ico.done{background:linear-gradient(135deg,#f1dca6,#d9b673 55%,#b8934f);color:#24080f;border-color:transparent}
+.add.ico.done .pl{display:none}.add.ico.done .ck{display:inline}
+.add.ico:disabled{opacity:.35;cursor:default}
+.card .row{flex-wrap:nowrap}
 .btn.done{border-color:var(--rose);color:var(--rose);background:transparent}
 .btn:focus-visible,.icon-btn:focus-visible,.chip:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--gold2);outline-offset:3px}
 .ripple{position:absolute;border-radius:50%;background:#ffe9b866;transform:scale(0);animation:rp .7s ease-out forwards;pointer-events:none;z-index:-1}

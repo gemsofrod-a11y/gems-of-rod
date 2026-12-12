@@ -88,6 +88,7 @@ def img(p, i=0):
     return p["images"][min(i, len(p["images"]) - 1)]["file"]
 
 ICON = {
+ "bagplus": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/><path class="pl" d="M12 11.5v5M9.5 14h5"/><path class="ck" d="M9.3 14.2l1.9 1.9 3.6-3.8"/></svg>',
  "cart": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>',
  "menu": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 8h16M4 16h16"/></svg>',
  "close": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="m6 6 12 12M18 6 6 18"/></svg>',
@@ -179,8 +180,8 @@ def card(p, r, lazy=True):
     return f"""<article class="card" data-cat="{key}" data-price="{p['price']}" data-name="{e(p['name'])}">
 <div class="pic"><img src="{r}{e(img(p))}" alt="{e(p['name'])}"{' loading="lazy"' if lazy else ''}>{second}{UNIQUE if unique(p) else ''}</div>
 <div class="cb"><h3><a href="{r}produit/{p['slug']}.html">{e(p['name'])}</a></h3><p class="meta">{e(card_meta(p))}</p>
-<p class="qty" data-qty="{p['slug']}">{qty_txt(qty(p))}</p>
-<div class="row"><span class="price">{eur(p['price'])}</span><button class="btn sm add" data-slug="{p['slug']}">Ajouter au panier</button></div></div>
+{'' if unique(p) else f'<p class="qty" data-qty="{p["slug"]}">{qty_txt(qty(p))}</p>'}
+<div class="row"><span class="price">{eur(p['price'])}</span><button class="add ico" data-slug="{p['slug']}" aria-label="Ajouter au panier" title="Ajouter au panier">{ICON["bagplus"]}</button></div></div>
 </article>"""
 
 def short(p):
@@ -224,7 +225,7 @@ def home():
         s = peek_img.get(k)
         pic = BY[s] if s in BY and BY[s]["available"] and catkey(BY[s])[0] == k else next(p for p in avail if catkey(p)[0] == k)
         univ.append((k, l, n, pic))
-    rows = "".join(f'<a class="x-c" href="boutique.html#{k}"><span class="x-n">{i + 1:02d}</span><span>{l}</span><span class="x-n">{n}</span></a>' for i, (k, l, n, _) in enumerate(univ))
+    rows = "".join(f'<a class="x-c" href="boutique.html#{k}"><span>{l}</span><span class="x-n">{n}</span></a>' for k, l, n, _ in univ)
     peeks = "".join(f'<img src="{e(img(p))}" alt="" loading="lazy">' for _, _, _, p in univ)
     # 4. chiffres (la grande aigue-marine seulement tant qu'elle est en vente)
     big = BY.get("l-eclat-des-profondeurs-aigue-marine-de-22-48-carats")

@@ -27,7 +27,7 @@ function drawCart() {
   if (!list) return;
   list.innerHTML = cart.length ? cart.map(line).join('') : '<p class="empty">' + tr('Votre panier est vide.') + '</p>';
   $('#total').textContent = eur.format(cart.filter(s => !sold.has(s)).reduce((a, s) => a + CAT[s].price, 0));
-  $$('.add').forEach(b => { if (sold.has(b.dataset.slug)) return; const inCart = cart.includes(b.dataset.slug); b.classList.toggle('done', inCart); b.textContent = inCart ? tr('Dans le panier') : (b.dataset.label || tr('Ajouter au panier')); });
+  $$('.add').forEach(b => { if (sold.has(b.dataset.slug)) return; const inCart = cart.includes(b.dataset.slug); b.classList.toggle('done', inCart); const t = inCart ? tr('Dans le panier') : (b.dataset.label || tr('Ajouter au panier')); if (b.classList.contains('ico')) { b.setAttribute('aria-label', t); b.title = t; } else b.textContent = t; });
 }
 function openCart(on) {
   $('#cart').classList.toggle('on', on); $('#veil').classList.toggle('on', on);
@@ -100,7 +100,7 @@ if (nl) nl.addEventListener('submit', async e => {
 /* pièces déjà vendues en ligne */
 function markSold(slugs) {
   slugs.forEach(s => sold.add(s));
-  $$('.card').forEach(c => { const b = c.querySelector('.add'); if (b && sold.has(b.dataset.slug)) { c.classList.add('sold'); b.disabled = true; b.textContent = tr('Vendue'); } });
+  $$('.card').forEach(c => { const b = c.querySelector('.add'); if (b && sold.has(b.dataset.slug)) { c.classList.add('sold'); b.disabled = true; if (b.classList.contains('ico')) { b.setAttribute('aria-label', tr('Vendue')); b.title = tr('Vendue'); } else b.textContent = tr('Vendue'); } });
   $$('.info .add').forEach(b => { if (sold.has(b.dataset.slug)) { b.disabled = true; b.textContent = tr('Cette pièce est vendue'); const st = $('.info .stock'); if (st) { st.textContent = tr('Vendue'); st.classList.add('gone'); } } });
   $$('[data-qty]').forEach(q => { if (sold.has(q.dataset.qty)) { q.textContent = tr('Épuisé'); q.classList.add('gone'); } });
   drawCart(); drawSummary();
