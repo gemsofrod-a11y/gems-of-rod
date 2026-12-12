@@ -616,7 +616,7 @@ OFFER_TERMS = {
     "hasMerchantReturnPolicy": {"@type": "MerchantReturnPolicy", "applicableCountry": "FR",
                                 "returnPolicyCategory": "https://schema.org/MerchantReturnFiniteReturnWindow", "merchantReturnDays": 14,
                                 "returnMethod": "https://schema.org/ReturnByMail",
-                                "returnFees": "https://schema.org/ReturnShippingFees" if MAISON.get("retour_frais") == "client" else "https://schema.org/FreeReturn"}}
+                                "returnFees": "https://schema.org/ReturnFeesCustomerResponsibility" if MAISON.get("retour_frais") == "client" else "https://schema.org/FreeReturn"}}
 if _fr.get("prix") is not None:
     OFFER_TERMS["shippingDetails"] = {"@type": "OfferShippingDetails",
         "shippingRate": {"@type": "MonetaryAmount", "value": f"{_fr['prix']:.2f}", "currency": "EUR"},
