@@ -2,8 +2,12 @@
 // Aucune clé ici : SUMUP_API_KEY, SUMUP_MERCHANT_CODE, RESEND_API_KEY et MAIL_FROM
 // sont des variables du projet Cloudflare, les commandes vivent dans le KV ORDERS.
 import catalogue from '../data/catalogue.json';
+import noms from '../data/noms.json';
 import maison from '../data/maison.json';
 import stock from '../data/stock.json';
+
+// Noms affichés sur le site (data/noms.json) : les mêmes dans les emails de commande.
+for (const p of catalogue.products) if (noms[p.slug]) p.name = noms[p.slug];
 
 export { catalogue, maison };
 

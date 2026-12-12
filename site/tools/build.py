@@ -28,6 +28,10 @@ def clean(path):
     path = re.sub(r"(^|/)index\.html$", r"\1", path)
     return f"{SITE}/" + re.sub(r"\.html$", "", path)
 CAT = json.loads((ROOT / "data" / "catalogue.json").read_text())["products"]
+# Noms affichés sur le site (data/noms.json, validés par Sébastien) ; SumUp garde les siens.
+NOMS = json.loads((ROOT / "data" / "noms.json").read_text())
+for _p in CAT:
+    _p["name"] = NOMS.get(_p["slug"], _p["name"])
 MAISON = json.loads((ROOT / "data" / "maison.json").read_text())
 # Stock en ligne : pièce unique (1) sauf les articles listés dans stock.json (ex. loupes).
 STOCK = {k: v for k, v in json.loads((ROOT / "data" / "stock.json").read_text()).items() if isinstance(v, dict)}
@@ -190,7 +194,7 @@ def short(p):
     if sp:
         return f"{sp} {col}".strip() if col and col not in sp.lower() else sp
     n = p["name"].split(":")[-1] if ":" in p["name"] else p["name"]
-    return re.sub(r"\s*[–-]\s.*$|\s+de\s+\d.*$|\s+\d.*$", "", n).strip()
+    return re.sub(r"\s*[–-]\s.*$|\s+de\s+\d.*$|,?\s+\d.*$", "", n).strip().rstrip(",")
 
 LAZY = ' loading="lazy"'
 
