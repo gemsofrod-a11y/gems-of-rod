@@ -18,6 +18,17 @@ def val(m, key, label, sub="legal"):
     return e(v)
 
 
+def mediation(m):
+    """Nom, adresse et lien de saisine du médiateur (champs vides -> « à compléter »)."""
+    L = lambda k, l: val(m, k, l)
+    site = m["legal"].get("mediateur_site")
+    saisine = m["legal"].get("mediateur_saisine") or site
+    lien = (f'<a href="{e(saisine)}" target="_blank" rel="noopener">{e(saisine.replace("https://", ""))}</a>'
+            if saisine else L('mediateur_site', 'Site internet du médiateur'))
+    return (f"{L('mediateur_nom', 'Nom du médiateur de la consommation')}, "
+            f"{L('mediateur_adresse', 'Adresse du médiateur')}, saisine en ligne : {lien}.")
+
+
 def prix_livraison(m):
     z = m.get("livraison", {}).get("FR", {})
     if not isinstance(z.get("prix"), (int, float)):
@@ -51,6 +62,8 @@ TVA : {L('mention_tva', 'Numéro de TVA intracommunautaire ou mention « TVA non
 <h2>Propriété intellectuelle</h2>
 <p>Les textes, photographies, le logo et la marque Gems of Rod sont la propriété de leur éditeur. Toute reproduction, même partielle, sans autorisation écrite est interdite.</p>
 <p>Polices de caractères Cormorant Garamond et Jost, sous licence SIL Open Font License 1.1, servies depuis ce site.</p>
+<h2>Médiation de la consommation</h2>
+<p>Conformément aux articles L612-1 et suivants du Code de la consommation, le client consommateur peut recourir gratuitement au médiateur dont relève Gems of Rod : {mediation(m)}</p>
 <h2>Contact</h2>
 <p>Pour toute question : <a href="mailto:{e(m.get('email', ''))}">{e(m.get('email', ''))}</a>.</p>""")
 
@@ -98,7 +111,8 @@ def cgv(m, updated):
 <p>Les données nécessaires au traitement des commandes sont traitées conformément à la <a href="confidentialite.html">politique de confidentialité</a>.</p>
 
 <h2>Article 10 – Réclamations et médiation</h2>
-<p>Toute réclamation peut être adressée à <a href="mailto:{e(m.get('email', ''))}">{e(m.get('email', ''))}</a>. À défaut de solution amiable, le client peut recourir gratuitement au médiateur de la consommation dont relève Gems of Rod, conformément aux articles L612-1 et suivants du Code de la consommation : {L('mediateur_nom', 'Nom du médiateur de la consommation')}, {L('mediateur_adresse', 'Adresse du médiateur')}, {L('mediateur_site', 'Site internet du médiateur')}.</p>
+<p>Toute réclamation peut être adressée à <a href="mailto:{e(m.get('email', ''))}">{e(m.get('email', ''))}</a>. À défaut de solution amiable, le client peut recourir gratuitement au médiateur de la consommation dont relève Gems of Rod, conformément aux articles L612-1 et suivants du Code de la consommation : {mediation(m)}</p>
+<p>Le médiateur ne peut être saisi qu'après une réclamation écrite adressée au préalable à Gems of Rod, et dans un délai d'un an à compter de cette réclamation.</p>
 
 <h2>Article 11 – Droit applicable</h2>
 <p>Les présentes CGV sont soumises au droit français. En cas de litige, le client consommateur peut saisir la juridiction de son lieu de domicile ou du lieu de livraison.</p>""")

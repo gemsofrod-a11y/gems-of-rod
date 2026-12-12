@@ -45,9 +45,10 @@
   "tva": "",
   "mention_tva": "TVA non applicable, art. 293 B du CGI",
   "directeur_publication": "Sébastien Rodriguez",
-  "mediateur_nom": "",
-  "mediateur_site": "",
-  "mediateur_adresse": "",
+  "mediateur_nom": "CM2C (Centre de la Médiation de la Consommation de Conciliateurs de Justice)",
+  "mediateur_site": "https://www.cm2c.net",
+  "mediateur_saisine": "https://www.cm2c.net/declarer-un-litige.php",
+  "mediateur_adresse": "49 rue de Ponthieu, 75008 Paris",
   "hebergeur": "Cloudflare, Inc., 101 Townsend St, San Francisco, CA 94107, États-Unis (cloudflare.com)"
  },
  "accueil_pieces": [
