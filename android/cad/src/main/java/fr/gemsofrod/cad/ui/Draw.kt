@@ -1,5 +1,6 @@
 package fr.gemsofrod.cad.ui
 
+import fr.gemsofrod.cad.tr
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -112,8 +113,8 @@ internal fun simplify(pts: List<Offset>, eps: Float): List<Offset> {
 
 /** Les formes de base, dans un cadre [-1, 1] (y vers le bas) : (points, fermée). */
 internal val SHAPES = listOf(
-    "ligne" to "Ligne", "arc" to "Arc", "cercle" to "Cercle", "ovale" to "Ovale", "carre" to "Carré", "rectangle" to "Rectangle",
-    "triangle" to "Triangle", "losange" to "Losange", "hexagone" to "Hexagone", "etoile" to "Étoile", "coeur" to "Cœur", "goutte" to "Goutte",
+    "ligne" to tr("Ligne"), "arc" to tr("Arc"), "cercle" to tr("Cercle"), "ovale" to tr("Ovale"), "carre" to tr("Carré"), "rectangle" to tr("Rectangle"),
+    "triangle" to tr("Triangle"), "losange" to tr("Losange"), "hexagone" to tr("Hexagone"), "etoile" to tr("Étoile"), "coeur" to tr("Cœur"), "goutte" to tr("Goutte"),
 )
 
 internal fun shapeNodes(id: String): Pair<List<Node>, Boolean> {
@@ -234,16 +235,16 @@ fun DrawScreen(m: EditorModel, demo: String? = null, onDone: () -> Unit) {
     fun replaceSel(f: (Trace) -> Trace) { if (sel in traces.indices) commit(traces.mapIndexed { i, t -> if (i == sel) f(t) else t }) }
 
     Column(Modifier.fillMaxSize().background(C.bg)) {
-        TopBar("Dessin", "${traces.size} élément(s) · feuille de ${span.toInt()} mm", onBack = { save(); onDone() }) {
+        TopBar(tr("Dessin"), tr("{0} élément(s) · feuille de {1} mm", traces.size, span.toInt()), onBack = { save(); onDone() }) {
             Row {
-                IconBox(Icons.AutoMirrored.Filled.Undo, "Annuler", past.isNotEmpty()) { future.add(traces); traces = past.removeAt(past.size - 1); sel = -1; selNode = -1 }
-                IconBox(Icons.AutoMirrored.Filled.Redo, "Rétablir", future.isNotEmpty()) { past.add(traces); traces = future.removeAt(future.size - 1); sel = -1; selNode = -1 }
-                IconBox(Icons.Filled.DeleteSweep, "Tout effacer", traces.isNotEmpty()) { commit(emptyList()); sel = -1; selNode = -1 }
+                IconBox(Icons.AutoMirrored.Filled.Undo, tr("Annuler"), past.isNotEmpty()) { future.add(traces); traces = past.removeAt(past.size - 1); sel = -1; selNode = -1 }
+                IconBox(Icons.AutoMirrored.Filled.Redo, tr("Rétablir"), future.isNotEmpty()) { past.add(traces); traces = future.removeAt(future.size - 1); sel = -1; selNode = -1 }
+                IconBox(Icons.Filled.DeleteSweep, tr("Tout effacer"), traces.isNotEmpty()) { commit(emptyList()); sel = -1; selNode = -1 }
             }
         }
         // ---- outils ----
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
-            Chips(listOf("main" to "✎ Main levée", "formes" to "◯ Formes", "points" to "• Points / courber"), tool) { tool = it; if (it != "points") { sel = -1; selNode = -1 } }
+            Chips(listOf("main" to tr("✎ Main levée"), "formes" to tr("◯ Formes"), "points" to tr("• Points / courber")), tool) { tool = it; if (it != "points") { sel = -1; selNode = -1 } }
         }
         // ---- feuille ----
         Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).aspectRatio(1f).clip(RoundedCornerShape(14.dp)).background(Color(0xFFF4EFE4))
@@ -355,22 +356,22 @@ fun DrawScreen(m: EditorModel, demo: String? = null, onDone: () -> Unit) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 10.dp)) {
             val selected = traces.getOrNull(sel)
             when (tool) {
-                "main" -> Text("Dessinez au stylet ou au doigt : chaque trait devient un fil de métal. Une forme fermée peut devenir une plaque pleine (« Remplir »). Le trait est ensuite porté par des points, modifiables avec l’outil « Points ».", color = C.text2, fontSize = 12.sp)
+                "main" -> Text(tr("Dessinez au stylet ou au doigt : chaque trait devient un fil de métal. Une forme fermée peut devenir une plaque pleine (« Remplir »). Le trait est ensuite porté par des points, modifiables avec l’outil « Points »."), color = C.text2, fontSize = 12.sp)
                 "formes" -> {
-                    Text("Choisissez une forme puis tirez un cadre sur la feuille (un simple toucher la pose à 10 mm). Cercle, carré, étoile et hexagone restent réguliers.", color = C.text2, fontSize = 12.sp)
-                    Label("Forme"); Chips(SHAPES, shape) { shape = it }
+                    Text(tr("Choisissez une forme puis tirez un cadre sur la feuille (un simple toucher la pose à 10 mm). Cercle, carré, étoile et hexagone restent réguliers."), color = C.text2, fontSize = 12.sp)
+                    Label(tr("Forme")); Chips(SHAPES, shape) { shape = it }
                 }
                 else -> {
-                    Text(if (selected == null) "Touchez un élément pour le choisir. Ses points apparaissent : faites-les glisser. Touchez la courbe entre deux points pour en ajouter un et tirez-le pour courber l’élément."
-                        else "${selected.nodes.size} point(s) · rond = point arrondi, carré = angle. Touchez la courbe pour ajouter un point, puis tirez-le pour courber.", color = C.text2, fontSize = 12.sp)
+                    Text(if (selected == null) tr("Touchez un élément pour le choisir. Ses points apparaissent : faites-les glisser. Touchez la courbe entre deux points pour en ajouter un et tirez-le pour courber l’élément.")
+                        else tr("{0} point(s) · rond = point arrondi, carré = angle. Touchez la courbe pour ajouter un point, puis tirez-le pour courber.", selected.nodes.size), color = C.text2, fontSize = 12.sp)
                     if (selected != null) {
                         val nd = selected.nodes.getOrNull(selNode)
                         Gap(6)
                         Chips(buildList {
-                            if (nd != null) { add("angle" to if (nd.corner) "Rendre arrondi" else "Rendre anguleux"); if (selected.nodes.size > 2) add("suppr" to "Supprimer le point") }
-                            add("fermer" to if (selected.closed) "Ouvrir la forme" else "Fermer la forme")
-                            add("plaque" to if (selected.fill) "Fil seulement" else "Plaque pleine")
-                            add("tout" to "Supprimer l’élément")
+                            if (nd != null) { add("angle" to if (nd.corner) tr("Rendre arrondi") else tr("Rendre anguleux")); if (selected.nodes.size > 2) add("suppr" to tr("Supprimer le point")) }
+                            add("fermer" to if (selected.closed) tr("Ouvrir la forme") else tr("Fermer la forme"))
+                            add("plaque" to if (selected.fill) tr("Fil seulement") else tr("Plaque pleine"))
+                            add("tout" to tr("Supprimer l’élément"))
                         }, null) { a ->
                             when (a) {
                                 "angle" -> replaceSel { t -> t.copy(nodes = t.nodes.mapIndexed { j, x -> if (j == selNode) x.copy(corner = !x.corner) else x }) }
@@ -383,16 +384,16 @@ fun DrawScreen(m: EditorModel, demo: String? = null, onDone: () -> Unit) {
                     }
                 }
             }
-            Label("Taille de la feuille"); Chips(listOf("15" to "15 mm", "20" to "20 mm", "30" to "30 mm", "45" to "45 mm", "60" to "60 mm"), span.toInt().toString()) { span = it.toFloat() }
+            Label(tr("Taille de la feuille")); Chips(listOf("15" to tr("15 mm"), "20" to tr("20 mm"), "30" to tr("30 mm"), "45" to tr("45 mm"), "60" to tr("60 mm")), span.toInt().toString()) { span = it.toFloat() }
             if (tool == "points" && selected != null)
-                ValueSlider("Épaisseur de l’élément choisi", selected.w.toDouble(), 0.5..3.0, "mm", step = 0.05) { v -> traces = traces.mapIndexed { i, t -> if (i == sel) t.copy(w = v.toFloat()) else t } }
-            else ValueSlider("Épaisseur du trait", w.toDouble(), 0.5..3.0, "mm", step = 0.05) { w = it.toFloat() }
-            if (tool != "points") Toggle("Remplir la forme (plaque)", fill, "Pour le prochain élément : une forme fermée devient une plaque de métal") { fill = it }
-            Toggle("Symétrie gauche ↔ droite", mirror, "Chaque élément est recopié en miroir de l’autre côté de l’axe doré") { mirror = it }
-            Label("Profil du fil"); Chips(listOf("rond" to "Rond (fil)", "plat" to "Plat (découpé)"), profile) { profile = it }
-            ValueSlider(if (profile == "plat") "Épaisseur du métal" else "Épaisseur des plaques", thick, 0.5..3.0, "mm", step = 0.05) { thick = it }
+                ValueSlider(tr("Épaisseur de l’élément choisi"), selected.w.toDouble(), 0.5..3.0, "mm", step = 0.05) { v -> traces = traces.mapIndexed { i, t -> if (i == sel) t.copy(w = v.toFloat()) else t } }
+            else ValueSlider(tr("Épaisseur du trait"), w.toDouble(), 0.5..3.0, "mm", step = 0.05) { w = it.toFloat() }
+            if (tool != "points") Toggle(tr("Remplir la forme (plaque)"), fill, tr("Pour le prochain élément : une forme fermée devient une plaque de métal")) { fill = it }
+            Toggle(tr("Symétrie gauche ↔ droite"), mirror, tr("Chaque élément est recopié en miroir de l’autre côté de l’axe doré")) { mirror = it }
+            Label(tr("Profil du fil")); Chips(listOf("rond" to tr("Rond (fil)"), "plat" to tr("Plat (découpé)")), profile) { profile = it }
+            ValueSlider(if (profile == "plat") tr("Épaisseur du métal") else tr("Épaisseur des plaques"), thick, 0.5..3.0, "mm", step = 0.05) { thick = it }
             Gap(10)
-            GoldButton("Créer le métal", enabled = traces.isNotEmpty()) { save(); onDone() }
+            GoldButton(tr("Créer le métal"), enabled = traces.isNotEmpty()) { save(); onDone() }
         }
     }
 }
@@ -422,23 +423,23 @@ private fun IconBox(icon: androidx.compose.ui.graphics.vector.ImageVector, label
 internal fun DrawingPanel(m: EditorModel, onRedraw: () -> Unit) {
     val d = m.ring.json().optJSONObject("drawing") ?: JSONObject()
     fun set(key: String, v: Any?) = m.edit(m.ring.with("drawing", JSONObject(d.toString()).put(key, v)))
-    Text("${d.optJSONArray("strokes")?.length() ?: 0} trait(s). Les traits qui ne se touchent pas apparaissent en rouge : ils doivent se croiser pour former une seule pièce.", color = C.text2, fontSize = 12.sp)
-    Gap(8); GoldButton("Modifier le dessin", onClick = onRedraw)
-    Label("Profil du fil"); Chips(listOf("rond" to "Rond (fil)", "plat" to "Plat (découpé)"), d.optString("profile", "rond")) { set("profile", it) }
-    ValueSlider("Épaisseur", d.optDouble("thick", 1.0), 0.5..3.0, "mm", step = 0.05) { set("thick", it) }
-    Toggle("Symétrie gauche ↔ droite", d.optBoolean("mirror"), null) { set("mirror", it) }
+    Text(tr("{0} trait(s). Les traits qui ne se touchent pas apparaissent en rouge : ils doivent se croiser pour former une seule pièce.", d.optJSONArray("strokes")?.length() ?: 0), color = C.text2, fontSize = 12.sp)
+    Gap(8); GoldButton(tr("Modifier le dessin"), onClick = onRedraw)
+    Label(tr("Profil du fil")); Chips(listOf("rond" to tr("Rond (fil)"), "plat" to tr("Plat (découpé)")), d.optString("profile", "rond")) { set("profile", it) }
+    ValueSlider(tr("Épaisseur"), d.optDouble("thick", 1.0), 0.5..3.0, "mm", step = 0.05) { set("thick", it) }
+    Toggle(tr("Symétrie gauche ↔ droite"), d.optBoolean("mirror"), null) { set("mirror", it) }
 }
 
 /** Étape 2 : ce que devient le dessin — pendentif (bélière), puce, broche ou motif seul. */
 @Composable
 internal fun AttachPanel(m: EditorModel) {
     val d = m.ring.json().optJSONObject("drawing") ?: JSONObject(); val use = d.optString("use", "pendentif")
-    Label("Le dessin devient")
-    Chips(listOf("pendentif" to "Pendentif", "puce" to "Boucle (puce)", "broche" to "Broche", "aucune" to "Motif seul"), use) { m.edit(m.ring.with("drawing", JSONObject(d.toString()).put("use", it))) }
+    Label(tr("Le dessin devient"))
+    Chips(listOf("pendentif" to tr("Pendentif"), "puce" to tr("Boucle (puce)"), "broche" to tr("Broche"), "aucune" to tr("Motif seul")), use) { m.edit(m.ring.with("drawing", JSONObject(d.toString()).put("use", it))) }
     when (use) {
         "pendentif" -> { Gap(6); BailPanel(m) }
-        "puce" -> Text("Tige Ø 0,8 × 11 mm sur une pastille soudée au dos ; la poussette est un apprêt du commerce. Une paire : poids et chiffrage à doubler.", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
-        "broche" -> Text("Barrette au dos : deux pastilles soudées et l’épingle. Le fermoir est un apprêt du commerce.", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
-        else -> Text("Le dessin reste un motif seul (à souder sur une autre pièce, ou à imprimer tel quel).", color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+        "puce" -> Text(tr("Tige Ø 0,8 × 11 mm sur une pastille soudée au dos ; la poussette est un apprêt du commerce. Une paire : poids et chiffrage à doubler."), color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+        "broche" -> Text(tr("Barrette au dos : deux pastilles soudées et l’épingle. Le fermoir est un apprêt du commerce."), color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+        else -> Text(tr("Le dessin reste un motif seul (à souder sur une autre pièce, ou à imprimer tel quel)."), color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
     }
 }

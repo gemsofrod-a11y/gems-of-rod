@@ -48,7 +48,7 @@ class Ring(private val o: JSONObject = JSONObject()) {
     val mode: String get() = str("mode", "bague")
     /** Bijou (lot 4) : bague, jonc, créole ou pendentif ; jonc et créole se dessinent en création libre. */
     val jewel: String get() = str("jewel", "bague")
-    val stageNames: List<String> get() = when (jewel) { "collier" -> if (at("necklace.mode") == "libre") listOf("Chaîne", "Éléments", "Finitions") else listOf("Rangs de perles", "Festons et pampilles", "Pièce centrale et éléments"); "pendentif" -> listOf("Chaton", "Bélière", "Décor"); "dessin" -> listOf("Dessin", "Attache", "Décor"); "boucle" -> listOf("Chaton", "Attache", "Décor"); else -> stageNames(mode) }
+    val stageNames: List<String> get() = when (jewel) { "collier" -> if (at("necklace.mode") == "libre") listOf(tr("Chaîne"), tr("Éléments"), tr("Finitions")) else listOf(tr("Rangs de perles"), tr("Festons et pampilles"), tr("Pièce centrale et éléments")); "pendentif" -> listOf(tr("Chaton"), tr("Bélière"), tr("Décor")); "dessin" -> listOf(tr("Dessin"), tr("Attache"), tr("Décor")); "boucle" -> listOf(tr("Chaton"), tr("Attache"), tr("Décor")); else -> stageNames(mode) }
 
     /**
      * Taille selon le bijou (demande de Sébastien, 01/12/2026 : pas de « tour de doigt » sur un pendentif) :
@@ -56,14 +56,14 @@ class Ring(private val o: JSONObject = JSONObject()) {
      * (libellé, valeur longue, valeur courte)
      */
     val sizeInfo: Triple<String, String, String>? get() {
-        fun f(v: Double, d: Int = 1) = String.format(java.util.Locale.FRANCE, "%.${d}f", v)
+        fun f(v: Double, d: Int = 1) = String.format(fr.gemsofrod.cad.I18n.locale, "%.${d}f", v)
         val size = num("size", 54.0); val d = num("innerD", 60.0)
         return when (jewel) {
             "pendentif", "boucle", "dessin" -> null
-            "collier" -> (at("necklace.rows") as? JSONArray)?.optJSONObject(0)?.optInt("length", 420)?.let { Triple("Longueur", "$it mm, fermoir compris", "$it mm") }
-            "jonc" -> Triple("Diamètre intérieur", "${f(d)} mm (tour de poignet ≈ ${f(d * PI, 0)} mm)", "Ø int. ${f(d)} mm")
-            "creole" -> Triple("Diamètre intérieur", "${f(d)} mm (une paire)", "Ø int. ${f(d)} mm")
-            else -> Triple("Tour de doigt", "${f(size)} (Ø intérieur ${f(RingSizes.diameterMm(size), 2)} mm · US ${RingSizes.usLabel(size)} · UK ${RingSizes.uk(size)})", "tour de doigt ${f(size)}")
+            "collier" -> (at("necklace.rows") as? JSONArray)?.optJSONObject(0)?.optInt("length", 420)?.let { Triple(tr("Longueur"), tr("{0} mm, fermoir compris", it), tr("{0} mm", it)) }
+            "jonc" -> Triple(tr("Diamètre intérieur"), tr("{0} mm (tour de poignet ≈ {1} mm)", f(d), f(d * PI, 0)), tr("Ø int. {0} mm", f(d)))
+            "creole" -> Triple(tr("Diamètre intérieur"), tr("{0} mm (une paire)", f(d)), tr("Ø int. {0} mm", f(d)))
+            else -> Triple(tr("Tour de doigt"), tr("{0} (Ø intérieur {1} mm · US {2} · UK {3})", f(size), f(RingSizes.diameterMm(size), 2), RingSizes.usLabel(size), RingSizes.uk(size)), tr("tour de doigt {0}", f(size)))
         }
     }
 
@@ -93,16 +93,16 @@ class Ring(private val o: JSONObject = JSONObject()) {
         val TEMPLATES: List<Triple<String, String, Ring>> by lazy {
             val d = default()
             listOf(
-                Triple("solitaire", "Solitaire", d.with("halo", 0).with("pave", false).with("shankStyle", "effile")),
-                Triple("halo", "Halo", d.with("shankStyle", "effile").with("pave", false)),
-                Triple("halo-pave", "Halo pavé", d.with("shankStyle", "effile")),
-                Triple("corps-fendu", "Corps fendu", d),
-                Triple("double-halo", "Double halo", d.with("halo", 2).with("metal", "gris")),
-                Triple("trilogie", "Trilogie", d.with("shankStyle", "effile").with("halo", 0).with("pave", false)
-                    .withSides(listOf(side(-0.5, 4.0, "Chaton gauche"), side(0.5, 4.0, "Chaton droit")))),
-                Triple("toi-et-moi", "Toi et moi", d.with("shankStyle", "toi-et-moi").with("gem2", "saphir").with("cut", "poire")),
-                Triple("saphir-cathedrale", "Saphir cathédrale", d.with("metal", "platine").with("gem", "saphir").with("cut", "coussin").with("center", 7.0).with("shankStyle", "cathedrale")),
-                Triple("emeraude", "Émeraude", d.with("gem", "emeraude").with("cut", "emeraude").with("halo", 0).with("setting", "griffes-doubles").with("shankStyle", "effile").with("accent", "rail")),
+                Triple("solitaire", tr("Solitaire"), d.with("halo", 0).with("pave", false).with("shankStyle", "effile")),
+                Triple("halo", tr("Halo"), d.with("shankStyle", "effile").with("pave", false)),
+                Triple("halo-pave", tr("Halo pavé"), d.with("shankStyle", "effile")),
+                Triple("corps-fendu", tr("Corps fendu"), d),
+                Triple("double-halo", tr("Double halo"), d.with("halo", 2).with("metal", "gris")),
+                Triple("trilogie", tr("Trilogie"), d.with("shankStyle", "effile").with("halo", 0).with("pave", false)
+                    .withSides(listOf(side(-0.5, 4.0, tr("Chaton gauche")), side(0.5, 4.0, tr("Chaton droit"))))),
+                Triple("toi-et-moi", tr("Toi et moi"), d.with("shankStyle", "toi-et-moi").with("gem2", "saphir").with("cut", "poire")),
+                Triple("saphir-cathedrale", tr("Saphir cathédrale"), d.with("metal", "platine").with("gem", "saphir").with("cut", "coussin").with("center", 7.0).with("shankStyle", "cathedrale")),
+                Triple("emeraude", tr("Émeraude"), d.with("gem", "emeraude").with("cut", "emeraude").with("halo", 0).with("setting", "griffes-doubles").with("shankStyle", "effile").with("accent", "rail")),
             )
         }
 
@@ -114,9 +114,9 @@ class Ring(private val o: JSONObject = JSONObject()) {
         fun free() = default().with("mode", "libre").with("shankStyle", "effile").with("halo", 0).with("pave", false).withElements(emptyList())
         fun element(type: String, th: Double, label: String): JSONObject = JSONObject().put("type", type).put("th", th).put("label", label)
         fun stageNames(mode: String) = when (mode) {
-            "chevaliere" -> listOf("Plateau", "Corps", "Gravure et décor")
-            "libre" -> listOf("Corps", "Éléments", "Pierres de décoration")
-            else -> listOf("Chaton", "Corps", "Pierres de décoration")
+            "chevaliere" -> listOf(tr("Plateau"), tr("Corps"), tr("Gravure et décor"))
+            "libre" -> listOf(tr("Corps"), tr("Éléments"), tr("Pierres de décoration"))
+            else -> listOf(tr("Chaton"), tr("Corps"), tr("Pierres de décoration"))
         }
 
         /** « Créer de A à Z » : section à part sur l'écran Projets (vignettes assets/thumbs/templates). */
@@ -146,8 +146,8 @@ class Ring(private val o: JSONObject = JSONObject()) {
         fun necklaceFree() = Ring(JSONObject().put("jewel", "collier").put("metal", "acier-dore").put("necklace", JSONObject("""{"mode":"libre",
             "rows":[{"type":"chaine","length":450,"front":0.6,"chain":"forcat","pattern":[{"gem":"perle","d":6,"shape":"ronde"}]}],
             "swags":{"count":0},"dangles":{"count":0},"focal":{"type":"aucun"},"deco":{"type":"aucun"},"clasp":{"ext":50},"bust":true,"items":[]}""")))
-        val CREATIONS: List<Triple<String, String, Ring>> by lazy { listOf(Triple("libre", "Création libre", free()), Triple("chevaliere", "Chevalière", signet()),
-            Triple("pendentif", "Pendentif", pendant()), Triple("jonc", "Jonc ou bracelet", bangle()), Triple("creole", "Créole (boucle)", hoop()), Triple("boucle", "Boucles d’oreilles", earring()), Triple("dessin", "Dessin", drawing()), Triple("collier", "Collier", necklace()), Triple("collier-libre", "Collier libre", necklaceFree())) }
+        val CREATIONS: List<Triple<String, String, Ring>> by lazy { listOf(Triple("libre", tr("Création libre"), free()), Triple("chevaliere", tr("Chevalière"), signet()),
+            Triple("pendentif", tr("Pendentif"), pendant()), Triple("jonc", tr("Jonc ou bracelet"), bangle()), Triple("creole", tr("Créole (boucle)"), hoop()), Triple("boucle", tr("Boucles d’oreilles"), earring()), Triple("dessin", tr("Dessin"), drawing()), Triple("collier", tr("Collier"), necklace()), Triple("collier-libre", tr("Collier libre"), necklaceFree())) }
 
         fun side(th: Double, d: Double, label: String): JSONObject = JSONObject().put("th", th).put("d", d).put("label", label).put("cut", "rond")
     }
@@ -183,7 +183,7 @@ data class Project(
 
     companion object {
         fun fromJson(o: JSONObject) = Project(
-            id = o.getString("id"), name = o.optString("name", "Sans nom"), client = o.optString("client"),
+            id = o.getString("id"), name = o.optString("name", tr("Sans nom")), client = o.optString("client"),
             ring = Ring(o.optJSONObject("ring") ?: Ring.default().json()).upgraded(), stage = o.optInt("stage", 1),
             ready = o.optBoolean("ready"), updatedAt = o.optLong("updatedAt"),
         )
@@ -234,7 +234,7 @@ data class Tariffs(
     /** Date du relevé, affichée sous le chiffrage (« cours du … »). */
     val date: String = "",
     /** Nom affiché sous le chiffrage (« Mes tarifs », « Grille tarifaire Gems of Rod »…). */
-    val label: String = "Mes tarifs",
+    val label: String = tr("Mes tarifs"),
 ) {
     val isEmpty get() = listOf(gold18, platine, palladium, argent, prongSmall, prongMid, prongLarge, bezelSmall, bezelLarge, labour, centerPerCt, accentPerCt, accentSetting, bead, neckMounting).all { it == null }
 
@@ -252,7 +252,7 @@ data class Tariffs(
             fun d(k: String) = if (o.has(k) && !o.isNull(k)) o.optDouble(k).takeIf { !it.isNaN() } else null
             return Tariffs(d("gold18"), d("platine"), d("palladium"), d("argent"), d("prongSmall"), d("prongMid"), d("prongLarge"),
                 d("bezelSmall"), d("bezelLarge"), d("labour"), d("centerPerCt"), d("accentPerCt"), d("accentSetting"), d("bead"), d("neckMounting"),
-                o.optInt("depositPercent", 30), o.optInt("validityDays", 15), o.optString("date", ""), o.optString("label", "Mes tarifs"))
+                o.optInt("depositPercent", 30), o.optInt("validityDays", 15), o.optString("date", ""), o.optString("label", tr("Mes tarifs")))
         }
     }
 }
