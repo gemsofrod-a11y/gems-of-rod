@@ -1,0 +1,142 @@
+# Site gemsofrod.com — boutique en ligne Gems of Rod
+
+Site statique sur mesure (thème « Rubis nuit », bordeaux et or) qui remplacera
+la boutique en ligne SumUp sur `gemsofrod.com`. Aucune dépendance à installer
+pour le construire : Python 3 suffit (Pillow seulement pour l'import des photos).
+
+## Commandes
+
+```bash
+python3 site/tools/import_sumup.py   # reprend catalogue + photos depuis gemsofrod.com (SumUp)
+python3 site/tools/build.py          # génère le site dans site/dist/
+```
+
+- `data/catalogue.json` : les 34 articles repris de SumUp (nom, prix, catégorie,
+  textes, fiche technique, photos). Régénéré par l'import, ne pas éditer à la main.
+- `data/maison.json` : réglages de la maison (conditions affichées, pièces mises
+  en avant sur l'accueil, durée de validité des devis, acompte, liens) et l'email de contact
+  officiel affiché sur le site.
+- `public/` : photos produits (WebP, 640 × 480 comme chez SumUp), logo détouré,
+  photos de la maison. Copié tel quel dans `dist/`.
+- `src/site.css`, `src/site.js` : styles et script (panier, menu, filtres,
+  galerie), sans bibliothèque.
+
+- `tools/pages.py` : pages commande, merci et pages légales (mentions légales,
+  CGV, livraison et retours, confidentialité). Une information légale absente de
+  `maison.json` (`legal`, `livraison`, `expedition_sous_jours_ouvres`) s'affiche
+  surlignée « à compléter » et le build en donne la liste : rien n'est inventé.
+- `public/fonts/` : Cormorant Garamond et Jost hébergées sur le site (licence OFL),
+  aucun appel à Google Fonts.
+
+## Accueil immersif
+
+Page d'accueil animée au défilement (validée par Sébastien le 10/12/2026) : logo en ouverture sur
+la photo du grenat (`public/img/maison/hero.webp`), manifeste qui s'allume mot à mot, chiffres,
+« Nos pièces » 01/06 (fondu d'une photo à l'autre), atelier, portrait, sur mesure, univers et vitrine
+horizontale. Styles `src/home.css`, script `src/home.js` (classes préfixées `x-` pour ne pas croiser
+`site.css`), contenu généré par `home()` dans `tools/build.py` : le texte reste lisible sans
+JavaScript. Les pièces et la vitrine se choisissent dans `data/maison.json` (`accueil_pieces` :
+slug, titre court, détail ; `accueil_vitrine` : slug, titre court) ; une pièce vendue disparaît
+d'elle-même à la reconstruction. Animations coupées si le visiteur a demandé moins de mouvement.
+
+## Paiement et commandes (Cloudflare Pages Functions)
+
+- `functions/api/checkout.js` : recalcule le prix depuis le catalogue (jamais celui
+  du navigateur), refuse une pièce déjà vendue ou un pays sans frais de port, crée
+  un paiement SumUp hébergé (Hosted Checkout) et renvoie le client vers SumUp.
+- `functions/api/sumup-webhook.js` : SumUp prévient du paiement ; le statut est
+  relu chez SumUp avant d'être cru. Pièce marquée vendue, emails envoyés une fois.
+- Stock : chaque article est une pièce unique, sauf ceux listés dans
+  `data/stock.json` (quantité disponible en ligne + date « depuis »). Chaque vente
+  en ligne décompte une unité ; l'article s'affiche « Vendue » une fois épuisé.
+  Réassort : nouvelle quantité et nouvelle date (le compteur repart de zéro).
+- Pièce vendue : jamais retirée du site, affichée « Vendue » (boutique, fiche,
+  panier). Plusieurs clients peuvent ouvrir le paiement d'une même pièce ; dès que
+  l'un paie, les paiements des autres sont annulés chez SumUp (rien débité) et
+  leur page affiche « vendue avant votre paiement ». Si deux paiements passent à
+  la même seconde, le second est marqué « à rembourser » (email à la maison et
+  excuses au client) : le remboursement se fait à la main depuis SumUp.
+- `functions/api/commande.js` : statut d'une commande pour la page merci (sans
+  donnée personnelle). `vendus.js` : pièces vendues. `lettre.js` : inscription à
+  la lettre avec consentement (gardée dans KV, puis ajoutée à la liste Brevo).
+- `lib/shop.js` : outils communs et emails (Resend, facultatif).
+
+Réglages Cloudflare (jamais dans le code, le dépôt est public) : espace KV lié
+sous le nom `ORDERS` ; variables `SUMUP_API_KEY` (secret), `SUMUP_MERCHANT_CODE`,
+et pour les emails `RESEND_API_KEY` (secret) + `MAIL_FROM` (domaine vérifié chez
+Resend par DNS), et pour la lettre `BREVO_API_KEY` (secret) + `BREVO_LIST_ID`
+(numéro de la liste « Lettre Gems of Rod » dans Brevo). Sans ces réglages, le site s'affiche et refuse poliment le paiement.
+
+Lettre d'information (10/12/2026) : envoyée par Brevo (offre gratuite, 300 emails
+par jour, compte de Sébastien). Rédigée chaque mois par Claude aux couleurs du site,
+relue et envoyée par Sébastien depuis Brevo, qui ajoute la désinscription en un clic.
+Une inscription faite alors que Brevo n'était pas réglé reste dans KV avec
+`brevo: false`, à rajouter dans Brevo.
+
+Les paiements restant chez SumUp, l'app Gestion continue de voir les ventes.
+
+## Publication prévue
+
+Cloudflare Pages (gratuit, usage commercial autorisé) : dossier racine `site`,
+commande de build `python3 tools/build.py`, dossier publié `dist`.
+Projet créé le 09/12/2026 : `gems-of-rod` (adresse provisoire
+https://gems-of-rod.pages.dev), relié au dépôt GitHub, déploiement automatique à
+chaque enregistrement. Espace KV `gems-of-rod-commandes` lié sous le nom `ORDERS`.
+Attention, le dossier publié est `dist` (relatif à `site`), pas `site/dist`.
+
+Domaine (09/12/2026) : `gemsofrod.com` reste enregistré chez LWS, mais ses
+serveurs DNS sont ceux de Cloudflare (`lina.ns.cloudflare.com`,
+`zod.ns.cloudflare.com`), DNSSEC désactivé chez LWS. La zone importée chez
+Cloudflare garde la messagerie LWS : `mail` (A 193.203.239.100), `imap`, `pop`,
+`smtp`, `ftp`, MX, SPF, DKIM, DMARC, tous en « DNS only » — ne jamais les passer
+en « Proxied », l'email cesserait de fonctionner. Le TXT `google-site-verification`
+est gardé pour la Search Console. Les lignes `@` et `www` pointaient vers la
+boutique SumUp et sont remplacées par les domaines personnalisés du projet Pages.
+`dist/_redirects` (généré par `build.py`) renvoie les anciennes adresses SumUp
+`/product/<slug>` vers `/produit/<slug>.html` (301).
+En ligne sur gemsofrod.com depuis le 09/12/2026 (domaines personnalisés
+`gemsofrod.com` et `www.gemsofrod.com` du projet Pages, règle de redirection
+www → gemsofrod.com dans Cloudflare).
+
+## Reste à faire
+
+1. Compléter `maison.json` : identité légale, SIRET, TVA, médiateur, frais de
+   port et délai d'expédition.
+2. Source du catalogue après la bascule : l'import lit aujourd'hui la boutique
+   SumUp sur gemsofrod.com, qui ne sera plus là ; passer à l'export Excel SumUp
+   ou éditer le catalogue directement.
+3. Sitemap `https://gemsofrod.com/sitemap.xml` à envoyer dans la Search Console.
+
+## Tarifs et cours des métaux
+
+`tarifs.html` est générée depuis `data/tarifs.json` (copie publique de la grille de
+`backend/app/pricing.py` : modifier les deux ensemble). Le cours des métaux se met à jour
+tout seul : la page appelle `/api/cours` (`functions/api/cours.js`), qui lit le cours spot
+sur gold-api.com et le taux dollar→euro de la BCE sur frankfurter.dev (gratuits, sans clé),
+gardé 30 minutes en cache. Si la source ne répond pas, la page affiche les valeurs
+relevées dans `tarifs.json` (`metaux_releve`).
+
+### Simulateur de tarif
+
+En tête de `tarifs.html` : `src/simu.js` calcule une estimation indicative à partir de
+`data/tarifs.json` (bloc `simulateur` + grille `categories`). Règle de calcul confirmée par
+Sébastien le 10/12/2026 : prix de taille = forfait de la tranche + supplément par carat ×
+(poids − début de la tranche) ; tranches 0–1, 1–3, 3–10, plus de 10 ct ; émeraude au-delà de
+10 ct « sur devis ». Le bouton « Demander ce devis » ouvre un email prérempli.
+
+### Les tailles en détail
+
+Section `#tailles` de `tarifs.html`, données `tailles` de `data/tarifs.json` (`familles`,
+`tarifs`, `liste` : nom, famille, rapport L/l, nombre de facettes, description, atout, à
+savoir, clé de tarif). Dessins vue de dessus calculés facette par facette par
+`tools/cuts.py` (une teinte par facette selon son orientation ; planche de contrôle :
+`python3 tools/cuts.py > planche.html`). Filtres par famille dans `src/simu.js`. Les
+tailles sans tarif dans la grille de Sébastien affichent « Tarif confirmé sur devis ».
+
+## Référencement (SEO)
+
+- Adresses publiques sans `.html` (`clean()` dans `tools/build.py`) : canonical, `og:url`, sitemap, JSON-LD et liens internes. Cloudflare Pages redirige `x.html` → `x` (308), Google doit recevoir l'adresse finale.
+- `sitemap.xml` : pages principales et pièces disponibles, `lastmod` et photos (`image:image`).
+- JSON-LD : `OnlineStore` + `WebSite` sur l'accueil, `Product` + `BreadcrumbList` sur chaque fiche, offres avec frais de port (`maison.json` → `livraison.FR`) et retours 14 jours (`OFFER_TERMS`).
+- À faire côté Sébastien : Google Search Console (validation du domaine par DNS Cloudflare, envoi du sitemap) et fiche Google Business Profile.
+- Flux produits Google Merchant Center : `https://gemsofrod.com/google-produits.xml` (pièces disponibles, prix, photos, livraison 9 €), refait à chaque build ; à déclarer dans Merchant Center comme « flux programmé ».

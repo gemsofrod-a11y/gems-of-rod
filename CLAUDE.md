@@ -2,7 +2,7 @@
 
 ## L'entreprise
 
-**Gems of Rod** est une maison française indépendante fondée en 2020, spécialisée dans la sélection, la vente et la valorisation de pierres précieuses, pierres fines, métaux précieux et bijoux d'exception. Basée en France, elle s'adresse à une clientèle de collectionneurs, investisseurs et amateurs de joaillerie fine.
+**Gems of Rod** est une maison française indépendante (passion née pendant le confinement en 2020, apprentissage de la taille en autodidacte, maison officielle depuis mars 2024), spécialisée dans la sélection, la vente et la valorisation de pierres précieuses, pierres fines, métaux précieux et bijoux d'exception. Basée en France, elle s'adresse à une clientèle de collectionneurs, investisseurs et amateurs de joaillerie fine.
 
 **Contact principal :** gemsofrod@gmail.com  
 **Site web :** gems-of-rod.fr  
@@ -632,3 +632,38 @@ de la maison (section « Voix de marque » ci-dessus). Les fichiers qu'elles
 créent (`about-me.md`, `voice.md`, `newsletter-voice.md`, `outputs/…`) sont
 exclus par `.gitignore` : ne jamais les versionner, le dépôt est public. Le
 système privé payant « AI OS for LinkedIn » de Charlie Hills n'est pas inclus.
+
+---
+
+## Site gemsofrod.com — boutique en ligne sur mesure (`site/`)
+
+Demandé le 09/12/2026 par Sébastien : remplacer la boutique en ligne SumUp
+(domaine `gemsofrod.com` chez LWS, aujourd'hui relié à SumUp) par un site codé
+sur mesure, design libre et luxueux (thème « Rubis nuit » choisi par lui :
+bordeaux, vieux rose, or champagne ; Cormorant Garamond + Jost ; boutons à reflet
+doré et onde au toucher), hébergé gratuitement (Cloudflare Pages prévu), paiement
+gardé chez SumUp pour que l'app Gestion continue de voir les ventes. Travailler
+« comme si on mettait en ligne dès le début » : catalogue réel repris de la
+boutique SumUp par `site/tools/import_sumup.py` (34 articles, photos, textes et
+fiches techniques de Sébastien), site généré par `site/tools/build.py` dans
+`site/dist/` (ignoré par git). Logo fourni par Sébastien (monogramme GR doré au
+diamant), détouré dans `site/public/img/logo/`. Aperçu à son lien d'artifact
+« Gems of Rod — Aperçu du site », republié à chaque étape. Ne jamais mettre de
+clé API ni de donnée client dans `site/` (dépôt public) ; l'email affiché vit
+dans `site/data/maison.json`. Paiement (09/12/2026) : fonctions Cloudflare
+`site/functions/api/` (paiement SumUp hébergé, prix recalculé côté serveur, pièce
+unique jamais retirée mais affichée « Vendue » (demande de Sébastien), articles en plusieurs exemplaires
+(loupes…) décomptés via `site/data/stock.json`, paiements
+concurrents annulés chez SumUp avec message « vendue avant votre paiement », double
+paiement simultané signalé « à rembourser », webhook revérifié chez SumUp, emails Resend facultatifs) ;
+réglages KV `ORDERS`, `SUMUP_API_KEY`, `SUMUP_MERCHANT_CODE`, `RESEND_API_KEY`,
+`MAIL_FROM` dans Cloudflare uniquement. Pages légales générées par
+`site/tools/pages.py` : une info légale manquante s'affiche « à compléter », ne
+jamais l'inventer. Polices hébergées sur le site. Domaine (09/12/2026) : enregistré chez LWS, DNS
+chez Cloudflare ; les lignes de la messagerie LWS (mail, imap, pop, smtp, MX, SPF, DKIM,
+DMARC) restent en « DNS only », ne jamais les passer en « Proxied ». Lettre
+d'information (10/12/2026) : inscriptions du site ajoutées à la liste Brevo n° 2 (compte
+gratuit de Sébastien, réglages `BREVO_API_KEY` secret + `BREVO_LIST_ID` dans Cloudflare) ;
+lettre rédigée par Claude, relue et envoyée par Sébastien depuis Brevo. Dans Cloudflare,
+« Retry deployment » sur une ligne ancienne remet cette ancienne version en ligne : ne relancer
+que la ligne du haut. Accueil immersif (10/12/2026, validé par Sébastien sur la page test « accueil animé ») : logo en ouverture sur sa photo du grenat, manifeste qui s'allume, pièces 01/06 au défilement, atelier, portrait, sur mesure, univers, vitrine horizontale ; `site/src/home.css` + `home.js` (classes `x-`), pièces et vitrine choisies dans `maison.json` (`accueil_pieces`, `accueil_vitrine`, une pièce vendue disparaît d'elle-même) ; page « Notre histoire » (`histoire.html`, faits donnés par Sébastien uniquement : passion née au confinement, autodidacte, officielle en mars 2024) ; photos et cartes du site à coins arrondis et liseré or. Page « Tarifs » (`tarifs.html`, 10/12/2026, demande de Sébastien) : grille de taille et de sertissage tirée de `site/data/tarifs.json` (copie publique de `backend/app/pricing.py`, à modifier ensemble ; clause de casse mot pour mot) et cours des métaux **actualisé automatiquement** par la fonction `site/functions/api/cours.js` (gold-api.com + taux BCE frankfurter.dev, sans clé, cache 30 min ; repli sur les valeurs relevées dans `tarifs.json` si la source ne répond pas) — cours indicatif, jamais une offre ferme. **Simulateur de tarif** en tête de page (10/12/2026, demande de Sébastien ; `site/src/simu.js`, réglages `simulateur` de `tarifs.json`) : taille (pierre → catégorie, poids, prestation, urgence, photo, certificat) + sertissage en option ; règle confirmée par Sébastien : prix = forfait de la tranche + supplément × (poids − début de la tranche) ; émeraude > 10 ct « sur devis » ; estimation indicative avec bouton « Demander ce devis » (email prérempli). Section **« Les tailles en détail »** (10/12/2026, demande de Sébastien) : 7 tailles classiques et 4 spéciales décrites (`tailles` de `tarifs.json`), dessinées facette par facette en SVG par `site/tools/cuts.py` (aspect « rendu », couleurs du site) ; enrichie le 10/12/2026 en s'inspirant de la présentation de FacetFinder (sans reprendre ses images) : 19 tailles en 5 familles filtrables (brillant, à degrés, fantaisie, sans facettes, travaux), repères L/l et nombre de facettes ; trillion au tarif fantaisie comme dans `pricing.py` ; princesse, radiant, Asscher, baguette, hexagone, rose et briolette « tarif confirmé sur devis » tant que Sébastien ne les a pas classées. Référencement Google (10/12/2026) : adresses sans « .html » partout (canonical, sitemap, liens internes, données structurées — `clean()` dans `build.py`, Cloudflare redirige `.html` en 308), sitemap avec dates et photos, Open Graph sur toutes les pages, données structurées magasin en ligne + site, fil d'Ariane et offres avec livraison et retours 14 jours (`OFFER_TERMS`) ; fiche Google Business Profile (déjà validée, catégorie Lapidaire) reliée par `fiche_google` de `maison.json` (sameAs + lien « Avis Google » du pied de page) ; flux Google Merchant Center `/google-produits.xml` (pièces disponibles, refait à chaque build). Voir `site/README.md`.
