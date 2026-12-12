@@ -299,7 +299,7 @@ private fun newItem(id: String, row: Int, s: Double, on: Int = 0): JSONObject {
         "cabochon" -> o.put("gem", "labradorite").put("cut", "cabochon-ovale").put("w", 8.0).put("frame", "clos").put("turn", 0)
         "station" -> o.put("stone", "diamant").put("cut", "rond").put("w", 3.5)
         "medaille" -> o.put("w", 14.0).put("style", "perle").put("stone", "diamant")
-        "initiale" -> o.put("letter", tr("A")).put("font", "didot").put("size", 14.0)
+        "initiale" -> o.put("letter", "A").put("font", "didot").put("size", 14.0)
         "barrette" -> o.put("size", 20.0).put("turn", 0)
         "cadenas" -> o.put("size", 10.0)
     }
@@ -447,7 +447,7 @@ private fun ItemEditor(m: EditorModel, cat: Catalog, k: Int, o: JSONObject, item
             }
             "initiale" -> {
                 Label(tr("Lettre"))
-                Chips(('A'..'Z').map { "$it" to "$it" }, o.optString("letter", tr("A"))) { set("letter", it) }
+                Chips(('A'..'Z').map { "$it" to "$it" }, o.optString("letter", "A")) { set("letter", it) }
                 Label(tr("Police")); Chips(INITIAL_FONTS, o.optString("font", "didot")) { set("font", it) }
                 ValueSlider(tr("Hauteur"), o.optDouble("size", 14.0), 6.0..30.0, "mm", 0, step = 1.0) { set("size", it) }
             }

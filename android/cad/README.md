@@ -189,6 +189,22 @@ la version Play est entièrement gratuite, aucun écran d'achat. Passer à `"fal
 Signature du bundle : clé d'importation de l'encyclopédie (secrets `ANDROID_KEYSTORE_BASE64`,
 `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`).
 
+## Traduction (9 langues)
+
+L'app parle français, anglais, espagnol, italien, allemand, portugais, russe, néerlandais et chinois
+(langue du téléphone par défaut, anglais sinon ; sélecteur « 🌐 » sur l'accueil, l'app redémarre).
+
+- Le texte français est la clé : `tr("Rang {0}", n)` dans le code (`I18n.kt`). Les traductions vivent dans
+  `src/main/assets/i18n/<langue>.json` (clé française → texte), une clé absente retombe sur le français.
+- Libellés du catalogue (`catalog.json` : `label`, `name`, `group`, `family`) traduits au chargement par `Catalog.parse`.
+- Noms venus du moteur 3D (pièces touchées, contrôles, nomenclature) : `trName`, mot à mot autour de « · »,
+  nombres remplacés par `{n}`.
+- Nombres et dates au format de la langue (`I18n.locale`).
+- `python3 scripts/i18n.py` compte les textes traduits par langue ; `--todo en` liste ce qui manque en JSON ;
+  `--check` (lancé par `cad-apk.yml`) échoue s'il manque un texte ou si une traduction invente un `{n}`.
+  **Tout nouveau texte de l'app se traduit dans les 8 fichiers dans la même PR.**
+- Captures dans une autre langue : `--es lang en` (langue imposée sans toucher au choix enregistré).
+
 ## Commandes
 
 ```bash
@@ -209,7 +225,8 @@ cd android
 Le workflow `cad-apk.yml` installe l'APK dans un émulateur (Pixel 6, API 34) et capture
 chaque écran de démonstration : `adb shell am start -n fr.gemsofrod.cad/.MainActivity --es demo <nom>`
 avec `<nom>` parmi `projets libre libre-catalogue libre-motif libre-composition chaton-ajoute chaton-railbas pierres selection courbure chevaliere-plateau chevaliere chevaliere-pierre chaton couronne corps decoration deplacer echelle trilogie mesurer rapport vues rendu export`
-(voir `.github/scripts/cad-screens.sh`). Les images sont poussées sur la branche `cad-screenshots`.
+`--es lang fr` (langue des captures ; quelques écrans sont aussi pris en anglais, chinois, allemand, espagnol,
+russe, italien, portugais et néerlandais, nommés `<langue>-<écran>.png`) (voir `.github/scripts/cad-screens.sh`). Les images sont poussées sur la branche `cad-screenshots`.
 
 ## Limites connues
 

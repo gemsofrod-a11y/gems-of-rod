@@ -23,10 +23,11 @@ object I18n {
     /** Format des nombres et des dates dans la langue choisie. */
     val locale: Locale get() = if (lang == "zh") Locale.SIMPLIFIED_CHINESE else Locale.forLanguageTag(lang)
 
-    fun init(ctx: Context) {
+    /** [force] : langue imposée au lancement (option « lang » des captures), sans changer le choix enregistré. */
+    fun init(ctx: Context, force: String? = null) {
         val saved = ctx.getSharedPreferences("langue", Context.MODE_PRIVATE).getString("lang", null)
         val sys = Locale.getDefault().language
-        lang = saved?.takeIf { it in LANGS } ?: if (sys in LANGS) sys else "en"
+        lang = force?.takeIf { it in LANGS } ?: saved?.takeIf { it in LANGS } ?: if (sys in LANGS) sys else "en"
         map = if (lang == "fr") emptyMap() else load(ctx, lang)
     }
 

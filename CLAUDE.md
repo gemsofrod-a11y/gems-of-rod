@@ -569,7 +569,7 @@ annuel 99,99 € avec 7 jours d'essai, `studio_pro_a_vie` 249 €) : gratuit (12
 rendu filigrané, 3 projets ; Pro = création libre, Dessin (et l'outil Dessiner), collier libre, tout le catalogue et
 tous les modèles, exports, plans PDF, vidéo 360°, illimité, chiffrage. **Pour l'instant tout reste gratuit**
 (période de test, `PRO_FREE: "true"` dans `cad-apk.yml`) : ne pas activer le paiement sans demande de
-Sébastien. Prochaine étape demandée : traduire l'app dans les 9 langues. Voir `android/cad/README.md`.
+Sébastien. **Traduite dans les 9 langues** (12/12/2026 : fr, en, es, it, de, pt, ru, nl, zh) : le texte français est la clé (`tr("texte {0}", arg)`, `I18n.kt`), traductions dans `src/main/assets/i18n/<langue>.json`, libellés du catalogue traduits au chargement, noms venus du moteur traduits par `trName` (morceau par morceau autour de « · ») ; langue du téléphone par défaut (anglais si ce n'est pas l'une des 9), sélecteur « 🌐 » sur l'accueil. **Tout texte ajouté à l'app doit passer par `tr()` et être traduit dans les 8 fichiers dans la même PR** : `python3 scripts/i18n.py --todo en` liste ce qui manque, `--check` (lancé par `cad-apk.yml`) bloque s'il manque un texte ou si un {n} est inventé. Captures dans une autre langue : option `--es lang <code>`. Voir `android/cad/README.md`.
 
 ---
 

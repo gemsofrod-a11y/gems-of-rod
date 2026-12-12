@@ -154,7 +154,7 @@ object Exports {
             else if (l.startsWith("f ")) { val p = l.split(' '); t.append("<triangle v1=\"${p[1].toInt() - 1}\" v2=\"${p[2].toInt() - 1}\" v3=\"${p[3].toInt() - 1}\"/>"); nt++ }
         }
         val model = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<model unit=\"millimeter\" xml:lang=\"fr-FR\" xmlns=\"http://schemas.microsoft.com/3dmanufacturing/core/2015/02\">" +
-            "<metadata name=\"Title\">${name.replace("&", tr("&amp;")).replace("<", tr("&lt;"))}</metadata><metadata name=\"Designer\">Gems of Rod · Studio CAO</metadata>" +
+            "<metadata name=\"Title\">${name.replace("&", "&amp;").replace("<", "&lt;")}</metadata><metadata name=\"Designer\">Gems of Rod · Studio CAO</metadata>" +
             "<resources><object id=\"1\" type=\"model\"><mesh><vertices>$v</vertices><triangles>$t</triangles></mesh></object></resources><build><item objectid=\"1\"/></build></model>"
         val types = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"model\" ContentType=\"application/vnd.ms-package.3dmanufacturing-3dmodel+xml\"/></Types>"
         val rels = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Target=\"/3D/3dmodel.model\" Id=\"rel0\" Type=\"http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel\"/></Relationships>"

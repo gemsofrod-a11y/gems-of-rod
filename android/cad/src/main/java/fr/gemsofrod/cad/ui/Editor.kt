@@ -628,7 +628,7 @@ private fun MovePanel(m: EditorModel, cat: Catalog, onPicker: (String) -> Unit) 
     // une ligne par axe : position (mm) et, pour ce qui tourne, rotation (°) côte à côte — tout reste visible sans défiler
     val stepDeg = if (m.step >= 0.5) 15.0 else if (m.step >= 0.1) 5.0 else 1.0
     Label(if (rot != null) tr("Position (mm) · rotation (°)") else tr("Position (mm)"))
-    listOf(Triple(tr("X"), C.axisX, 0), Triple(tr("Y"), C.axisY, 1), Triple(tr("Z"), C.axisZ, 2)).forEach { (n, c, i) ->
+    listOf(Triple("X", C.axisX, 0), Triple("Y", C.axisY, 1), Triple("Z", C.axisZ, 2)).forEach { (n, c, i) ->
         Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(10.dp)).background(C.panel2).border(1.dp, C.line, RoundedCornerShape(10.dp)).padding(start = 10.dp, end = 4.dp, top = 3.dp, bottom = 3.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Text(n, color = c, fontWeight = FontWeight.Bold, modifier = Modifier.width(16.dp))
