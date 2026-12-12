@@ -38,6 +38,15 @@ TARIFS = json.loads((ROOT / "data" / "tarifs.json").read_text())
 BY = {p["slug"]: p for p in CAT}
 EMAIL = MAISON.get("email", "").strip()
 INSTAGRAM = MAISON.get("instagram", "")
+TIKTOK = MAISON.get("tiktok", "")
+SOCIAL_SVG = {
+    "Instagram": '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="17.4" cy="6.6" r="1.2" fill="currentColor"/></svg>',
+    "TikTok": '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.6 3h-3.2v12.2a2.9 2.9 0 1 1-2.9-2.9c.3 0 .6 0 .9.1V9.1a6.1 6.1 0 1 0 5.2 6V9.2a7.6 7.6 0 0 0 4.4 1.4V7.4a4.4 4.4 0 0 1-4.4-4.4Z"/></svg>',
+}
+def social_icons():
+    links = [(n, u) for n, u in (("Instagram", INSTAGRAM), ("TikTok", TIKTOK)) if u]
+    return '<div class="social">' + "".join(
+        f'<a href="{e(u)}" target="_blank" rel="noopener" aria-label="Gems of Rod sur {n}" title="{n}">{SOCIAL_SVG[n]}</a>' for n, u in links) + '</div>' if links else ""
 PHONE = MAISON.get("legal", {}).get("telephone", "").strip()
 PHONE_INTL = "+33" + re.sub(r"\D", "", PHONE)[1:] if PHONE.startswith("0") else re.sub(r"[^\d+]", "", PHONE)
 GOOGLE = MAISON.get("fiche_google", "")  # fiche Google Business Profile (lien « Partager »)
@@ -109,7 +118,6 @@ def page(r, title, desc, body, path, current="", head_extra="", search="", home=
     shop_links = "".join(f'<li><a href="{r}boutique.html#{k}">{l}</a></li>' for k, l, _ in CATS if any(catkey(p)[0] == k for p in avail))
     contact_links = (f'<li><a href="mailto:{e(EMAIL)}">{e(EMAIL)}</a></li>' if EMAIL else "") + \
                     (f'<li><a href="tel:{PHONE_INTL}">{e(PHONE)}</a></li>' if PHONE else "") + \
-                    (f'<li><a href="{e(INSTAGRAM)}">Instagram</a></li>' if INSTAGRAM else "") + \
                     (f'<li><a href="{e(GOOGLE)}" rel="noopener" target="_blank">Avis Google</a></li>' if GOOGLE else "") + \
                     f'<li><a href="{r}index.html#sur-mesure">Demander un devis</a></li>'
     if home:
@@ -142,7 +150,7 @@ def page(r, title, desc, body, path, current="", head_extra="", search="", home=
 {body}
 </main>
 <footer id="contact"><div class="foot">
-<div><img class="brandf" src="{r}img/logo/logo.webp" alt="Gems of Rod" width="210" height="130" loading="lazy"><p>Atelier lapidaire et maison de gemmes de couleur. Pierres précieuses et fines naturelles, taillées à la main en France.</p></div>
+<div><img class="brandf" src="{r}img/logo/logo.webp" alt="Gems of Rod" width="210" height="130" loading="lazy"><p>Atelier lapidaire et maison de gemmes de couleur. Pierres précieuses et fines naturelles, taillées à la main en France.</p>{social_icons()}</div>
 <div><h4>Boutique</h4><ul>{shop_links}</ul></div>
 <div><h4>Contact</h4><ul>{contact_links}</ul></div>
 <div><h4>Informations</h4><ul><li><a href="{r}livraison-retours.html">Livraison et retours</a></li><li><a href="{r}cgv.html">Conditions générales de vente</a></li><li><a href="{r}mentions-legales.html">Mentions légales</a></li><li><a href="{r}cgv.html#mediation">Médiation : CM2C</a></li><li><a href="{r}confidentialite.html">Confidentialité</a></li></ul></div>
@@ -343,7 +351,7 @@ def home():
         org["email"] = EMAIL
     if PHONE:
         org["telephone"] = PHONE_INTL
-    same = [u for u in (INSTAGRAM, GOOGLE) if u]
+    same = [u for u in (INSTAGRAM, TIKTOK, GOOGLE) if u]
     if same:
         org["sameAs"] = same
     org = [org, {"@context": "https://schema.org", "@type": "WebSite", "name": "Gems of Rod", "url": f"{SITE}/",
