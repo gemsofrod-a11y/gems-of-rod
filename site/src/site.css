@@ -297,3 +297,41 @@ form.nl .check input{flex:none;min-height:0;width:22px;height:22px;padding:0;bor
 .lang-menu a{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:9px;color:var(--ink,#f4e6df);text-decoration:none;font-size:15px}
 .lang-menu a:hover,.lang-menu a[aria-current]{background:#d9b6731f;color:var(--gold2)}
 .tr-note{max-width:900px;margin:18px auto 0;padding:10px 16px;border:1px solid #d9b67359;border-radius:10px;font-size:14px;opacity:.85;text-align:center}
+
+/* Filtre par couleur (boutique) */
+.chips.colors{margin-top:10px}
+.cchip{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;font-size:14px}
+.cchip i{width:14px;height:14px;border-radius:50%;border:1px solid #ffffff40;flex:none}
+@media(max-width:560px){.chips.colors{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:calc(-1*var(--pad,20px));padding-right:20px}.chips.colors::-webkit-scrollbar{display:none}}
+
+/* Fiche produit : agrandir les photos */
+.slides img{cursor:zoom-in}
+.galbox .zoom{position:absolute;right:12px;bottom:12px;z-index:2;background:rgba(26,6,12,.7);backdrop-filter:blur(4px)}
+.galbox .zoom svg{width:18px;height:18px}
+html.lb-on{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:200;background:#0b0306f2;animation:lbIn .25s ease}
+@keyframes lbIn{from{opacity:0}}
+.lb-stage{position:absolute;inset:0;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.lb-track{display:flex;width:100%;height:100%}
+.lb-s{flex:0 0 100%;height:100%;display:grid;place-items:center;overflow:hidden}
+.lb-s img{max-width:100%;max-height:100%;object-fit:contain;transform-origin:center;will-change:transform;cursor:zoom-in;-webkit-user-drag:none}
+.lb.zoomed .lb-s img{cursor:grab}
+.lb .icon-btn{position:absolute;z-index:3;background:rgba(26,6,12,.75);backdrop-filter:blur(4px)}
+.lb-x{top:14px;right:14px}
+.lb-p,.lb-n{top:50%;transform:translateY(-50%)}
+.lb-p{left:14px}.lb-n{right:14px}
+.lb-c{position:absolute;z-index:3;top:24px;left:20px;color:var(--mute);font:400 13px var(--sans);letter-spacing:.14em}
+.lb-h{position:absolute;z-index:3;left:0;right:0;bottom:22px;text-align:center;color:var(--mute);font:400 13px var(--sans);letter-spacing:.04em;transition:opacity .4s;pointer-events:none}
+.lb.zoomed .lb-h{opacity:0}
+@media(max-width:860px){.lb-p,.lb-n{display:none}}
+
+/* Fiche produit : barre d'achat (téléphone) */
+.buybar{display:none}
+@media(max-width:860px){
+ .buybar{display:flex;align-items:center;gap:12px;position:fixed;z-index:60;left:10px;right:10px;bottom:10px;padding:8px 8px 8px 8px;border:1px solid #d9b6738c;border-radius:16px;background:rgba(36,8,15,.94);backdrop-filter:blur(10px);box-shadow:0 14px 40px #000a;transform:translateY(140%);transition:transform .45s cubic-bezier(.2,.7,.2,1)}
+ .buybar.on{transform:none}
+ .buybar img{width:46px;height:46px;border-radius:10px;object-fit:cover;flex:none}
+ .buybar div{flex:1;min-width:0}
+ .buybar b{display:block;font:500 16px/1.2 var(--serif);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .buybar .price{font-size:19px}
+}

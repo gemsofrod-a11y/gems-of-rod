@@ -32,6 +32,11 @@ CAT = json.loads((ROOT / "data" / "catalogue.json").read_text())["products"]
 NOMS = json.loads((ROOT / "data" / "noms.json").read_text())
 for _p in CAT:
     _p["name"] = NOMS.get(_p["slug"], _p["name"])
+# Ligne sous le nom et familles de couleur (data/cartes.json, filtre de la boutique).
+CARTES = json.loads((ROOT / "data" / "cartes.json").read_text())["pieces"]
+COULEURS = [("bleu", "Bleu", "#3d6fb6"), ("violet", "Violet", "#7a4fa8"), ("rose", "Rose", "#d77a9c"),
+            ("jaune", "Jaune et doré", "#e2b64a"), ("vert", "Vert", "#5f9a5a"), ("orange", "Orange et miel", "#c9783a"),
+            ("incolore", "Incolore", "#e9e6e0"), ("bicolore", "Bicolore et changeante", "linear-gradient(135deg,#7a4fa8 50%,#e2b64a 50%)")]
 MAISON = json.loads((ROOT / "data" / "maison.json").read_text())
 # Stock en ligne : pièce unique (1) sauf les articles listés dans stock.json (ex. loupes).
 STOCK = {k: v for k, v in json.loads((ROOT / "data" / "stock.json").read_text()).items() if isinstance(v, dict)}
@@ -82,6 +87,8 @@ def spec(p, *keys):
     return ""
 
 def card_meta(p):
+    if p["slug"] in CARTES:
+        return CARTES[p["slug"]]["ligne"]
     sp = re.sub(r"\s*\(.*?\)", "", spec(p, "espèce", "pierre"))
     second = spec(p, "origine") or spec(p, "taille") or spec(p, "métal")
     return ", ".join(x for x in (sp, second) if x) or catkey(p)[1]
@@ -93,6 +100,7 @@ def img(p, i=0):
 
 ICON = {
  "bagplus": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/><path class="pl" d="M12 11.5v5M9.5 14h5"/><path class="ck" d="M9.3 14.2l1.9 1.9 3.6-3.8"/></svg>',
+ "zoom": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg>',
  "cart": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>',
  "menu": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 8h16M4 16h16"/></svg>',
  "close": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="m6 6 12 12M18 6 6 18"/></svg>',
@@ -181,7 +189,8 @@ def page(r, title, desc, body, path, current="", head_extra="", search="", home=
 def card(p, r, lazy=True):
     key, label = catkey(p)
     second = f'<img src="{r}{e(img(p, 1))}" alt="" loading="lazy">' if len(p["images"]) > 1 else ""
-    return f"""<article class="card" data-cat="{key}" data-price="{p['price']}" data-name="{e(p['name'])}">
+    cols = " ".join(CARTES.get(p["slug"], {}).get("couleurs", []))
+    return f"""<article class="card" data-cat="{key}" data-col="{cols}" data-price="{p['price']}" data-name="{e(p['name'])}">
 <div class="pic"><img src="{r}{e(img(p))}" alt="{e(p['name'])}"{' loading="lazy"' if lazy else ''}>{second}{UNIQUE if unique(p) else ''}</div>
 <div class="cb"><h3><a href="{r}produit/{p['slug']}.html">{e(p['name'])}</a></h3><p class="meta">{e(card_meta(p))}</p>
 {'' if unique(p) else f'<p class="qty" data-qty="{p["slug"]}">{qty_txt(qty(p))}</p>'}
@@ -565,12 +574,17 @@ def shop():
     n = lambda k: sum(1 for p in avail if catkey(p)[0] == k)
     chips = f'<button class="chip" data-f="all" aria-pressed="true">Tout<small>{len(avail)}</small></button>' + "".join(
         f'<button class="chip" data-f="{k}" aria-pressed="false">{l}<small>{n(k)}</small></button>' for k, l in present)
+    ncol = lambda c: sum(1 for p in avail if c in CARTES.get(p["slug"], {}).get("couleurs", []))
+    cchips = f'<button class="chip cchip" data-c="all" aria-pressed="true">Toutes les couleurs</button>' + "".join(
+        f'<button class="chip cchip" data-c="{k}" aria-pressed="false" title="{l}"><i style="background:{sw}"></i><span>{l}</span><small>{ncol(k)}</small></button>'
+        for k, l, sw in COULEURS if ncol(k))
     cards = "".join(card(p, r, lazy=i > 7) for i, p in enumerate(sorted(avail, key=lambda p: p["name"].lower())))
     body = f"""
 <section class="band" style="padding-top:clamp(28px,4vw,56px)">
  <div class="wrap">
   <h1>La boutique</h1><p class="lead" style="margin-top:12px">Pierres précieuses et fines naturelles taillées à la main, bijoux et matériel de gemmologie.</p>
   <div class="filters"><div class="chips" role="group" aria-label="Catégories">{chips}</div>
+  <div class="chips colors" role="group" aria-label="Couleurs">{cchips}</div>
   <label class="sort" for="sort"><span id="shopCount"></span><select id="sort"><option value="nom">Nom A–Z</option><option value="prix-asc">Prix croissant</option><option value="prix-desc">Prix décroissant</option></select></label></div>
   <div class="grid" id="shopGrid">{cards}</div>
  </div>
@@ -596,12 +610,12 @@ def product(p):
  <div class="wrap">
   <nav class="crumbs" aria-label="Fil d'Ariane"><a href="{r}index.html">Accueil</a><span>/</span><a href="{r}boutique.html#{key}">{e(label)}</a><span>/</span><span>{e(p['name'])}</span></nav>
   <div class="prod">
-   <div class="gal"><div class="galbox"><div class="slides" id="slides" tabindex="0" aria-label="Photos">{slides}</div>{nav}</div><div class="thumbs">{thumbs}</div></div>
+   <div class="gal"><div class="galbox"><div class="slides" id="slides" tabindex="0" aria-label="Photos">{slides}</div>{nav}<button class="icon-btn zoom" id="zoomBtn" aria-label="Agrandir la photo" title="Agrandir la photo">{ICON["zoom"]}</button></div><div class="thumbs">{thumbs}</div></div>
    <div class="info">
     <span class="tag">{e(label)}</span>{(' ' + UNIQUE) if unique(p) else ''}
     <h1>{e(p['name'])}</h1>
     <span class="price">{eur(p['price'])}</span>
-    <p class="stock" data-qty="{p['slug']}">{qty_txt(qty(p))}</p>
+    {'' if unique(p) else f'<p class="stock" data-qty="{p["slug"]}">{qty_txt(qty(p))}</p>'}
     <div class="buy"><button class="btn solid add" data-slug="{p['slug']}" data-label="Ajouter au panier">Ajouter au panier</button>
     <a class="btn" href="{contact(p['name'])}">Poser une question</a></div>
     <ul class="assur">{"".join(f"<li>{e(t)}</li>" for t in TERMS)}<li>Paiement par carte sécurisé via SumUp</li></ul>
@@ -614,7 +628,8 @@ def product(p):
 <section class="band" style="padding-top:0">
  <div class="wrap"><div class="head"><h2>Vous aimerez aussi</h2><a class="btn" href="{r}boutique.html#{key}">{e(label)} <span class="arrow">→</span></a></div>
  <div class="grid">{"".join(card(x, r) for x in related)}</div></div>
-</section>"""
+</section>
+<div class="buybar" id="buybar" aria-hidden="true"><img src="{r}{e(img(p))}" alt=""><div><b>{e(p['name'])}</b><span class="price">{eur(p['price'])}</span></div><button class="add ico" data-slug="{p['slug']}" aria-label="Ajouter au panier" title="Ajouter au panier" tabindex="-1">{ICON["bagplus"]}</button></div>"""
     ld = {"@context": "https://schema.org", "@type": "Product", "name": p["name"], "description": p["summary"],
           "image": [f"{SITE}/{i['file']}" for i in imgs], "category": label, "sku": p.get("id"),
           "brand": {"@type": "Brand", "name": "Gems of Rod"},

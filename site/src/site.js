@@ -101,6 +101,7 @@ if (nl) nl.addEventListener('submit', async e => {
 function markSold(slugs) {
   slugs.forEach(s => sold.add(s));
   $$('.card').forEach(c => { const b = c.querySelector('.add'); if (b && sold.has(b.dataset.slug)) { c.classList.add('sold'); b.disabled = true; if (b.classList.contains('ico')) { b.setAttribute('aria-label', tr('Vendue')); b.title = tr('Vendue'); } else b.textContent = tr('Vendue'); } });
+  $$('.buybar .add').forEach(b => { if (sold.has(b.dataset.slug)) { b.disabled = true; b.setAttribute('aria-label', tr('Vendue')); b.title = tr('Vendue'); } });
   $$('.info .add').forEach(b => { if (sold.has(b.dataset.slug)) { b.disabled = true; b.textContent = tr('Cette pièce est vendue'); const st = $('.info .stock'); if (st) { st.textContent = tr('Vendue'); st.classList.add('gone'); } } });
   $$('[data-qty]').forEach(q => { if (sold.has(q.dataset.qty)) { q.textContent = tr('Épuisé'); q.classList.add('gone'); } });
   drawCart(); drawSummary();
@@ -182,20 +183,22 @@ if (thanks) {
 const grid = $('#shopGrid');
 if (grid) {
   const cards = $$('#shopGrid .card');
-  let cat = 'all';
-  const fromHash = () => { const h = location.hash.slice(1); if (h && $$('.chip').some(c => c.dataset.f === h)) cat = h; };
+  let cat = 'all', col = 'all';
+  const fromHash = () => { const h = location.hash.slice(1); if (h && $$('.chip[data-f]').some(c => c.dataset.f === h)) cat = h; };
   const apply = () => {
     const sort = $('#sort').value;
-    const vis = cards.filter(c => cat === 'all' || c.dataset.cat === cat);
+    const vis = cards.filter(c => (cat === 'all' || c.dataset.cat === cat) && (col === 'all' || (c.dataset.col || '').split(' ').includes(col)));
     vis.sort((a, b) => sort === 'prix-asc' ? a.dataset.price - b.dataset.price
       : sort === 'prix-desc' ? b.dataset.price - a.dataset.price
       : a.dataset.name.localeCompare(b.dataset.name, LOC));
     cards.forEach(c => { c.hidden = !vis.includes(c); });
     vis.forEach(c => grid.appendChild(c));
-    $$('.chip').forEach(c => c.setAttribute('aria-pressed', String(c.dataset.f === cat)));
+    $$('.chip[data-f]').forEach(c => c.setAttribute('aria-pressed', String(c.dataset.f === cat)));
+    $$('.chip[data-c]').forEach(c => c.setAttribute('aria-pressed', String(c.dataset.c === col)));
     $('#shopCount').textContent = (vis.length > 1 ? tr('{n} pièces') : tr('{n} pièce')).replace('{n}', vis.length);
   };
-  $$('.chip').forEach(c => c.addEventListener('click', () => {
+  $$('.chip[data-c]').forEach(c => c.addEventListener('click', () => { col = c.dataset.c; apply(); }));
+  $$('.chip[data-f]').forEach(c => c.addEventListener('click', () => {
     cat = c.dataset.f;
     try { history.replaceState(null, '', cat === 'all' ? location.pathname : '#' + cat); } catch (e) {}
     apply();
@@ -217,8 +220,73 @@ if (slides) {
   const pv = $('#prev'), nx = $('#next');
   if (pv) pv.addEventListener('click', () => go(cur() - 1));
   if (nx) nx.addEventListener('click', () => go(cur() + 1));
-  slides.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') go(cur() - 1); if (e.key === 'ArrowRight') go(cur() + 1); });
+  slides.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') go(cur() - 1); if (e.key === 'ArrowRight') go(cur() + 1); if (e.key === 'Enter') lightbox(imgs, cur()); });
   mark();
+  imgs.forEach((im, i) => im.addEventListener('click', () => lightbox(imgs, i)));
+  const zb = $('#zoomBtn'); if (zb) zb.addEventListener('click', () => lightbox(imgs, cur()));
+}
+
+/* photos en plein écran : glisser pour changer, pincer, double-toucher ou molette pour zoomer */
+function lightbox(imgs, start) {
+  const n = imgs.length, lb = document.createElement('div');
+  lb.className = 'lb'; lb.setAttribute('role', 'dialog'); lb.setAttribute('aria-modal', 'true'); lb.setAttribute('aria-label', tr('Photos en plein écran'));
+  const ico = id => { const b = $(id); return b ? b.innerHTML : ''; };
+  lb.innerHTML = `<div class="lb-stage"><div class="lb-track">${imgs.map(im => `<div class="lb-s"><img src="${esc(im.dataset.hd || im.currentSrc || im.src)}" alt="${esc(im.alt)}" draggable="false"></div>`).join('')}</div></div>
+<button class="icon-btn lb-x" aria-label="${esc(tr('Fermer'))}">${ico('#closeCart') || '×'}</button>${n > 1 ? `<button class="icon-btn lb-p" aria-label="${esc(tr('Photo précédente'))}">${ico('#prev')}</button><button class="icon-btn lb-n" aria-label="${esc(tr('Photo suivante'))}">${ico('#next')}</button><span class="lb-c"></span>` : ''}<span class="lb-h">${esc(tr('Pincez ou touchez deux fois pour zoomer'))}</span>`;
+  document.body.appendChild(lb); document.documentElement.classList.add('lb-on');
+  const stage = lb.querySelector('.lb-stage'), track = lb.querySelector('.lb-track'), cnt = lb.querySelector('.lb-c');
+  const ims = [...lb.querySelectorAll('.lb-s img')], back = document.activeElement;
+  let i = start, s = 1, x = 0, y = 0, pinch = null, drag = null, lastTap = 0;
+  const pts = new Map(), im = () => ims[i];
+  const put = () => { im().style.transform = `translate(${x}px,${y}px) scale(${s})`; lb.classList.toggle('zoomed', s > 1.01); };
+  const clampXY = () => { const r = im(), mx = Math.max(0, (r.clientWidth * s - stage.clientWidth) / 2), my = Math.max(0, (r.clientHeight * s - stage.clientHeight) / 2);
+    x = Math.min(mx, Math.max(-mx, x)); y = Math.min(my, Math.max(-my, y)); };
+  const center = (cx, cy) => { const b = stage.getBoundingClientRect(); return [cx - b.left - b.width / 2, cy - b.top - b.height / 2]; };
+  const zoomAt = (s2, px, py) => { s2 = Math.min(5, Math.max(1, s2)); x = px - (px - x) * s2 / s; y = py - (py - y) * s2 / s; s = s2; if (s <= 1.01) { s = 1; x = y = 0; } clampXY(); put(); };
+  const show = (anim = true) => { ims.forEach(m => { m.style.transform = ''; }); s = 1; x = y = 0; lb.classList.remove('zoomed');
+    track.style.transition = anim ? 'transform .38s cubic-bezier(.2,.7,.2,1)' : 'none'; track.style.transform = `translateX(${-i * 100}%)`; if (cnt) cnt.textContent = `${i + 1} / ${n}`; };
+  const goTo = k => { i = Math.min(n - 1, Math.max(0, k)); show(); };
+  const close = () => { lb.parentNode && lb.parentNode.removeChild(lb); document.documentElement.classList.remove('lb-on'); document.removeEventListener('keydown', key); if (back && back.focus) back.focus(); };
+  const key = e => { if (e.key === 'Escape') close(); if (e.key === 'ArrowLeft') goTo(i - 1); if (e.key === 'ArrowRight') goTo(i + 1); };
+  document.addEventListener('keydown', key);
+  lb.querySelector('.lb-x').addEventListener('click', close);
+  if (n > 1) { lb.querySelector('.lb-p').addEventListener('click', () => goTo(i - 1)); lb.querySelector('.lb-n').addEventListener('click', () => goTo(i + 1)); }
+  stage.addEventListener('pointerdown', e => {
+    stage.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = {d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, s, x, y, c: center((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)}; drag = null; }
+    else if (pts.size === 1) drag = {sx: e.clientX, sy: e.clientY, x, y, t: Date.now(), moved: false};
+  });
+  stage.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pinch && pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), c = center((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+      const s2 = Math.min(5, Math.max(1, pinch.s * d / pinch.d)); s = s2; x = c[0] - (pinch.c[0] - pinch.x) * s2 / pinch.s; y = c[1] - (pinch.c[1] - pinch.y) * s2 / pinch.s; clampXY(); put(); return; }
+    if (!drag) return; const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+    if (Math.abs(dx) + Math.abs(dy) > 8) drag.moved = true;
+    if (s > 1) { x = drag.x + dx; y = drag.y + dy; clampXY(); put(); }
+    else if (n > 1) { track.style.transition = 'none'; track.style.transform = `translateX(calc(${-i * 100}% + ${dx}px))`; }
+  });
+  const up = e => {
+    if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId);
+    if (pinch) { if (pts.size < 2) { pinch = null; drag = null; if (s <= 1.01) show(false); } return; }
+    if (!drag) return; const dx = e.clientX - drag.sx, d = drag; drag = null;
+    if (!d.moved && Date.now() - d.t < 300) {
+      const [px, py] = center(e.clientX, e.clientY);
+      if (e.pointerType === 'mouse' || Date.now() - lastTap < 320) { lastTap = 0; zoomAt(s > 1.01 ? 1 : 2.6, px, py); }
+      else lastTap = Date.now();
+      return;
+    }
+    if (s <= 1.01 && n > 1) { if (dx < -60) goTo(i + 1); else if (dx > 60) goTo(i - 1); else show(); }
+  };
+  stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+  stage.addEventListener('wheel', e => { e.preventDefault(); const [px, py] = center(e.clientX, e.clientY); zoomAt(s * (e.deltaY < 0 ? 1.18 : 1 / 1.18), px, py); }, {passive: false});
+  show(false); lb.querySelector('.lb-x').focus();
+}
+
+/* fiche produit : barre d'achat qui reste visible sur téléphone */
+const buybar = $('#buybar'), buyMain = $('.info .buy');
+if (buybar && buyMain && 'IntersectionObserver' in window) {
+  new IntersectionObserver(([en]) => { const on = !en.isIntersecting && en.boundingClientRect.top < 0;
+    buybar.classList.toggle('on', on); buybar.setAttribute('aria-hidden', String(!on)); buybar.querySelector('.add').tabIndex = on ? 0 : -1; }).observe(buyMain);
 }
 
 drawCart();
