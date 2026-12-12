@@ -1,5 +1,6 @@
 package fr.gemsofrod.cad.ui
 
+import fr.gemsofrod.cad.tr
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -118,12 +119,12 @@ fun ValueSlider(label: String, value: Double, range: ClosedFloatingPointRange<Do
                     OutlinedTextField(txt, { txt = it }, singleLine = true, suffix = { Text(unit) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { ok() }), modifier = Modifier.fillMaxWidth())
-                    Text("De ${fmt(range.start, decimals)} à ${fmt(range.endInclusive, decimals)} $unit" +
-                        (if (parsed != null && (parsed < range.start || parsed > range.endInclusive)) " — sera ramené dans la plage" else ""), color = C.text2, fontSize = 12.sp)
+                    Text(tr("De {0} à {1} {2}", fmt(range.start, decimals), fmt(range.endInclusive, decimals), unit) +
+                        (if (parsed != null && (parsed < range.start || parsed > range.endInclusive)) tr(" — sera ramené dans la plage") else ""), color = C.text2, fontSize = 12.sp)
                 }
             },
-            confirmButton = { TextButton(ok, enabled = parsed != null) { Text("Valider", color = C.gold2) } },
-            dismissButton = { TextButton({ typing = false }) { Text("Annuler", color = C.text2) } })
+            confirmButton = { TextButton(ok, enabled = parsed != null) { Text(tr("Valider"), color = C.gold2) } },
+            dismissButton = { TextButton({ typing = false }) { Text(tr("Annuler"), color = C.text2) } })
     }
 }
 
@@ -146,4 +147,4 @@ fun Gap(h: Int = 8) = Spacer(Modifier.height(h.dp))
 @Composable
 fun HGap(w: Int = 8) = Spacer(Modifier.width(w.dp))
 
-fun fmt(v: Double, decimals: Int = 2): String = String.format(java.util.Locale.FRANCE, "%.${decimals}f", v)
+fun fmt(v: Double, decimals: Int = 2): String = String.format(fr.gemsofrod.cad.I18n.locale, "%.${decimals}f", v)

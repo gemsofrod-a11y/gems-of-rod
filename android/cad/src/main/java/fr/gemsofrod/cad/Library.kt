@@ -13,7 +13,7 @@ import java.util.UUID
  */
 data class LibraryEntry(val id: String, val name: String, val kind: String, val data: JSONObject, val created: Long) {
     /** « element » : data = l'élément ; « chaton » : data = le chaton ajouté ; « composition » : data = { elements, sides }. */
-    val kindLabel: String get() = when (kind) { "chaton" -> "Chaton"; "composition" -> "Composition"; else -> "Élément" }
+    val kindLabel: String get() = when (kind) { "chaton" -> tr("Chaton"); "composition" -> tr("Composition"); else -> tr("Élément") }
 }
 
 object Library {
@@ -30,7 +30,7 @@ object Library {
     }
 
     fun add(ctx: Context, name: String, kind: String, data: JSONObject): LibraryEntry {
-        val e = LibraryEntry(UUID.randomUUID().toString(), name.ifBlank { "Sans nom" }, kind, JSONObject(data.toString()), System.currentTimeMillis())
+        val e = LibraryEntry(UUID.randomUUID().toString(), name.ifBlank { tr("Sans nom") }, kind, JSONObject(data.toString()), System.currentTimeMillis())
         write(ctx, listOf(e) + all(ctx)); return e
     }
 

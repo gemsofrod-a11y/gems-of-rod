@@ -496,17 +496,22 @@ le marché » : 11 modèles `bail.type` dans `engine/src/bail.js` — fils : ann
 sans toucher la pierre centrale), ruban, coulissante — réglages ouverture, épaisseur, largeur, effilement, hauteur, Ø des
 diamants ; vignettes `thumbs/belieres` par `npm run thumbs belieres`), jonc et créole (création libre avec `innerD`, diamètre
 intérieur) ; ajourés (motifs voronoï, dentelle, quadrillage, écailles ; option `through` : percés de part en part) ;
-**lot 5** — vidéo 360° depuis l'écran Rendu (le moteur filme le tour, `cad.turntable`,
+**lot 5** — vidéo 360° depuis l'écran Rendu (le moteur filme le tour, `cad.turntable` ; pendentifs, dessins et boucles
+d'oreilles rendus et filmés de face, bélière en haut, en tournant autour de leur fil — `flatJewel` dans `bridge.js`, 12/12/2026 ;
 l'app encode le MP4 par MediaCodec, `VideoEncoder.kt`), « Ma bibliothèque » (éléments, chatons, compositions gardés,
-`Library.kt`), copilote IA (`Copilot.kt`, bouton ✦ : demande en français tapée ou dictée, Claude renvoie la création
-modifiée, annulable ; SDK Java officiel d'Anthropic, modèle `claude-opus-5-5`, clé API de Sébastien gardée hors
-sauvegardes ; **seule partie de l'app qui va sur internet** — permission INTERNET ajoutée pour elle seule). **Mode Dessin**
+`Library.kt`) ; le copilote IA de ce lot a été **retiré le 09/12/2026** à la demande de Sébastien (plus
+aucune génération par IA ni permission INTERNET dans l'app, dans les deux variantes). **Mode Dessin**
 (01/12/2026, demande de Sébastien : dessiner au stylet et créer le métal d'après ses tracés, « les deux ») : case « Dessin »
 de l'accueil → `DrawScreen` (`ui/Draw.kt`, feuille quadrillée au mm, 15 à 60 mm, symétrie, remplir une forme fermée,
 annuler/rétablir) → `jewel: 'dessin'` + `cfg.drawing` ; le moteur (`engine/src/draw.js`) lisse les tracés (Chaikin) et en
 fait des fils ronds (tubes) ou plats (contour extrudé, manifold) et des plaques ; étapes Dessin / Attache (pendentif avec
 toute la gamme de bélières, tige de puce, broche, motif seul) / Décor (gravures « Partout ») ; et sur une bague, outil
 **Dessiner** de l'atelier : le trait suit le métal (lancer de rayons) et devient un élément `fil` soudé à la surface.
+Dessin enrichi le 09/12/2026 (demande de Sébastien) : outils **Main levée / Formes / Points** — 12 formes de base
+(ligne, arc, cercle, ovale, carré, rectangle, triangle, losange, hexagone, étoile, cœur, goutte) tirées en cadre ;
+chaque élément est porté par des points (`ctrl` : x, y, angle) qu'on déplace, toucher la courbe ajoute un point qu'on tire
+pour **courber** l'élément ; point arrondi (Catmull-Rom) ou anguleux ; le moteur reçoit toujours la courbe échantillonnée
+`pts` (inchangé) ; tests `DrawShapesTest`.
 **Boucles d'oreilles** (phase 3, 01/12/2026) : `jewel: 'boucle'` +
 `cfg.earring` (`type` puce / dormeuse / pendante, crochet `hook`, fermoir `lever`, tête `top` pierre ou bille, `topD`, liaison
 `len`, fil `wire`) — chaton au choix, attache soudée, vendues par paire (PDF : quantité 2) ; créole ornée : breloque
@@ -552,6 +557,19 @@ en goutte, pointe en haut, coiffée d'une **calotte à pétales** sous la béli�
 `briolette()`), perles goutte/briolette enfilées qui pendent elles aussi (`hangDrop`, jamais dans le buste) ; **serti
 griffes** (`FRAMES` : galerie, une griffe sur chaque pointe, les autres en miroir, `prongIdx`) ; le **serti clos épouse
 la pierre** : contour du rondiste recentré comme dans `gemGeometry` et décalé selon les normales (`rimOf`).
+**Version Play Store** (09/12/2026, demande de Sébastien : « le mettre payant sur Play Store ») : variantes
+`atelier` (son APK, `fr.gemsofrod.cad` : grille Gems of Rod, tout débloqué) et `play`
+(`fr.gemsofrod.studio`, « Gems of Rod Studio », bundle `.aab` en artefact de `cad-apk.yml` : sans
+INTERNET, tarifs vierges). **Mes tarifs** remplace la grille figée : métaux, serti, pierres au carat,
+perles et montage de collier, main d'œuvre, acompte, validité — ne jamais mettre la grille de la maison
+dans `src/main` ou `src/play`. **Studio Pro** par Google Play Billing (`studio_pro` mensuel 12,99 € /
+annuel 99,99 € avec 7 jours d'essai, `studio_pro_a_vie` 249 €) : gratuit (12/12/2026, demande de Sébastien :
+« donner l'envie de payer ») = bijoux classiques, 3 modèles, une sélection du catalogue (objet `Free` dans `Pro.kt` :
+4 pierres, 3 tailles, 5 corps, 4 sertis, 3 motifs et gravures par famille ; le reste montré avec un cadenas « PRO »),
+rendu filigrané, 3 projets ; Pro = création libre, Dessin (et l'outil Dessiner), collier libre, tout le catalogue et
+tous les modèles, exports, plans PDF, vidéo 360°, illimité, chiffrage. **Pour l'instant tout reste gratuit**
+(période de test, `PRO_FREE: "true"` dans `cad-apk.yml`) : ne pas activer le paiement sans demande de
+Sébastien. Prochaine étape demandée : traduire l'app dans les 9 langues. Voir `android/cad/README.md`.
 
 ---
 
