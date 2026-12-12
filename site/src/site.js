@@ -91,9 +91,14 @@ function markSold(slugs) {
   slugs.forEach(s => sold.add(s));
   $$('.card').forEach(c => { const b = c.querySelector('.add'); if (b && sold.has(b.dataset.slug)) { c.classList.add('sold'); b.disabled = true; b.textContent = 'Vendue'; } });
   $$('.info .add').forEach(b => { if (sold.has(b.dataset.slug)) { b.disabled = true; b.textContent = 'Cette pièce est vendue'; const st = $('.info .stock'); if (st) { st.textContent = 'Vendue'; st.classList.add('gone'); } } });
+  $$('[data-qty]').forEach(q => { if (sold.has(q.dataset.qty)) { q.textContent = 'Épuisé'; q.classList.add('gone'); } });
   drawCart(); drawSummary();
 }
-api('vendus').then(r => { if ((r.vendus || []).length) markSold(r.vendus); });
+/* stock en direct : quantités restantes des articles en plusieurs exemplaires */
+function showQty(rest) {
+  $$('[data-qty]').forEach(q => { const n = rest[q.dataset.qty]; if (typeof n === 'number') { q.textContent = n > 0 ? 'En stock : ' + n : 'Épuisé'; q.classList.toggle('gone', n <= 0); } });
+}
+api('vendus').then(r => { if (r.restants) showQty(r.restants); if ((r.vendus || []).length) markSold(r.vendus); });
 
 /* page de commande */
 const form = $('#orderForm');

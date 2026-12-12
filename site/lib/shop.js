@@ -31,6 +31,18 @@ async function recordSale(env, slug, ref) {
   return 'ok';
 }
 
+// Quantités restantes en ligne des articles listés dans stock.json : { slug: n }.
+export async function remaining(env) {
+  const out = {};
+  for (const [slug, s] of Object.entries(stock)) {
+    if (!s || typeof s !== 'object' || !(s.quantite > 0)) continue;
+    const { qty, tag } = stockOf(slug);
+    if (await env.ORDERS.get(soldOutKey(slug))) { out[slug] = 0; continue; }
+    out[slug] = Math.max(0, qty - Number(await env.ORDERS.get(`ventes:${slug}@${tag}`) || 0));
+  }
+  return out;
+}
+
 export const json = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
 

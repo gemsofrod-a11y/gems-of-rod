@@ -28,6 +28,10 @@ def clean(path):
     return f"{SITE}/" + re.sub(r"\.html$", "", path)
 CAT = json.loads((ROOT / "data" / "catalogue.json").read_text())["products"]
 MAISON = json.loads((ROOT / "data" / "maison.json").read_text())
+# Stock en ligne : pièce unique (1) sauf les articles listés dans stock.json (ex. loupes).
+STOCK = {k: v for k, v in json.loads((ROOT / "data" / "stock.json").read_text()).items() if isinstance(v, dict)}
+def qty(p): return int(STOCK.get(p["slug"], {}).get("quantite", 1)) if p["available"] else 0
+def qty_txt(n): return f"En stock : {n}" if n > 0 else "Épuisé"
 TARIFS = json.loads((ROOT / "data" / "tarifs.json").read_text())
 BY = {p["slug"]: p for p in CAT}
 EMAIL = MAISON.get("email", "").strip()
@@ -163,6 +167,7 @@ def card(p, r, lazy=True):
     return f"""<article class="card" data-cat="{key}" data-price="{p['price']}" data-name="{e(p['name'])}">
 <div class="pic"><img src="{r}{e(img(p))}" alt="{e(p['name'])}"{' loading="lazy"' if lazy else ''}>{second}</div>
 <div class="cb"><h3><a href="{r}produit/{p['slug']}.html">{e(p['name'])}</a></h3><p class="meta">{e(card_meta(p))}</p>
+<p class="qty" data-qty="{p['slug']}">{qty_txt(qty(p))}</p>
 <div class="row"><span class="price">{eur(p['price'])}</span><button class="btn sm add" data-slug="{p['slug']}">Ajouter au panier</button></div></div>
 </article>"""
 
@@ -580,7 +585,7 @@ def product(p):
     <span class="tag">{e(label)}</span>
     <h1>{e(p['name'])}</h1>
     <span class="price">{eur(p['price'])}</span>
-    <p class="stock">{'Disponible' if p['available'] else 'Vendu'}</p>
+    <p class="stock" data-qty="{p['slug']}">{qty_txt(qty(p))}</p>
     <div class="buy"><button class="btn solid add" data-slug="{p['slug']}" data-label="Ajouter au panier">Ajouter au panier</button>
     <a class="btn" href="{contact(p['name'])}">Poser une question</a></div>
     <ul class="assur">{"".join(f"<li>{e(t)}</li>" for t in TERMS)}<li>Paiement par carte sécurisé via SumUp</li></ul>

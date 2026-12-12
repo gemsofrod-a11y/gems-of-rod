@@ -171,6 +171,8 @@ select{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius
 .info .price{display:block;font-size:38px;margin:18px 0 6px}
 .info .stock{color:var(--mute);font-size:15px}
 .info .stock.gone{color:var(--gold2)}
+.card .qty{margin:2px 0 0;font-size:13px;letter-spacing:.02em;color:var(--gold2)}
+.card .qty.gone{color:var(--mute)}
 .it.gone img{filter:grayscale(.7) brightness(.6)}
 .it.gone .price{color:var(--gold2);font:500 15px var(--sans)}
 .gone-msg{display:block;font-style:normal;font-size:13.5px;line-height:1.4;color:var(--gold2);margin-top:4px}
