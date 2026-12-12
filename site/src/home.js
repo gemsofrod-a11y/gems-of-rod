@@ -20,7 +20,7 @@ function setWork(i) {
   if (i === curW || !slides[i]) return;
   const first = curW < 0; curW = i;
   const d = slides[i].dataset, t = $('xTxt');
-  $('xNum').textContent = String(i + 1).padStart(2, '0');
+  if ($('xNum')) $('xNum').textContent = String(i + 1).padStart(2, '0');
   const go = () => { $('xName').textContent = d.name; $('xMeta').textContent = d.meta; $('xPrice').textContent = d.price; $('xLink').href = d.href; t.classList.remove('x-out'); };
   if (first || reduce) go(); else { t.classList.add('x-out'); setTimeout(go, 280); }
 }

@@ -270,7 +270,6 @@ def home():
   <h2>Nos pièces</h2>
   <div class="x-frame">{slides}</div>
   <div class="x-info">
-   <div class="x-num"><i><span id="xNum">01</span></i><small>/ {len(pieces):02d}</small></div>
    <div class="x-txt" id="xTxt">
     <h3 id="xName">{e(t0)}</h3>
     <div class="x-meta" id="xMeta">{e(m0)}</div>
