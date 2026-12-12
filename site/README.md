@@ -133,6 +133,27 @@ savoir, clé de tarif). Dessins vue de dessus calculés facette par facette par
 `python3 tools/cuts.py > planche.html`). Filtres par famille dans `src/simu.js`. Les
 tailles sans tarif dans la grille de Sébastien affichent « Tarif confirmé sur devis ».
 
+## Traduction (9 langues)
+
+Le site est construit en français, puis `build.py` appelle `localise()` qui écrit
+`dist/<langue>/…` pour chaque langue dont `i18n/<langue>.json` existe (en, es, it,
+de, pt, ru, nl, zh). Chaque dictionnaire associe un texte français (morceau de HTML
+avec ses balises en ligne) à sa traduction ; prix, poids, mesures et « photo N » se
+traduisent tout seuls. Les textes JavaScript passent par `tr('…')` (`site.js`,
+`simu.js`, script des tarifs).
+
+Après l'ajout d'un produit ou d'un texte :
+
+```bash
+python3 tools/build.py                 # écrit i18n/.cles.json et compte les manquants
+python3 tools/i18n.py manquants en     # textes à traduire (JSON), idem pour chaque langue
+```
+
+Ajouter les traductions dans `i18n/<langue>.json` en gardant balises, liens et
+marqueurs (`{p}`, `{m}`, `{n}`, `{noms}`, `{ref}`, `{mm}`, `%1`, `%2`). Un texte non
+traduit reste en français. Les pages légales portent une note « seule la version
+française fait foi ».
+
 ## Référencement (SEO)
 
 - Adresses publiques sans `.html` (`clean()` dans `tools/build.py`) : canonical, `og:url`, sitemap, JSON-LD et liens internes. Cloudflare Pages redirige `x.html` → `x` (308), Google doit recevoir l'adresse finale.
