@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import fr.gemsofrod.assistant.AppConfig
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.unit.dp
@@ -62,6 +63,14 @@ fun SettingsScreen(
             )
             if (isSignedIn) {
                 OutlinedButton(onClick = onSignOut) { Text("Se déconnecter") }
+            } else if (!AppConfig.isGoogleConfigured) {
+                Text(
+                    "La connexion Google n'est pas encore configurée dans cette version de " +
+                        "l'app : il faut d'abord créer l'identifiant Google (guide « Connexion " +
+                        "Google » du README), puis installer la version suivante.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
             } else {
                 Button(onClick = onSignIn) { Text("Se connecter avec Google") }
             }

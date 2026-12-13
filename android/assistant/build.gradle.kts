@@ -4,6 +4,13 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// ID client OAuth Google de type « Android » (Google Cloud Console), à
+// renseigner ICI SEULEMENT : le schéma de redirection et AppConfig en sont
+// déduits. Public, sans secret (client Android, PKCE). Guide pas à pas :
+// README.md, « Connexion Google ».
+val googleOAuthClientId = "REMPLACER_MOI.apps.googleusercontent.com"
+val googleRedirectScheme = "com.googleusercontent.apps." + googleOAuthClientId.removeSuffix(".apps.googleusercontent.com")
+
 android {
     namespace = "fr.gemsofrod.assistant"
     compileSdk = 36
@@ -12,7 +19,6 @@ android {
         applicationId = "fr.gemsofrod.assistant"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
         versionName = "0.1.0"
 
         // Schéma de redirection OAuth (AppAuth) : capturé par l'activité de la
@@ -21,7 +27,27 @@ android {
         // créé dans Google Cloud Console : c'est l'ID client Google inversé,
         // ex. un ID "123-abc.apps.googleusercontent.com" devient
         // "com.googleusercontent.apps.123-abc". Voir android/assistant/README.md.
-        manifestPlaceholders["appAuthRedirectScheme"] = "com.googleusercontent.apps.REMPLACER_MOI"
+        manifestPlaceholders["appAuthRedirectScheme"] = googleRedirectScheme
+        buildConfigField("String", "GOOGLE_OAUTH_CLIENT_ID", "\"$googleOAuthClientId\"")
+        buildConfigField("String", "GOOGLE_REDIRECT_SCHEME", "\"$googleRedirectScheme\"")
+        // Numéro de version = numéro de compilation GitHub (assistant-apk.yml),
+        // pour que chaque nouvelle version s'installe par-dessus l'ancienne.
+        versionCode = (System.getenv("ASSISTANT_BUILD") ?: "1").toInt()
+    }
+
+    // Clé de signature FIXE, versionnée exprès (comme pour Gestion) : Google
+    // n'autorise la connexion qu'à l'app signée par la clé dont l'empreinte
+    // SHA-1 est déclarée dans Google Cloud Console, et le téléphone n'accepte
+    // une mise à jour que signée par la même clé. Clé de débogage, propre à
+    // cette app distribuée en APK direct, jamais utilisée pour le Play Store.
+    // SHA-1 : EA:B6:C1:A1:C0:92:1A:20:10:2A:FD:7D:B2:71:56:F8:C7:33:4B:0E
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
 
     compileOptions {
@@ -35,6 +61,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

@@ -297,6 +297,14 @@ sans danger → « GoR-✓ Sans danger ». Outil Saphir `check_email_security`.
 Ne jamais versionner une pièce jointe réelle de client dans les tests
 (échantillons fabriqués uniquement). Voir `android/assistant/README.md`.
 
+Installation (13/12/2026) : APK à adresse fixe publiée par
+`assistant-apk.yml` (release `assistant-latest`,
+`gems-of-rod-saphir.apk`), signée par la clé fixe versionnée
+`android/assistant/debug.keystore` (SHA-1 déclarée chez Google, ne jamais la
+régénérer). L'ID client OAuth Google se renseigne à un seul endroit :
+`googleOAuthClientId` en tête de `android/assistant/build.gradle.kts`. Guide
+pas à pas : artifact « Installer Saphir ».
+
 Coût réduit le même jour (choix de Sébastien) : règles gratuites avant tout
 appel à Claude (`triage/FreeRules.kt` — pubs/newsletters de l'onglet
 Promotions et notifications automatiques ; tout ce qui parle de devis,

@@ -63,71 +63,61 @@ l'usage : consultez console.anthropic.com → Facturation pour le coût réel.
 - *Sans clé Anthropic* : le tri tourne quand même (analyse de sécurité et
   règles gratuites) ; les autres emails restent intacts dans la boîte.
 
-## Configuration requise avant de compiler
+## Installation et connexion Google
 
-### 1. Créer le client OAuth "Android" dans Google Cloud Console
+### Télécharger Saphir
 
-Le projet Google Cloud est probablement déjà créé pour `backend/` (voir
-`backend/README.md`) — réutilisez-le, ajoutez juste un nouveau client :
+Adresse fixe, toujours la dernière version (workflow `assistant-apk.yml`,
+publié à chaque modification de `android/assistant`) :
+https://github.com/gemsofrod-a11y/gems-of-rod/releases/download/assistant-latest/gems-of-rod-saphir.apk
 
-1. [console.cloud.google.com](https://console.cloud.google.com) → le projet
-   utilisé pour `backend/` → **APIs et services → Identifiants**.
-2. **Créer des identifiants → ID client OAuth** → type d'application
-   **Android**.
-3. Nom du package : `fr.gemsofrod.assistant`.
-4. Empreinte du certificat SHA-1 : pour un build debug (recommandé, pas
-   besoin de signer pour un usage personnel sideloadé) :
-   ```bash
-   keytool -list -v -keystore ~/.android/debug.keystore \
-     -alias androiddebugkey -storepass android -keypass android
-   ```
-   Copiez la valeur `SHA1:`.
-5. Créez. Google affiche l'**ID client** (ex.
-   `123456789-abcdefg.apps.googleusercontent.com`). Pas de secret associé
-   pour ce type de client (client public, normal).
-6. Vérifiez que l'API Gmail est activée sur ce projet (elle l'est déjà si
-   `backend/` fonctionne) et que le scope `gmail.modify` est autorisé sur
-   l'écran de consentement OAuth.
+Signée par la clé fixe `debug.keystore` de ce dossier, pour que chaque
+nouvelle version s'installe par-dessus l'ancienne et que Google reconnaisse
+l'app. Empreinte SHA-1 de cette clé :
 
-### 2. Renseigner l'ID client dans le code
+    EA:B6:C1:A1:C0:92:1A:20:10:2A:FD:7D:B2:71:56:F8:C7:33:4B:0E
 
-Deux endroits à modifier avec le **même** ID client (inversé) :
+### Connexion Google (une seule fois, ~10 minutes)
 
-- `app/src/main/java/fr/gemsofrod/assistant/AppConfig.kt` :
-  ```kotlin
-  const val GOOGLE_OAUTH_CLIENT_ID = "123456789-abcdefg.apps.googleusercontent.com"
-  val GOOGLE_OAUTH_REDIRECT_URI: Uri = Uri.parse("com.googleusercontent.apps.123456789-abcdefg:/oauth2redirect")
-  ```
-- `build.gradle.kts` (`manifestPlaceholders["appAuthRedirectScheme"]`) :
-  ```kotlin
-  manifestPlaceholders["appAuthRedirectScheme"] = "com.googleusercontent.apps.123456789-abcdefg"
-  ```
+Tant que ce n'est pas fait, l'écran Réglages l'indique en rouge et le bouton
+« Se connecter avec Google » n'apparaît pas.
 
-Le schéma de redirection est l'ID client "inversé" (segments dans l'ordre
-inverse, séparés par des points) — c'est la convention standard de Google
-pour les clients OAuth Android, reconnue automatiquement.
+1. Ouvrir https://console.cloud.google.com avec le compte
+   `gemsofrod@gmail.com`. Choisir le projet déjà utilisé pour `backend/`
+   (s'il existe) ou en créer un nommé « Gems of Rod Saphir ».
+2. **API Gmail** : menu ☰ → *API et services* → *Bibliothèque* → « Gmail
+   API » → *Activer*.
+3. **Écran de consentement** (*Google Auth Platform*) :
+   - *Branding* : nom « Saphir », e-mail d'assistance `gemsofrod@gmail.com`.
+   - *Audience* : type *Externe* ; ajouter `gemsofrod@gmail.com` comme
+     utilisateur test ; puis **Publier l'application** (« En production »).
+     En mode « Test », Google déconnecte l'app tous les 7 jours. L'app n'a
+     pas besoin d'être vérifiée par Google pour un usage personnel.
+   - *Accès aux données* : *Ajouter ou supprimer des champs d'application* →
+     `https://www.googleapis.com/auth/gmail.modify`.
+4. **Identifiant** : *Clients* → *Créer un client* → type **Android** :
+   - Nom du package : `fr.gemsofrod.assistant`
+   - Empreinte SHA-1 : la valeur ci-dessus
+   - *Paramètres avancés* : cocher **Activer le schéma d'URI personnalisé**
+     (Saphir revient dans l'app par ce schéma après la connexion).
+   - *Créer*, puis copier l'**ID client** (`123456-abc….apps.googleusercontent.com`).
+     Il est public (pas de secret pour un client Android).
+5. Renseigner cet ID à **un seul endroit** : `googleOAuthClientId` en tête de
+   `build.gradle.kts` (le schéma de redirection et `AppConfig` en sont
+   déduits). Le workflow publie alors une nouvelle version.
 
-### 3. Compiler
+### Premier lancement sur le téléphone
 
-```bash
-cd android
-./gradlew :assistant:assembleDebug
-# APK : android/assistant/build/outputs/apk/debug/assistant-debug.apk
-```
-
-Ou depuis Android Studio : ouvrir `android/`, configuration de lancement
-`assistant`.
-
-### 4. Premier lancement sur le téléphone
-
-1. Installer l'APK (sideload — pas besoin du Play Store).
-2. Ouvrir l'app → Réglages → **Se connecter avec Google** → choisir
-   `gemsofrod@gmail.com` → accepter l'accès Gmail demandé.
-3. Toujours dans Réglages, coller votre **clé API Anthropic**
-   (console.anthropic.com → Clés API).
-4. Retour à l'écran principal : appuyer sur *Parler*, ou taper une
-   question. Le tri automatique démarre dès que les deux réglages ci-dessus
-   sont faits (toutes les 15 minutes, en tâche de fond).
+1. Ouvrir le lien de téléchargement, autoriser l'installation depuis le
+   navigateur si Android le demande, installer.
+2. Saphir → Réglages → **Se connecter avec Google** → `gemsofrod@gmail.com`.
+   Google affiche « Google n'a pas validé cette application » : *Paramètres
+   avancés* → *Accéder à Saphir*, puis accepter l'accès Gmail.
+3. Toujours dans Réglages : **clé API Anthropic** (console.anthropic.com →
+   Clés API) et, si vous le souhaitez, **clé VirusTotal** (facultative).
+4. Le tri automatique démarre dès la connexion Google (toutes les 15
+   minutes, en tâche de fond) ; autoriser les notifications pour recevoir
+   les alertes de sécurité.
 
 ## Si la compilation échoue : points à vérifier en premier
 
