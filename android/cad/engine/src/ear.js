@@ -156,6 +156,10 @@ export const EAR_HOLES = [
   { id: 'contraconch', label: 'Contraconch', p: [292, 286] },
   { id: 'snug', label: 'Snug', p: [292, 352], to: [0.2, 1] },
   { id: 'conque', label: 'Conque', p: [262, 340], to: [1, 0.2] },
+  // manchettes (ear cuffs) : sans trou, elles enserrent le rebord de l'hélix
+  { id: 'manchette-haut', label: 'Manchette haut', p: [222, 66], cuff: true },
+  { id: 'manchette-milieu', label: 'Manchette milieu', p: [356, 205], cuff: true },
+  { id: 'manchette-bas', label: 'Manchette bas', p: [348, 268], cuff: true },
 ];
 const unmm = (x, y) => [x / S + C0[0], -y / S + C0[1]];
 function insidePoly(p) { let c = false; for (let i = 0, j = NOUT - 1; i < NOUT; j = i++) { const a = OUTLINE[i], b = OUTLINE[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
