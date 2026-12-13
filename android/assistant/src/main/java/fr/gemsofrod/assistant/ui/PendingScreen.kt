@@ -23,6 +23,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,8 +43,15 @@ fun PendingScreen(
     onReject: (id: String) -> Unit,
 ) {
     Scaffold(
+        modifier = Modifier.background(Saphir.Background),
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent,
+                    titleContentColor = Saphir.Ivory,
+                    navigationIconContentColor = Saphir.Gold,
+                ),
                 title = { Text("Emails en attente") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -82,8 +92,10 @@ private fun PendingCard(
     val danger = item.category == "security_danger"
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (danger) Saphir.Ruby.copy(alpha = 0.6f) else Saphir.Line),
         colors = if (danger) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
-        else CardDefaults.cardColors(),
+        else CardDefaults.cardColors(containerColor = Saphir.Surface),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             if (danger) {
@@ -95,7 +107,7 @@ private fun PendingCard(
                 )
             }
             Text(item.subject.ifBlank { "(sans objet)" }, style = MaterialTheme.typography.titleMedium)
-            Text(item.fromAddr, style = MaterialTheme.typography.bodySmall)
+            Text(item.fromAddr, style = MaterialTheme.typography.bodySmall, color = Saphir.Gold)
             Text(item.snippet, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
             HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
             Text(

@@ -12,7 +12,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.material3.MaterialTheme
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
@@ -28,6 +29,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import fr.gemsofrod.assistant.ui.HomeScreen
+import fr.gemsofrod.assistant.ui.Saphir
+import fr.gemsofrod.assistant.ui.SaphirTheme
 import fr.gemsofrod.assistant.ui.PendingScreen
 import fr.gemsofrod.assistant.ui.SettingsScreen
 import fr.gemsofrod.assistant.voice.TtsController
@@ -43,9 +46,13 @@ class MainActivity : ComponentActivity() {
         tts = TtsController(this)
         viewModel.onSpeakReply = { text -> tts?.speak(text) }
 
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
         setContent {
-            MaterialTheme {
-                Surface(modifier = Modifier.fillMaxSize()) {
+            SaphirTheme {
+                Surface(modifier = Modifier.fillMaxSize(), color = Saphir.Night) {
                     AssistantApp(viewModel)
                 }
             }
@@ -136,6 +143,7 @@ private fun AssistantApp(viewModel: AssistantViewModel) {
             HomeScreen(
                 state = state,
                 onMicClick = { startListening() },
+                onSendText = { text -> viewModel.sendVoiceText(text, speak = false) },
                 onOpenPending = { navController.navigate("pending") },
                 onOpenSettings = { navController.navigate("settings") },
             )

@@ -124,7 +124,9 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun sendVoiceText(text: String) {
+    /** Demande à Saphir. `speak` : réponse lue à voix haute (demande dictée) ;
+     * une demande écrite reçoit une réponse écrite seulement. */
+    fun sendVoiceText(text: String, speak: Boolean = true) {
         if (!_state.value.isConfigured) {
             _state.update {
                 it.copy(error = "Connectez-vous à Google et renseignez votre clé Anthropic dans Réglages.")
@@ -136,7 +138,7 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
             try {
                 val result = saphirAgent.handleTurn(text, sessionId)
                 _state.update { it.copy(transcript = it.transcript + ChatLine(false, result.reply), isBusy = false) }
-                onSpeakReply?.invoke(result.reply)
+                if (speak) onSpeakReply?.invoke(result.reply)
                 refreshPendingDigest()
             } catch (e: Exception) {
                 _state.update { it.copy(isBusy = false, error = "Erreur : ${e.message}") }

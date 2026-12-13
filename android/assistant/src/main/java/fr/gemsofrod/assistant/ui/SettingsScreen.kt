@@ -17,6 +17,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,8 +46,15 @@ fun SettingsScreen(
     var vtKey by remember(currentVirusTotalKey) { mutableStateOf(currentVirusTotalKey) }
 
     Scaffold(
+        modifier = Modifier.background(Saphir.Background),
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent,
+                    titleContentColor = Saphir.Ivory,
+                    navigationIconContentColor = Saphir.Gold,
+                ),
                 title = { Text("Réglages") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -55,9 +65,9 @@ fun SettingsScreen(
         },
     ) { padding ->
         Column(modifier = Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp)) {
-            Text("Compte Gmail", style = MaterialTheme.typography.titleMedium)
+            Text("Compte Gmail", style = MaterialTheme.typography.titleLarge, color = Saphir.Gold)
             Text(
-                if (isSignedIn) "Connecté à gemsofrod@gmail.com." else "Pas encore connecté.",
+                if (isSignedIn) "Connecté à Gmail." else "Pas encore connecté.",
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
             )
@@ -77,10 +87,11 @@ fun SettingsScreen(
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 20.dp))
 
-            Text("Clé API Anthropic", style = MaterialTheme.typography.titleMedium)
+            Text("Clé API Anthropic", style = MaterialTheme.typography.titleLarge, color = Saphir.Gold)
             Text(
-                "Nécessaire pour que Saphir fonctionne (conversation, tri automatique des " +
-                    "emails, devis). Trouvable sur console.anthropic.com.",
+                "Pour discuter avec Saphir et trier les emails délicats. Sans clé, Saphir " +
+                    "analyse quand même les emails (virus) et trie gratuitement publicités et " +
+                    "notifications. Trouvable sur console.anthropic.com.",
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
             )
@@ -97,7 +108,7 @@ fun SettingsScreen(
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 20.dp))
 
-            Text("Analyse antivirus (facultatif)", style = MaterialTheme.typography.titleMedium)
+            Text("Analyse antivirus (facultatif)", style = MaterialTheme.typography.titleLarge, color = Saphir.Gold)
             Text(
                 "Chaque email avec des liens ou des pièces jointes est déjà analysé sur le " +
                     "téléphone. Avec une clé VirusTotal gratuite (virustotal.com, « API key » " +
