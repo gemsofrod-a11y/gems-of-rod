@@ -1,6 +1,7 @@
 package fr.gemsofrod.assistant
 
 import android.app.Application
+import android.app.PendingIntent
 import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -41,9 +42,7 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val tokenStore = TokenStore(application)
     private val localStore = LocalStore(application)
-    private val authManager = GoogleAuthManager(
-        application, tokenStore, AppConfig.GOOGLE_OAUTH_CLIENT_ID, AppConfig.GOOGLE_OAUTH_REDIRECT_URI,
-    )
+    private val authManager = GoogleAuthManager(application, tokenStore)
     private val gmailClient = GmailClient(authManager)
     private val saphirAgent = SaphirAgent(
         context = application,
@@ -80,17 +79,29 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun buildSignInIntent(): Intent = authManager.buildSignInIntent()
+    /** Lance la connexion Google : `showGoogleScreen` reçoit l'écran Google à
+     * afficher (choix du compte, accord pour Gmail) s'il y en a un. */
+    fun startSignIn(showGoogleScreen: (PendingIntent) -> Unit) {
+        viewModelScope.launch {
+            runCatching { authManager.beginSignIn() }
+                .onSuccess { screen -> if (screen != null) showGoogleScreen(screen) else afterSignIn() }
+                .onFailure { e -> _state.update { it.copy(error = "Connexion Google échouée : ${e.message}") } }
+        }
+    }
 
     fun handleSignInResult(data: Intent?) {
         viewModelScope.launch {
             authManager.handleSignInResult(data).onFailure { e ->
                 _state.update { it.copy(error = "Connexion Google échouée : ${e.message}") }
             }
-            refreshConfigState()
-            if (_state.value.isSignedIn) TriageScheduler.schedule(getApplication())
-            if (_state.value.isSignedIn) refreshPendingDigest()
+            afterSignIn()
         }
+    }
+
+    private fun afterSignIn() {
+        refreshConfigState()
+        if (_state.value.isSignedIn) TriageScheduler.schedule(getApplication())
+        if (_state.value.isSignedIn) refreshPendingDigest()
     }
 
     fun signOut() {

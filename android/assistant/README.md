@@ -98,13 +98,15 @@ Tant que ce n'est pas fait, l'écran Réglages l'indique en rouge et le bouton
 4. **Identifiant** : *Clients* → *Créer un client* → type **Android** :
    - Nom du package : `fr.gemsofrod.assistant`
    - Empreinte SHA-1 : la valeur ci-dessus
-   - *Paramètres avancés* : cocher **Activer le schéma d'URI personnalisé**
-     (Saphir revient dans l'app par ce schéma après la connexion).
+   - Rien à cocher dans *Paramètres avancés* : Saphir se connecte par la
+     connexion Google intégrée au téléphone (services Google Play,
+     `AuthorizationClient`), qui reconnaît l'app au nom du package et à la
+     SHA-1. Google ne propose plus le « schéma d'URI personnalisé » sur les
+     nouveaux clients Android (constaté le 13/12/2026), d'où l'abandon d'AppAuth.
    - *Créer*, puis copier l'**ID client** (`123456-abc….apps.googleusercontent.com`).
      Il est public (pas de secret pour un client Android).
 5. Renseigner cet ID à **un seul endroit** : `googleOAuthClientId` en tête de
-   `build.gradle.kts` (le schéma de redirection et `AppConfig` en sont
-   déduits). Le workflow publie alors une nouvelle version.
+   `build.gradle.kts` (`AppConfig` en est déduit). Le workflow publie alors une nouvelle version.
 
 ### Premier lancement sur le téléphone
 
@@ -125,15 +127,15 @@ Par ordre de risque décroissant (du plus probable au moins probable, selon
 ce qui n'a pas pu être vérifié faute de compilateur) :
 
 1. **Versions Gradle exactes** des nouvelles dépendances
-   (`net.openid:appauth:0.11.1`, `com.tom-roush:pdfbox-android:2.0.27.0`,
+   (`com.google.android.gms:play-services-auth:21.3.0`, `com.tom-roush:pdfbox-android:2.0.27.0`,
    `androidx.security:security-crypto:1.1.0-alpha06`,
    `androidx.work:work-runtime-ktx:2.9.1`) dans `build.gradle.kts` : si une
    version précise n'existe plus sur Maven Central, Android Studio proposera
    la version disponible la plus proche — accepter la suggestion.
-2. **AppAuth** (`auth/GoogleAuthManager.kt`) : l'API utilisée
-   (`AuthState`, `AuthorizationService`, `AuthorizationRequest.Builder`,
-   `NoClientAuthentication`) est stable depuis des années, mais n'a pas pu
-   être vérifiée à la compilation.
+2. **Connexion Google** (`auth/GoogleAuthManager.kt`) : `Identity.getAuthorizationClient`,
+   `AuthorizationRequest.builder()`, `AuthorizationResult` (services Google
+   Play). Le compte autorisé est retenu par son adresse pour redemander un
+   jeton sans écran, y compris en tâche de fond.
 3. **PdfBox-Android** (`ai/PdfTextExtractor.kt`) : `PDFBoxResourceLoader.init()`
    doit être appelé avant toute utilisation — déjà fait automatiquement à la
    première extraction, mais à surveiller si une erreur de ressources

@@ -30,9 +30,7 @@ class TriageWorker(appContext: Context, params: WorkerParameters) : CoroutineWor
         // règles gratuites ; seuls les emails qui demandent Claude restent intacts.
         val apiKey = tokenStore.anthropicApiKey
 
-        val authManager = GoogleAuthManager(
-            applicationContext, tokenStore, AppConfig.GOOGLE_OAUTH_CLIENT_ID, AppConfig.GOOGLE_OAUTH_REDIRECT_URI,
-        )
+        val authManager = GoogleAuthManager(applicationContext, tokenStore)
         if (!authManager.isSignedIn) {
             authManager.dispose()
             return Result.success()

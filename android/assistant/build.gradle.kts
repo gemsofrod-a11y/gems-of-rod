@@ -6,10 +6,9 @@ plugins {
 
 // ID client OAuth Google de type « Android » (Google Cloud Console), à
 // renseigner ICI SEULEMENT : le schéma de redirection et AppConfig en sont
-// déduits. Public, sans secret (client Android, PKCE). Guide pas à pas :
+// déduits. Public, sans secret (client Android). Guide pas à pas :
 // README.md, « Connexion Google ».
 val googleOAuthClientId = "259211075435-fnrcn54t4ep1n2dlae0k0dukgo72vovc.apps.googleusercontent.com"
-val googleRedirectScheme = "com.googleusercontent.apps." + googleOAuthClientId.removeSuffix(".apps.googleusercontent.com")
 
 android {
     namespace = "fr.gemsofrod.assistant"
@@ -21,15 +20,7 @@ android {
         targetSdk = 36
         versionName = "0.1.0"
 
-        // Schéma de redirection OAuth (AppAuth) : capturé par l'activité de la
-        // librairie AppAuth elle-même (fusionnée automatiquement dans le
-        // manifeste). À REMPLACER par le vôtre une fois le client OAuth Android
-        // créé dans Google Cloud Console : c'est l'ID client Google inversé,
-        // ex. un ID "123-abc.apps.googleusercontent.com" devient
-        // "com.googleusercontent.apps.123-abc". Voir android/assistant/README.md.
-        manifestPlaceholders["appAuthRedirectScheme"] = googleRedirectScheme
         buildConfigField("String", "GOOGLE_OAUTH_CLIENT_ID", "\"$googleOAuthClientId\"")
-        buildConfigField("String", "GOOGLE_REDIRECT_SCHEME", "\"$googleRedirectScheme\"")
         // Numéro de version = numéro de compilation GitHub (assistant-apk.yml),
         // pour que chaque nouvelle version s'installe par-dessus l'ancienne.
         versionCode = (System.getenv("ASSISTANT_BUILD") ?: "1").toInt()
@@ -83,11 +74,10 @@ dependencies {
     implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 
-    // Connexion Google directement dans l'app (OAuth 2.0 + PKCE, sans passer
-    // par un serveur) — voir auth/GoogleAuthManager.kt.
-    implementation("net.openid:appauth:0.11.1")
-    implementation("androidx.browser:browser:1.8.0")
-    // Stockage chiffré du refresh token Google (Android Keystore).
+    // Connexion Google intégrée au téléphone (Google Identity Services) —
+    // voir auth/GoogleAuthManager.kt.
+    implementation("com.google.android.gms:play-services-auth:21.3.0")
+    // Stockage chiffré des clés et du compte connecté (Android Keystore).
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
 
     // Appels directs à l'API Anthropic (Saphir) depuis le téléphone — voir

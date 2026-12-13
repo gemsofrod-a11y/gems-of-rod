@@ -1,7 +1,5 @@
 package fr.gemsofrod.assistant
 
-import android.net.Uri
-
 /** Identifiants OAuth Google de l'app — à remplacer une fois le client OAuth
  * de type "Android" créé dans Google Cloud Console (voir README.md). Un ID
  * client Android est un identifiant PUBLIC (pas de secret associé, PKCE
@@ -11,9 +9,6 @@ import android.net.Uri
 object AppConfig {
     // Renseigné une seule fois dans build.gradle.kts (googleOAuthClientId).
     const val GOOGLE_OAUTH_CLIENT_ID = BuildConfig.GOOGLE_OAUTH_CLIENT_ID
-
-    // Même schéma que manifestPlaceholders["appAuthRedirectScheme"] (ID client inversé).
-    val GOOGLE_OAUTH_REDIRECT_URI: Uri = Uri.parse(BuildConfig.GOOGLE_REDIRECT_SCHEME + ":/oauth2redirect")
 
     /** Faux tant que l'ID client Google n'a pas été renseigné. */
     val isGoogleConfigured: Boolean get() = !GOOGLE_OAUTH_CLIENT_ID.startsWith("REMPLACER_MOI")

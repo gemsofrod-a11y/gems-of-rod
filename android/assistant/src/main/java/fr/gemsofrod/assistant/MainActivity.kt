@@ -9,6 +9,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.material3.MaterialTheme
@@ -87,9 +88,13 @@ private fun AssistantApp(viewModel: AssistantViewModel) {
         }
     }
 
+    // Écran de connexion Google des services Google Play (choix du compte,
+    // accord pour Gmail) — voir auth/GoogleAuthManager.kt.
     val signInLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result -> viewModel.handleSignInResult(result.data) }
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) viewModel.handleSignInResult(result.data)
+    }
 
     val speechLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -147,7 +152,11 @@ private fun AssistantApp(viewModel: AssistantViewModel) {
             SettingsScreen(
                 isSignedIn = state.isSignedIn,
                 currentApiKey = state.anthropicApiKey,
-                onSignIn = { signInLauncher.launch(viewModel.buildSignInIntent()) },
+                onSignIn = {
+                    viewModel.startSignIn { screen ->
+                        signInLauncher.launch(IntentSenderRequest.Builder(screen.intentSender).build())
+                    }
+                },
                 onSignOut = { viewModel.signOut() },
                 onSaveApiKey = { key -> viewModel.saveApiKey(key) },
                 currentVirusTotalKey = state.virusTotalApiKey,
