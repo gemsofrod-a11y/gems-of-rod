@@ -49,6 +49,9 @@ jobs:
       - name: Run unit tests (JVM, sans émulateur)
         run: ./gradlew :app:testDebugUnitTest --tests "fr.gemsofrod.encyclopedie.data.*" --no-daemon
 
+      - name: Tests analyse de sécurité des emails (assistant Saphir)
+        run: ./gradlew :assistant:testDebugUnitTest --tests "fr.gemsofrod.assistant.security.*" --no-daemon
+
       - name: Upload test report on failure
         if: failure()
         uses: actions/upload-artifact@v4

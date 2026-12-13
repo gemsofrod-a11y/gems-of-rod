@@ -150,6 +150,8 @@ private fun AssistantApp(viewModel: AssistantViewModel) {
                 onSignIn = { signInLauncher.launch(viewModel.buildSignInIntent()) },
                 onSignOut = { viewModel.signOut() },
                 onSaveApiKey = { key -> viewModel.saveApiKey(key) },
+                currentVirusTotalKey = state.virusTotalApiKey,
+                onSaveVirusTotalKey = { key -> viewModel.saveVirusTotalKey(key) },
                 onBack = { navController.popBackStack() },
             )
         }

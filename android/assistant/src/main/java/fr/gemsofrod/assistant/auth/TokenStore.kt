@@ -30,6 +30,12 @@ class TokenStore(context: Context) {
         get() = prefs.getString(KEY_ANTHROPIC_KEY, "") ?: ""
         set(value) = prefs.edit().putString(KEY_ANTHROPIC_KEY, value.trim()).apply()
 
+    /** Clé VirusTotal (gratuite, optionnelle) pour le second avis antivirus
+     * de l'analyse de sécurité — voir security/VirusTotalClient.kt. */
+    var virusTotalApiKey: String
+        get() = prefs.getString(KEY_VIRUSTOTAL_KEY, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_VIRUSTOTAL_KEY, value.trim()).apply()
+
     fun clearAuthState() {
         prefs.edit().remove(KEY_AUTH_STATE).apply()
     }
@@ -37,5 +43,6 @@ class TokenStore(context: Context) {
     companion object {
         private const val KEY_AUTH_STATE = "google_auth_state"
         private const val KEY_ANTHROPIC_KEY = "anthropic_api_key"
+        private const val KEY_VIRUSTOTAL_KEY = "virustotal_api_key"
     }
 }

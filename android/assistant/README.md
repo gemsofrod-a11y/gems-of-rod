@@ -134,6 +134,60 @@ ce qui n'a pas pu être vérifié faute de compilateur) :
 4. Le reste (Gmail REST, appels Anthropic en HTTP brut, SQLite, WorkManager,
    Compose) utilise des API Android/OkHttp/org.json standards, bien connues.
 
+## Analyse de sécurité des emails (liens, pièces jointes, images)
+
+Ajoutée le 13/12/2026 à la demande de Sébastien, après une demande de devis
+« réplique de la bague de la grand-mère » accompagnée de photos : savoir si
+un email est piégé **sans avoir à cliquer** sur ses images ou ses liens.
+
+- **Moteur** : `security/MailScanner.kt` (Kotlin pur, testé sur JVM par
+  `src/test/.../MailScannerTest.kt`, 35 cas). Rien n'est ouvert, affiché ni
+  visité : les pièces jointes sont lues en mémoire comme des octets, jamais
+  enregistrées sur le téléphone.
+  - *Expéditeur* : SPF/DKIM/DMARC (en-tête `Authentication-Results` posé par
+    Google), Reply-To vers un autre domaine, nom affiché contenant une autre
+    adresse, marque connue (Google, PayPal, SumUp, WeTransfer…) écrite depuis
+    une autre adresse, domaine imitant `gems-of-rod.fr`, punycode.
+  - *Liens* (corps HTML et texte, et liens contenus dans les PDF) : texte
+    affiché ≠ vraie destination, adresse IP, `@` dans l'adresse, punycode,
+    marque devant un autre site (`wetransfer.com.xxx.xyz`), `javascript:`,
+    fichier `.exe`/`.apk`… à télécharger, raccourcisseurs, hébergements de
+    partage (WeTransfer, Drive, Dropbox… : « à vérifier », jamais de mot de
+    passe après un clic), extensions de site à risque, page de connexion,
+    redirection ouverte.
+  - *Pièces jointes et images* : vrai type d'après les octets (programme,
+    page web, SVG, archive, document à macros déguisés en photo ou PDF),
+    double extension et caractère d'inversion dans le nom, structure PNG/JPEG
+    complète et **fichier caché après la fin de l'image** (programme, ZIP,
+    PDF, code web). Données inoffensives reconnues pour éviter les fausses
+    alertes : restes d'une capture recadrée (« aCropalypse », c'était le cas
+    du mail du 13/12/2026), métadonnées Samsung, photos animées, seconde
+    image JPEG. PDF : JavaScript, `/Launch`, fichier intégré, formulaire.
+    ZIP : chiffré, contenu à risque. RTF/Office : objets intégrés, macros.
+- **Second avis facultatif** : `security/VirusTotalClient.kt`, avec une clé
+  VirusTotal gratuite saisie dans Réglages. N'envoie que l'empreinte SHA-256
+  des pièces et l'adresse des liens, jamais un fichier (une photo de client
+  est donc simplement « inconnue », c'est normal). 4 requêtes maximum par
+  email (quota gratuit : 4/minute).
+- **Branchement sur la boîte** (`triage/TriageWorker.kt`, à chaque cycle de
+  tri, avant le classement par Claude) :
+  - *Dangereux* → étiquette Gmail « GoR-⚠ Dangereux », aucune action
+    automatique (ni réponse, ni désabonnement — ce serait visiter un lien
+    piégé), l'email reste dans la boîte, carte rouge dans « En attente »
+    (bouton « Vu » seulement) et notification d'alerte prioritaire.
+  - *À vérifier* → étiquette « GoR-⚠ À vérifier », jamais de réponse
+    automatique ni de désabonnement, verdict rappelé dans « En attente ».
+  - *Sans danger* (avec liens ou pièces jointes) → étiquette
+    « GoR-✓ Sans danger », visible directement dans Gmail sur le téléphone.
+- **À la voix** : outil Saphir `check_email_security` (« Saphir, le mail de
+  Maxime est-il sûr ? »).
+
+Limites : aucune analyse ne garantit l'absence de virus (Saphir dit « aucun
+signe de danger trouvé », jamais « garanti ») ; les archives RAR/7z ne sont
+pas ouvertes (signalées « à vérifier ») ; une page web n'est jamais visitée,
+donc un site piégé encore inconnu derrière un lien d'apparence normale ne
+peut être détecté que par VirusTotal.
+
 ## Limites assumées (différences avec la version serveur)
 
 - **Tri automatique moins réactif** : toutes les 15 minutes minimum (plancher

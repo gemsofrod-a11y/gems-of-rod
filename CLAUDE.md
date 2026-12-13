@@ -283,6 +283,20 @@ Le pipeline de release Play Store (`android-release.yml`) est scopé à
 `:app` uniquement — `:assistant` n'y participe jamais, même si les deux
 modules cohabitent dans `android/`.
 
+### Analyse de sécurité des emails (13/12/2026)
+
+Demandée par Sébastien après des demandes de devis avec photos dont il se
+méfiait : chaque email est analysé **sans rien ouvrir** (expéditeur, liens,
+pièces jointes, images lues comme des octets) par `security/MailScanner.kt`
+dans `android/assistant` (Kotlin pur, tests `MailScannerTest`, lancés par
+`unit-tests.yml`), avec second avis facultatif de VirusTotal (empreintes et
+adresses seulement, jamais un fichier). Branché sur le tri automatique :
+dangereux → étiquette « GoR-⚠ Dangereux », aucune action automatique,
+alerte ; à vérifier → jamais de réponse ni de désabonnement automatiques ;
+sans danger → « GoR-✓ Sans danger ». Outil Saphir `check_email_security`.
+Ne jamais versionner une pièce jointe réelle de client dans les tests
+(échantillons fabriqués uniquement). Voir `android/assistant/README.md`.
+
 ### Grille tarifaire complète (mémorisée par Saphir)
 
 Grille complète (taille lapidaire par catégorie de pierre et poids, tailles

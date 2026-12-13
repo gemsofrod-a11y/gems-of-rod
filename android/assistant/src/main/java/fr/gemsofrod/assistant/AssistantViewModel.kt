@@ -24,6 +24,7 @@ data class AssistantUiState(
     val hasApiKey: Boolean = false,
     val isConfigured: Boolean = false,
     val anthropicApiKey: String = "",
+    val virusTotalApiKey: String = "",
     val transcript: List<ChatLine> = emptyList(),
     val isBusy: Boolean = false,
     val error: String? = null,
@@ -49,6 +50,7 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
         gmailClient = gmailClient,
         localStore = localStore,
         apiKeyProvider = { tokenStore.anthropicApiKey },
+        virusTotalKeyProvider = { tokenStore.virusTotalApiKey },
     )
 
     private val sessionId = UUID.randomUUID().toString()
@@ -75,6 +77,7 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
                 hasApiKey = apiKey.isNotBlank(),
                 isConfigured = signedIn && apiKey.isNotBlank(),
                 anthropicApiKey = apiKey,
+                virusTotalApiKey = tokenStore.virusTotalApiKey,
             )
         }
     }
@@ -97,6 +100,11 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
     fun signOut() {
         authManager.signOut()
         TriageScheduler.cancel(getApplication())
+        refreshConfigState()
+    }
+
+    fun saveVirusTotalKey(key: String) {
+        tokenStore.virusTotalApiKey = key
         refreshConfigState()
     }
 

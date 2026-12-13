@@ -84,6 +84,11 @@ data class ParsedEmail(
     val listUnsubscribe: String,
     val listUnsubscribePost: String,
     val attachments: List<AttachmentInfo>,
+    // En-têtes et corps HTML utiles à l'analyse de sécurité (security/MailScanner.kt).
+    val replyTo: String = "",
+    val returnPath: String = "",
+    val authenticationResults: String = "",
+    val bodyHtml: String = "",
 )
 
 /** Résultat léger d'une recherche (pas le corps complet), équivalent de

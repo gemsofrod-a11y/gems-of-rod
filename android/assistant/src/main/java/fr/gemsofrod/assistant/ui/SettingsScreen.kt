@@ -23,6 +23,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -33,8 +35,11 @@ fun SettingsScreen(
     onSignOut: () -> Unit,
     onSaveApiKey: (apiKey: String) -> Unit,
     onBack: () -> Unit,
+    currentVirusTotalKey: String = "",
+    onSaveVirusTotalKey: (key: String) -> Unit = {},
 ) {
     var apiKey by remember(currentApiKey) { mutableStateOf(currentApiKey) }
+    var vtKey by remember(currentVirusTotalKey) { mutableStateOf(currentVirusTotalKey) }
 
     Scaffold(
         topBar = {
@@ -48,7 +53,7 @@ fun SettingsScreen(
             )
         },
     ) { padding ->
-        Column(modifier = Modifier.padding(padding).padding(16.dp)) {
+        Column(modifier = Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp)) {
             Text("Compte Gmail", style = MaterialTheme.typography.titleMedium)
             Text(
                 if (isSignedIn) "Connecté à gemsofrod@gmail.com." else "Pas encore connecté.",
@@ -78,6 +83,29 @@ fun SettingsScreen(
                 singleLine = true,
             )
             Button(onClick = { onSaveApiKey(apiKey) }) {
+                Text("Enregistrer")
+            }
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 20.dp))
+
+            Text("Analyse antivirus (facultatif)", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Chaque email avec des liens ou des pièces jointes est déjà analysé sur le " +
+                    "téléphone. Avec une clé VirusTotal gratuite (virustotal.com, « API key » " +
+                    "dans votre profil), Saphir demande en plus l'avis d'environ 70 antivirus. " +
+                    "Seule l'empreinte des fichiers et l'adresse des liens sont envoyées, " +
+                    "jamais les photos ni les documents eux-mêmes.",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
+            )
+            OutlinedTextField(
+                value = vtKey,
+                onValueChange = { vtKey = it },
+                label = { Text("Clé API VirusTotal") },
+                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                singleLine = true,
+            )
+            Button(onClick = { onSaveVirusTotalKey(vtKey) }) {
                 Text("Enregistrer")
             }
         }
