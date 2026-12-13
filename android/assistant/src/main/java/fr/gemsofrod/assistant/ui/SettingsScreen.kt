@@ -26,6 +26,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.TextButton
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -56,9 +61,6 @@ fun SettingsScreen(
     apiKeyStatus: KeyStatus? = null,
     virusTotalKeyStatus: KeyStatus? = null,
 ) {
-    var apiKey by remember(currentApiKey) { mutableStateOf(currentApiKey) }
-    var vtKey by remember(currentVirusTotalKey) { mutableStateOf(currentVirusTotalKey) }
-    val keyboard = LocalSoftwareKeyboardController.current
 
     Scaffold(
         modifier = Modifier.background(Saphir.Background),
@@ -110,19 +112,12 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
             )
-            OutlinedTextField(
-                value = apiKey,
-                onValueChange = { apiKey = it },
-                label = { Text("Clé API Anthropic") },
-                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            KeyField(
+                savedKey = currentApiKey,
+                label = "Clé API Anthropic",
+                status = apiKeyStatus,
+                onSave = onSaveApiKey,
             )
-            Button(onClick = { keyboard?.hide(); onSaveApiKey(apiKey) }) {
-                Text("Enregistrer")
-            }
-            StatusLine(apiKeyStatus)
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 20.dp))
 
@@ -136,22 +131,77 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
             )
-            OutlinedTextField(
-                value = vtKey,
-                onValueChange = { vtKey = it },
-                label = { Text("Clé API VirusTotal") },
-                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            KeyField(
+                savedKey = currentVirusTotalKey,
+                label = "Clé API VirusTotal",
+                status = virusTotalKeyStatus,
+                onSave = onSaveVirusTotalKey,
             )
-            Button(onClick = { keyboard?.hide(); onSaveVirusTotalKey(vtKey) }) {
-                Text("Enregistrer")
-            }
-            StatusLine(virusTotalKeyStatus)
             Spacer(Modifier.height(32.dp))
         }
     }
+}
+
+/** Champ d'une clé API. Une fois la clé enregistrée, le champ disparaît
+ * (demande de Sébastien : la clé « reste notée ») : il ne reste que
+ * « ✓ Clé enregistrée » et un bouton pour la changer ou la retirer. La clé
+ * elle-même n'est jamais réaffichée. */
+@Composable
+private fun KeyField(
+    savedKey: String,
+    label: String,
+    status: KeyStatus?,
+    onSave: (String) -> Unit,
+) {
+    val keyboard = LocalSoftwareKeyboardController.current
+    var editing by remember(savedKey) { mutableStateOf(savedKey.isBlank()) }
+    var draft by remember(savedKey) { mutableStateOf("") }
+
+    if (!editing) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(Saphir.Surface)
+                .border(1.dp, Saphir.Line, RoundedCornerShape(14.dp))
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val bad = status != null && !status.ok && !status.checking
+            Text(if (bad) "⚠" else "✓", color = if (bad) Saphir.Ruby else Color(0xFF7FD9A2), style = MaterialTheme.typography.titleMedium)
+            Text(
+                "$label enregistrée",
+                style = MaterialTheme.typography.bodyLarge,
+                color = Saphir.Ivory,
+                modifier = Modifier.padding(start = 12.dp).weight(1f),
+            )
+        }
+        Row(modifier = Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { editing = true }) { Text("Changer la clé") }
+            TextButton(onClick = { onSave("") }) { Text("Retirer", color = Saphir.Muted) }
+        }
+        StatusLine(status)
+        return
+    }
+
+    OutlinedTextField(
+        value = draft,
+        onValueChange = { draft = it },
+        label = { Text(label) },
+        modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+        singleLine = true,
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = { keyboard?.hide(); onSave(draft) }, enabled = draft.isNotBlank()) {
+            Text("Enregistrer")
+        }
+        if (savedKey.isNotBlank()) {
+            TextButton(onClick = { editing = false; draft = "" }) { Text("Annuler", color = Saphir.Muted) }
+        }
+    }
+    StatusLine(status)
 }
 
 /** Confirmation sous un bouton « Enregistrer » : verte si tout va bien,
