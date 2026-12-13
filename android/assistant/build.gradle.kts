@@ -8,7 +8,7 @@ plugins {
 // renseigner ICI SEULEMENT : le schéma de redirection et AppConfig en sont
 // déduits. Public, sans secret (client Android, PKCE). Guide pas à pas :
 // README.md, « Connexion Google ».
-val googleOAuthClientId = "REMPLACER_MOI.apps.googleusercontent.com"
+val googleOAuthClientId = "259211075435-fnrcn54t4ep1n2dlae0k0dukgo72vovc.apps.googleusercontent.com"
 val googleRedirectScheme = "com.googleusercontent.apps." + googleOAuthClientId.removeSuffix(".apps.googleusercontent.com")
 
 android {
