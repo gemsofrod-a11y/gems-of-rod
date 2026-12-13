@@ -169,6 +169,8 @@ private fun AssistantApp(viewModel: AssistantViewModel) {
                 onSaveApiKey = { key -> viewModel.saveApiKey(key) },
                 currentVirusTotalKey = state.virusTotalApiKey,
                 onSaveVirusTotalKey = { key -> viewModel.saveVirusTotalKey(key) },
+                apiKeyStatus = state.apiKeyStatus,
+                virusTotalKeyStatus = state.virusTotalKeyStatus,
                 onBack = { navController.popBackStack() },
             )
         }

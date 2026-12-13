@@ -5,7 +5,13 @@ import android.app.PendingIntent
 import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import fr.gemsofrod.assistant.ai.AnthropicApiException
+import fr.gemsofrod.assistant.ai.AnthropicClient
 import fr.gemsofrod.assistant.ai.SaphirAgent
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 import fr.gemsofrod.assistant.auth.GoogleAuthManager
 import fr.gemsofrod.assistant.auth.TokenStore
 import fr.gemsofrod.assistant.data.LocalStore
@@ -18,6 +24,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
 
+/** Message de confirmation sous un champ de clé : `ok` vert, sinon rouge,
+ * `checking` pendant la vérification. */
+data class KeyStatus(val text: String, val ok: Boolean, val checking: Boolean = false)
+
 data class ChatLine(val fromUser: Boolean, val text: String)
 
 data class AssistantUiState(
@@ -26,6 +36,9 @@ data class AssistantUiState(
     val isConfigured: Boolean = false,
     val anthropicApiKey: String = "",
     val virusTotalApiKey: String = "",
+    /** Résultat du dernier enregistrement de clé, affiché sous le bouton. */
+    val apiKeyStatus: KeyStatus? = null,
+    val virusTotalKeyStatus: KeyStatus? = null,
     val transcript: List<ChatLine> = emptyList(),
     val isBusy: Boolean = false,
     val error: String? = null,
@@ -113,14 +126,61 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
     fun saveVirusTotalKey(key: String) {
         tokenStore.virusTotalApiKey = key
         refreshConfigState()
+        _state.update {
+            it.copy(
+                virusTotalKeyStatus = if (key.isBlank()) KeyStatus("Clé VirusTotal retirée.", ok = true)
+                else KeyStatus("✓ Clé VirusTotal enregistrée.", ok = true)
+            )
+        }
     }
 
+    /** Enregistre la clé Anthropic puis la vérifie par un tout petit appel
+     * (1 jeton au modèle le moins cher, coût négligeable) : Sébastien voit
+     * tout de suite si la clé est bonne et s'il reste du crédit — avant,
+     * rien ne s'affichait et on croyait que l'enregistrement avait échoué. */
     fun saveApiKey(apiKey: String) {
-        tokenStore.anthropicApiKey = apiKey
+        val key = apiKey.trim()
+        tokenStore.anthropicApiKey = key
         refreshConfigState()
+        if (key.isBlank()) {
+            _state.update { it.copy(apiKeyStatus = KeyStatus("Clé retirée.", ok = true)) }
+            return
+        }
+        if (!key.startsWith("sk-ant-")) {
+            _state.update {
+                it.copy(apiKeyStatus = KeyStatus("Enregistrée, mais une clé Anthropic commence par « sk-ant- » : vérifiez le copier-coller.", ok = false))
+            }
+            return
+        }
         if (_state.value.isConfigured) {
             TriageScheduler.schedule(getApplication())
             refreshPendingDigest()
+        }
+        _state.update { it.copy(apiKeyStatus = KeyStatus("✓ Clé enregistrée. Vérification auprès d'Anthropic…", ok = true, checking = true)) }
+        viewModelScope.launch {
+            val status = try {
+                withContext(Dispatchers.IO) {
+                    AnthropicClient.createMessage(
+                        apiKey = key,
+                        model = AppConfig.TRIAGE_MODEL,
+                        system = "Réponds « ok ».",
+                        messages = JSONArray().put(JSONObject().put("role", "user").put("content", "ok")),
+                        maxTokens = 1,
+                    )
+                }
+                KeyStatus("✓ Clé enregistrée et valide. Saphir est prête.", ok = true)
+            } catch (e: AnthropicApiException) {
+                val msg = e.message.orEmpty().lowercase()
+                when {
+                    e.statusCode == 401 -> KeyStatus("Clé enregistrée, mais Anthropic la refuse : recopiez-la ou créez-en une nouvelle.", ok = false)
+                    "credit" in msg || "billing" in msg -> KeyStatus("Clé valide, mais il n'y a plus de crédit sur le compte Anthropic : ajoutez-en dans « Billing ».", ok = false)
+                    e.statusCode == 403 -> KeyStatus("Clé enregistrée, mais ce compte n'a pas accès à l'API (${e.statusCode}).", ok = false)
+                    else -> KeyStatus("✓ Clé enregistrée. Anthropic n'a pas pu confirmer pour l'instant (${e.statusCode}) : réessayez plus tard.", ok = true)
+                }
+            } catch (e: Exception) {
+                KeyStatus("✓ Clé enregistrée. Vérification impossible sans internet pour l'instant.", ok = true)
+            }
+            _state.update { it.copy(apiKeyStatus = status) }
         }
     }
 

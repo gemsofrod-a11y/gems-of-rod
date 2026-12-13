@@ -26,6 +26,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import fr.gemsofrod.assistant.KeyStatus
 import fr.gemsofrod.assistant.AppConfig
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -41,9 +53,12 @@ fun SettingsScreen(
     onBack: () -> Unit,
     currentVirusTotalKey: String = "",
     onSaveVirusTotalKey: (key: String) -> Unit = {},
+    apiKeyStatus: KeyStatus? = null,
+    virusTotalKeyStatus: KeyStatus? = null,
 ) {
     var apiKey by remember(currentApiKey) { mutableStateOf(currentApiKey) }
     var vtKey by remember(currentVirusTotalKey) { mutableStateOf(currentVirusTotalKey) }
+    val keyboard = LocalSoftwareKeyboardController.current
 
     Scaffold(
         modifier = Modifier.background(Saphir.Background),
@@ -101,10 +116,13 @@ fun SettingsScreen(
                 label = { Text("Clé API Anthropic") },
                 modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
                 singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             )
-            Button(onClick = { onSaveApiKey(apiKey) }) {
+            Button(onClick = { keyboard?.hide(); onSaveApiKey(apiKey) }) {
                 Text("Enregistrer")
             }
+            StatusLine(apiKeyStatus)
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 20.dp))
 
@@ -124,10 +142,39 @@ fun SettingsScreen(
                 label = { Text("Clé API VirusTotal") },
                 modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
                 singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             )
-            Button(onClick = { onSaveVirusTotalKey(vtKey) }) {
+            Button(onClick = { keyboard?.hide(); onSaveVirusTotalKey(vtKey) }) {
                 Text("Enregistrer")
             }
+            StatusLine(virusTotalKeyStatus)
+            Spacer(Modifier.height(32.dp))
         }
+    }
+}
+
+/** Confirmation sous un bouton « Enregistrer » : verte si tout va bien,
+ * rouge s'il faut agir, avec une petite roue pendant la vérification. */
+@Composable
+private fun StatusLine(status: KeyStatus?) {
+    if (status == null) return
+    Row(
+        modifier = Modifier.padding(top = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (status.checking) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(16.dp).padding(end = 0.dp),
+                strokeWidth = 2.dp,
+                color = Saphir.Gold,
+            )
+            Spacer(Modifier.width(10.dp))
+        }
+        Text(
+            status.text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (status.ok) Color(0xFF7FD9A2) else Saphir.Ruby,
+        )
     }
 }
