@@ -129,6 +129,24 @@ projets restent dans le téléphone (`filesDir/projets`).
   ponts de chaîne entre deux points (`type: 'pont'`, `a`/`b`, courbure `drop`, pièces posées dessus par `on`/`t`,
   points choisis en touchant le buste : `anchorAt`) et collier libre (`mode: 'libre'`). Maillons, boucles et anneaux en `InstancedMesh`. Accroches contrôlées pièce par pièce
   (`assembly()`), poids et nomenclature de montage (`report()`). Tests : `scripts/test-necklace.mjs`.
+- `ear.js` + `piercing.js` — oreille composée (13/12/2026, demande de Sébastien : « un support oreille avec plusieurs
+  trous ») : oreille de présentation modélisée en 3D (face avant, face arrière, épaisseur réelle 2,6 à 5,6 mm, rebord
+  arrondi en demi-jonc ; `earAt(x, y)` → avant, arrière, distance au bord, sur une grille de 0,2 mm), 16 trous de la
+  planche des perceurs (`EAR_HOLES` : lobe, 2e, 3e, tragus, anti-tragus, daith, rook, anti-hélix, flat, hélix, hélix bas,
+  orbital, industriel, contraconch, snug, conque). Un bijou par trou (`cfg.ear.holes[]`) : puce (griffes, clos, bille),
+  fleur, éventail, grimpeur (suit le sommet du bourrelet), pendant (pierre qui pend d'aplomb), anneau et clicker (dans un
+  trou de bord il enjambe le bord, dans un pli — daith, rook, snug, tragus, anti-tragus — il traverse le pli et pend
+  devant ; diamètre agrandi jusqu'à ne toucher la peau qu'au trou), barre industrielle (traverse **deux fois** le
+  cartilage du rebord, bouts cachés dans le repli, seules les billes ressortent ; elle ne touche pas la peau entre les
+  trous) et création libre (pierres et billes posées sur la peau, reliées par un fil d'or). **Dessus et dessous de la
+  peau** : le décor est posé sur la face avant, la tige traverse l'épaisseur mesurée à cet endroit (Ø 0,8 mm au lobe,
+  1,2 mm dans le cartilage), le fermoir (poussette papillon, disque plat, bille vissée) est repoussé derrière la face
+  arrière. Un décalage ou une rotation qui ferait entrer le bijou dans la peau est ramené vers le trou jusqu'à ce qu'il
+  tienne (« Position corrigée… » au rapport). Oreille droite ou gauche (miroir), 5 teintes de peau, peau transparente
+  pour voir tiges et fermoirs. L'oreille n'est ni pesée ni exportée (`userData.bust`). Contrôles (`assembly()`) : décor
+  enfoncé, fermoir dans la peau, tige trop courte, anneau qui traverse l'oreille, barre qui touche la peau, bijou en
+  plusieurs morceaux, deux bijoux qui se touchent. Tests : `scripts/test-ear.mjs` (523 oreilles : chaque bijou dans
+  chaque trou × chaque fermoir, oreille complète droite/gauche, décalages extrêmes, anneaux trop petits).
 - `geom.js` — briques communes (balayage du corps, tubes bouchés, murets, lofts) ; tout
   maillage fermé est remis à l'endroit (`orient`) avant la fusion.
 - `bridge.js` — API appelée par l'app (`window.cad.load / report / exportStl / render / views`)

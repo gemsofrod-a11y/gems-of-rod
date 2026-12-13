@@ -259,6 +259,50 @@ fun PickerScreen(kind: String, catalog: Catalog, current: String, onBack: () -> 
 
 // ---------------- Rapport technique ----------------
 
+/** Rapport d'une oreille composée : un bijou par trou (tige, fermoir, épaisseur d'oreille mesurée), contrôles de part et d'autre de la peau. */
+@Composable
+private fun EarReport(project: Project, catalog: Catalog, report: Report, e: EarInfo, t: Tariffs, onTariffs: () -> Unit, onPro: () -> Unit, onCopy: (String) -> Unit) {
+    val r = project.ring; val metal = r.str("metal", "jaune")
+    val lines = report.metals.ifEmpty { listOf(MetalWeight(metal, report.metal, report.grams)) }
+    val metalCost = lines.sumOf { it.grams * (Pricing.pricePerGram(it.key, t) ?: 0.0) }
+    val ct = report.stones.sumOf { carats(it) }
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Kpi(tr("Bijoux"), "${e.lines.size}", tr("un par trou"), Modifier.weight(1f))
+            Kpi(tr("Métal"), tr("{0} g", fmt(report.grams)), if (lines.size > 1) tr("{0} métaux", lines.size) else report.metal, Modifier.weight(1f))
+            Kpi(tr("Pierres"), "${report.stones.size}", tr("{0} ct (diamant)", fmt(ct)), Modifier.weight(1f))
+        }
+        Card(tr("Les bijoux de l’oreille")) {
+            e.lines.forEach { (a, b, q) -> TableRow(a, b, if (q.isBlank()) "" else tr("× {0}", q), "") }
+            Text(tr("Chaque bijou est vendu à l’unité. L’oreille sert seulement à présenter : elle n’est ni pesée ni exportée."), color = C.text2, fontSize = 11.5.sp, modifier = Modifier.padding(top = 6.dp))
+        }
+        Card(tr("Dessus et dessous de la peau")) {
+            Check(report.floating.isEmpty(), tr("Pose sur l’oreille"), if (report.floating.isEmpty()) tr("Décor posé sur la peau, tige au travers, fermoir derrière, anneaux qui ne touchent la peau qu’au trou") else report.floating.joinToString { trName(it) })
+            e.holes.filter { it.post != null }.forEach { h -> Check(h.post!! > h.skin + 0.4, catalog.ear.hole(h.at)?.label ?: h.at, tr("Tige Ø {0} × {1} mm pour {2} mm d’oreille", fmt(h.gauge, 1), fmt(h.post, 1), fmt(h.skin, 1))) }
+        }
+        if (!Pro.active) LockedPricing(onPro) else Card(tr("Chiffrage indicatif")) {
+            Line(tr("Métal · {0} g", fmt(report.grams)), "${fmt(metalCost, 0)} €")
+            val set = if (report.stones.isEmpty()) 0.0 else t.accentSetting?.let { it * report.stones.size }
+            val stones = if (report.stones.isEmpty()) 0.0 else t.accentPerCt?.let { it * ct }
+            Line(tr("Pierres ({0}) · {1} ct", report.stones.size, fmt(ct)), stones?.let { "${fmt(it, 0)} €" } ?: tr("à chiffrer"))
+            Line(tr("Serti des pierres"), set?.let { "${fmt(it, 0)} €" } ?: tr("à chiffrer"))
+            Line(tr("Impression, fonte, polissage"), t.labour?.let { "${fmt(it, 0)} €" } ?: tr("à saisir"))
+            Line(tr("Sous-total connu"), "${fmt(metalCost + (stones ?: 0.0) + (set ?: 0.0) + (t.labour ?: 0.0), 0)} €", strong = true)
+            TariffNote(t, tr("Poids du métal fusionné bijou par bijou (tiges et fermoirs compris)."), onTariffs)
+            Gap(10)
+            GoldButton(tr("Copier le récapitulatif")) {
+                onCopy(buildString {
+                    appendLine("${project.name}${if (project.client.isNotBlank()) " — " + project.client else ""}")
+                    appendLine(catalog.summary(r))
+                    e.lines.forEach { (a, b, _) -> appendLine("• $a : $b") }
+                    append(tr("Métal {0} g ({1}) · {2} pierres", fmt(report.grams), report.metal, report.stones.size))
+                })
+            }
+        }
+        Gap(24)
+    }
+}
+
 /** Rapport d'un collier : nomenclature de montage (perles, chaînes, apprêts), poids estimé, accroches contrôlées. */
 @Composable
 private fun NecklaceReport(project: Project, catalog: Catalog, report: Report, n: fr.gemsofrod.cad.NeckInfo, t: Tariffs, onTariffs: () -> Unit, onPro: () -> Unit, onCopy: (String) -> Unit) {
@@ -314,6 +358,7 @@ fun ReportScreen(project: Project, catalog: Catalog, report: Report?, error: Str
             }
             return
         }
+        if (r.jewel == "oreille" && report.ear != null) { EarReport(project, catalog, report, report.ear, t, onTariffs, onPro, onCopy); return }
         if (r.jewel == "collier" && report.necklace != null) { NecklaceReport(project, catalog, report, report.necklace, t, onTariffs, onPro, onCopy); return }
         val metal = r.str("metal", "jaune")
         val lines = report.metals.ifEmpty { listOf(MetalWeight(metal, report.metal, report.grams)) }

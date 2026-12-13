@@ -13,6 +13,7 @@ import { isEngraving, engraveSolid, carve, engraveReady, solidOf, free } from '.
 import { bandLoop, dropLoop, heartLoop } from './bail.js';
 import { drawingMeshes, wireMesh } from './draw.js';
 import { buildNecklace } from './necklace.js';
+import { buildEar } from './piercing.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { csg as engraveCSG } from './engrave.js';
 // réunion de solides manifold, chaque intermédiaire libéré (mémoire WASM)
@@ -316,6 +317,7 @@ function chaton(P, mats, add) {
 
 export function buildRing(cfg0, mats) {
   if (cfg0.jewel === 'collier') return buildNecklace(cfg0, mats, geometryOf(cfg0));   // collier monté (necklace.js)
+  if (cfg0.jewel === 'oreille') return buildEar(cfg0, mats, geometryOf(cfg0), checkLinks);   // oreille composée, un bijou par trou (piercing.js)
   const G = geometryOf(cfg0), cfg = G.cfg, group = new THREE.Group(), parts = [], t = G.t;
   const sel = cfg.select || [], style = cfg.shankStyle;
   let target = group;

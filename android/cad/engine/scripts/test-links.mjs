@@ -10,6 +10,7 @@ import { ENGRAVINGS, FONT_STYLES } from '../src/engrave.js';
 import { gemSeats, gemGaps, seatCutters } from '../src/fab.js';
 import { BAILS } from '../src/bail.js';
 import { necklaceCases } from './test-necklace.mjs';
+import { earCases } from './test-ear.mjs';
 const wasm = await Module(); wasm.setup(); setCSG(wasm);   // gravure en creux de la chevalière
 const M = new THREE.MeshBasicMaterial(), mats = { metal: M, facetMetal: M, sel: M, selGem: M, gem: M, float: M, stone: g => new THREE.Mesh(g, M) };
 const bad = []; let n = 0;
@@ -272,7 +273,7 @@ for (const d of [3, 5]) { nFab++; run(`créole ornée · breloque Ø ${d}`, { mo
   }
 }
 run('motif décollé', { mode: 'libre', shankStyle: 'droit', halo: 0, pave: false, elements: [{ type: 'coeur', th: 0, h: 1.5 }] }, false);
-{ const M = new THREE.MeshBasicMaterial(), mk = { metal: M, facetMetal: M, sel: M, selGem: M, gem: M, float: M, stone: g => new THREE.Mesh(g, M) }; var nNeck = necklaceCases(buildRing, mk, wasm, bad); n += nNeck; }
+{ const M = new THREE.MeshBasicMaterial(), mk = { metal: M, facetMetal: M, sel: M, selGem: M, gem: M, float: M, stone: g => new THREE.Mesh(g, M) }; var nNeck = necklaceCases(buildRing, mk, wasm, bad); n += nNeck; var nEar = earCases(buildRing, mk, bad); n += nEar; }
 console.log(`${n} cas testés (dont ${nNeck} colliers, ${nProngs} sur le nombre de griffes, ${nSmooth} sur la courbure, ${nMotifs} sur les ${MOTIFS.length} motifs, ${nGrav} sur les gravures, ${nFab} de fabrication), ${bad.length} anomalie(s)`);
 bad.forEach(b => console.log('  ✗ ' + b));
 process.exit(bad.length ? 1 : 0);

@@ -115,6 +115,33 @@ class EditorModel(start: Project) {
     var penR by mutableStateOf(0.5)
     /** Collier : rang dont les réglages sont affichés (étape 1). */
     var neckRow by mutableIntStateOf(0)
+    /** Oreille composée : trou dont le bijou est réglé (étape Bijoux). */
+    var earHole by mutableStateOf("")
+    /** Choisit le bijou du trou `at` : surligné, réglages ouverts à l'étape Bijoux. */
+    fun selectEarHole(at: String) {
+        earHole = at; selTag = ""; prong = null; moveTarget = null
+        selectTags = if (at.isEmpty()) emptyList() else listOf("trou:$at"); selectName = ""
+    }
+    /**
+     * Oreille : toucher un bijou ouvre ses réglages (étape Bijoux) ; toucher un trou libre (point gris) y pose un bijou ;
+     * toucher la peau près d'un trou percé choisit ce trou.
+     */
+    private fun pickEar(tag: String, anchor: org.json.JSONObject?) {
+        val holes = ring.earHoles(); val used = holes.map { it.optString("at") }
+        val at = when {
+            tag.startsWith("trou:") -> tag.removePrefix("trou:").substringBefore(':')
+            tag.startsWith("libre:") -> tag.removePrefix("libre:")
+            else -> anchor?.optString("hole")?.takeIf { it.isNotEmpty() && it in used }
+        }
+        if (at == null) { selectEarHole(""); return }
+        if (at !in used) {
+            val cat = earCatalog ?: return
+            edit(ring.withEarHoles(holes + cat.first(at)))
+        }
+        selectEarHole(at); if (tool == "choisir") stage = 2
+    }
+    /** Catalogue des trous (pour poser un bijou en touchant un trou libre), donné par l'écran. */
+    var earCatalog: EarCatalog? = null
     /** Élément de collier en cours de réglage (cfg.necklace.items), -1 : aucun. */
     var neckItem by mutableIntStateOf(-1)
     /**
@@ -163,6 +190,7 @@ class EditorModel(start: Project) {
      */
     fun pick(tag: String, name: String, anchor: org.json.JSONObject? = null) {
         if (ring.jewel == "collier") { if (pontPick > 0) onPontPoint(anchor) else pickNecklace(tag, name); return }
+        if (ring.jewel == "oreille") { pickEar(tag, anchor); return }
         selTag = tag; prong = null
         if (tag.isEmpty()) { selectTags = emptyList(); selectName = ""; moveTarget = null; return }
         selectTags = listOf(tag)
@@ -381,7 +409,7 @@ fun EditorOverlay(m: EditorModel, state: EngineState, onCamera: (String) -> Unit
             val k = m.ring.numAt("reference.scale", 1.0).toFloat()
             Image(ref.asImageBitmap(), null, Modifier.fillMaxSize().graphicsLayer(scaleX = k, scaleY = k, alpha = m.ring.numAt("reference.opacity", 0.45).toFloat()), contentScale = ContentScale.Fit)
         }
-        ToolRail(m.tool, Modifier.align(Alignment.CenterStart).padding(start = 10.dp), necklace = m.ring.jewel == "collier") { t -> if (t == "dessin") fr.gemsofrod.cad.Pro.ask(tr("Dessiner sur la bague")) { m.tool = t } else m.tool = t }
+        ToolRail(m.tool, Modifier.align(Alignment.CenterStart).padding(start = 10.dp), necklace = m.ring.jewel == "collier", ear = m.ring.jewel == "oreille") { t -> if (t == "dessin") fr.gemsofrod.cad.Pro.ask(tr("Dessiner sur la bague")) { m.tool = t } else m.tool = t }
         LinkChip(state, Modifier.align(Alignment.TopStart).padding(start = 82.dp, top = 10.dp, end = 78.dp))
         Column(Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("iso" to tr("ISO"), "face" to tr("FACE"), "profil" to tr("PROFIL"), "dessus" to tr("DESSUS")).forEach { (id, l) ->
@@ -428,10 +456,11 @@ private fun LinkChip(s: EngineState, modifier: Modifier) {
 }
 
 @Composable
-private fun ToolRail(tool: String, modifier: Modifier, necklace: Boolean = false, onTool: (String) -> Unit) {
+private fun ToolRail(tool: String, modifier: Modifier, necklace: Boolean = false, ear: Boolean = false, onTool: (String) -> Unit) {
     Column(modifier.clip(RoundedCornerShape(14.dp)).background(C.panel.copy(alpha = 0.85f)).border(1.dp, C.line, RoundedCornerShape(14.dp)).padding(5.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         // collier : assemblage articulé posé sur le buste — on choisit et on déplace (pièce centrale, éléments), sans étirer ni courber
-        TOOLS.filter { !necklace || it.first == "choisir" || it.first == "deplacer" }.forEach { (id, label, icon) ->
+        // oreille : chaque bijou se règle à ses curseurs, de part et d’autre de la peau ; on choisit le bijou à régler
+        TOOLS.filter { if (ear) it.first == "choisir" else !necklace || it.first == "choisir" || it.first == "deplacer" }.forEach { (id, label, icon) ->
             val on = id == tool
             Column(Modifier.width(52.dp).clip(RoundedCornerShape(10.dp)).background(if (on) C.gold.copy(alpha = 0.15f) else Color.Transparent).clickable { onTool(id) }.padding(vertical = 5.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
@@ -450,7 +479,10 @@ private fun InfoLine(m: EditorModel, s: EngineState, modifier: Modifier) {
     val ring = r.sizeInfo?.let { if (r.jewel == "bague") tr("Tour de doigt {0} · Ø int. {1} mm", fmt(size, 1), fmt(RingSizes.diameterMm(size))) else it.third.replaceFirstChar { c -> c.uppercase() } } ?: if (r.jewel == "boucle") tr("Boucles d’oreilles · la paire") else if (r.jewel == "dessin") tr("Dessin à plat") else tr("Bélière {0} · ouverture {1} mm", bailLabelUi(r), fmt(r.numAt("bail.size", 4.4)))
     val stones = s.stones.entries.sortedByDescending { it.key }.joinToString(" · ") { tr("{0} × {1} mm", it.value, fmt(it.key)) }.ifEmpty { tr("aucune pierre") }
     val neck = s.necklace
-    val text = if (r.jewel == "collier") {
+    val text = if (r.jewel == "oreille") {
+        val n = r.earHoles().size
+        tr("Oreille {0} · {1} bijou(x) · {2}", if (r.ear().optString("side") == "gauche") tr("gauche") else tr("droite"), n, stones)
+    } else if (r.jewel == "collier") {
         if (neck == null) tr("Collier") else when (m.stage) {
             1 -> neck.lengths.joinToString(" + ") { tr("{0} cm", fmt(it / 10, 1)) } + tr(" · {0} perles", neck.beads)
             2 -> tr("Largeur {0} cm · tombée {1} cm", fmt(neck.width / 10, 1), fmt(neck.drop / 10, 1))

@@ -52,7 +52,7 @@ object Exports {
      * Fiche atelier A4 paysage : les trois vues orthogonales cotées et un cartouche
      * (projet, cliente, pierre, métal, tour de doigt, date).
      */
-    fun sheetPdf(ctx: Context, p: Project, catalog: Catalog, views: List<OrthoView>, stones: Map<Double, Int> = emptyMap(), neck: NeckInfo? = null): File {
+    fun sheetPdf(ctx: Context, p: Project, catalog: Catalog, views: List<OrthoView>, stones: Map<Double, Int> = emptyMap(), neck: NeckInfo? = null, ear: fr.gemsofrod.cad.ui.EarInfo? = null): File {
         val doc = PdfDocument(); val page = doc.startPage(PdfDocument.PageInfo.Builder(842, 595, 1).create()); val c = page.canvas
         val ink = Paint().apply { color = Color.rgb(27, 29, 33); isAntiAlias = true; textSize = 11f }
         val gold = Paint(ink).apply { color = Color.rgb(143, 106, 36) }
@@ -62,7 +62,10 @@ object Exports {
         gold.textSize = 9f; gold.letterSpacing = 0.2f; c.drawText(tr("GEMS OF ROD · STUDIO CAO"), 36f, 40f, gold)
         ink.textSize = 20f; ink.typeface = Typeface.SERIF; c.drawText(p.name + if (p.client.isNotBlank()) " — ${p.client}" else "", 36f, 64f, ink)
         val r = p.ring; ink.textSize = 10.5f; ink.typeface = Typeface.DEFAULT
-        val info = if (r.jewel == "collier") listOf(          // collier : longueur, encombrement sur le buste, perles
+        val info = if (r.jewel == "oreille") listOf(          // oreille : bijoux posés trou par trou (l'oreille n'est que le support)
+            tr("Pièce") to catalog.summary(r), tr("Métal") to catalog.metal(r.str("metal", "jaune")).label,
+            tr("Bijoux") to "${ear?.lines?.size ?: 0}", tr("Date") to SimpleDateFormat(tr("d MMMM yyyy"), I18n.locale).format(Date()),
+        ) else if (r.jewel == "collier") listOf(          // collier : longueur, encombrement sur le buste, perles
             tr("Pièce") to catalog.summary(r).substringAfter(" · ", tr("Collier")), tr("Longueur") to (neck?.lengths?.joinToString(" + ") { tr("{0} cm", fmtFr(it / 10, 1)) } ?: "—"),
             tr("Métal") to catalog.neck.metal(r.str("metal", "acier-dore")).label, tr("Encombrement") to (neck?.let { tr("{0} × {1} cm", fmtFr(it.width / 10, 1), fmtFr(it.drop / 10, 1)) } ?: "—"),
             tr("Perles") to "${neck?.beads ?: 0}", tr("Date") to SimpleDateFormat(tr("d MMMM yyyy"), I18n.locale).format(Date()),
@@ -89,13 +92,13 @@ object Exports {
         ink.textSize = 8.5f; ink.color = Color.rgb(93, 97, 105)
         c.drawText(tr("Cotes en millimètres, mesurées sur le modèle 3D. Document de travail interne — à vérifier sur pièce avant fabrication."), 36f, 572f, ink)
         doc.finishPage(page)
-        bomPage(doc, p, catalog, stones, neck)
+        bomPage(doc, p, catalog, stones, neck, ear)
         val f = file(ctx, safeName(p, "pdf")); f.outputStream().use { doc.writeTo(it) }; doc.close()
         return f
     }
 
     /** Page 2 des plans : nomenclature de la bague (corps, métal, pierres une à une, motifs, plateau). */
-    private fun bomPage(doc: PdfDocument, p: Project, catalog: Catalog, stones: Map<Double, Int>, neck: NeckInfo? = null) {
+    private fun bomPage(doc: PdfDocument, p: Project, catalog: Catalog, stones: Map<Double, Int>, neck: NeckInfo? = null, ear: fr.gemsofrod.cad.ui.EarInfo? = null) {
         val page = doc.startPage(PdfDocument.PageInfo.Builder(842, 595, 2).create()); val c = page.canvas; val r = p.ring
         val ink = Paint().apply { color = Color.rgb(27, 29, 33); isAntiAlias = true; textSize = 10.5f }
         val gold = Paint(ink).apply { color = Color.rgb(143, 106, 36); textSize = 9f; letterSpacing = 0.15f }
@@ -106,7 +109,10 @@ object Exports {
         ink.textSize = 10.5f; ink.typeface = Typeface.DEFAULT
         val rows = mutableListOf<Triple<String, String, String>>()   // élément, description, quantité
         val size = r.num("size", 54.0)
-        if (r.jewel == "collier") {                      // collier : nomenclature de montage calculée par le moteur
+        if (r.jewel == "oreille") {                      // oreille : un bijou par trou, avec sa tige et son fermoir (calculés par le moteur)
+            rows += Triple(tr("Métal"), catalog.metal(r.str("metal", "jaune")).label, "")
+            ear?.lines?.let { rows += it }
+        } else if (r.jewel == "collier") {                      // collier : nomenclature de montage calculée par le moteur
             rows += Triple(tr("Métal des apprêts"), catalog.neck.metal(r.str("metal", "acier-dore")).label, "")
             neck?.lines?.let { rows += it }
         } else {

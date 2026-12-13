@@ -44,6 +44,9 @@ import fr.gemsofrod.cad.ui.addMotif
 import fr.gemsofrod.cad.ui.addEngraving
 import fr.gemsofrod.cad.ui.neckSet
 import fr.gemsofrod.cad.ui.neckStr
+import fr.gemsofrod.cad.ui.earHoles
+import fr.gemsofrod.cad.ui.withEarHoles
+import fr.gemsofrod.cad.ui.withEar
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -193,7 +196,7 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
             val mm = editor
             if (pdfWanted && mm != null) {       // « Plans de la bague (PDF) » : vues cotées + nomenclature, enregistrés directement
                 pdfWanted = false; exportBusy = false
-                val f = Exports.sheetPdf(ctx, mm.project, catalog, v, state.stones, state.necklace)
+                val f = Exports.sheetPdf(ctx, mm.project, catalog, v, state.stones, state.necklace, state.ear)
                 pending = f.readBytes() to tr("Plans PDF"); exportMsg = tr("Plans PDF prêts : vues cotées et nomenclature (2 pages)")
                 savePdf.launch(Exports.safeName(mm.project, "pdf"))
             }
@@ -275,6 +278,18 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
                         m.edit(r); picker = null
                     }
                 }
+                picker?.startsWith("ear:") == true && m != null -> {
+                    // oreille : « ear:<gem|cut>:<trou>.<chemin dans le bijou> » (pierre ou taille d'un bijou, ou d'un élément de création libre)
+                    val kind = picker!!.removePrefix("ear:").substringBefore(':'); val path = picker!!.substringAfter("ear:").substringAfter(':')
+                    val at = path.substringBefore('.'); val keys = path.substringAfter('.').split('.')
+                    val jewel = m.ring.earHoles().firstOrNull { it.optString("at") == at }
+                    fun node(o: org.json.JSONObject?): Any? = keys.dropLast(1).fold(o as Any?) { c, k -> when (c) { is org.json.JSONObject -> c.opt(k); is org.json.JSONArray -> k.toIntOrNull()?.let { c.opt(it) }; else -> null } }
+                    val cur = (node(jewel) as? org.json.JSONObject)?.optString(keys.last(), "") ?: ""
+                    PickerScreen(kind, catalog, cur, onBack = { picker = null }) { id ->
+                        val j = org.json.JSONObject(jewel?.toString() ?: "{}"); (node(j) as? org.json.JSONObject)?.put(keys.last(), id)
+                        m.edit(m.ring.withEarHoles(m.ring.earHoles().map { if (it.optString("at") == at) j else it })); picker = null
+                    }
+                }
                 (picker == "motif" || picker == "pierre") && m != null -> PickerScreen(picker!!, catalog, "", onBack = { picker = null }) { id -> addMotif(m, catalog, id); picker = null }
                 picker?.startsWith("side") == true && m != null -> {
                     // pierre ou taille d'un chaton ajouté (« sideGem:k », « sideCut:k »)
@@ -336,7 +351,7 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
                     videoMsg = videoMsg, onVideo = { needPro(tr("La vidéo 360°")) { videoMsg = tr("Préparation…"); engine.turntable(720, 720, 120, ambiance) } }, locked = !Pro.active) {
                     render?.let { val f = Exports.file(ctx, Exports.safeName(m.project, "png")); f.writeBytes(it); Exports.share(ctx, f, "image/png", m.project.name) }
                 }
-                screen == "vues" -> ViewsScreen(m.project, views, onBack = { screen = "atelier" }) { if (!Pro.active) needPro(tr("Les plans PDF")) {} else views?.let { Exports.share(ctx, Exports.sheetPdf(ctx, m.project, catalog, it, neck = state.necklace), "application/pdf", m.project.name) } }
+                screen == "vues" -> ViewsScreen(m.project, views, onBack = { screen = "atelier" }) { if (!Pro.active) needPro(tr("Les plans PDF")) {} else views?.let { Exports.share(ctx, Exports.sheetPdf(ctx, m.project, catalog, it, neck = state.necklace, ear = state.ear), "application/pdf", m.project.name) } }
                 screen == "export" -> ExportScreen(m.project, exportBusy, exportMsg, shrink, sprue, { shrink = it }, { sprue = it }, m.ring.bool("seats", true), { m.edit(m.ring.with("seats", it)) }, onBack = { screen = "atelier" },
                     locked = !Pro.active,
                     onMesh = { format -> if (!Pro.active) needPro(tr("L’export {0} pour l’impression 3D", format.uppercase())) {} else { exportBusy = true; exportMsg = null; engine.load(m.ring, 3, org.json.JSONObject().put("tool", "choisir")); engine.exportMesh(format, shrink, sprue); store.save(m.project.copy(ready = true)); m.project = m.project.copy(ready = true) } },
@@ -351,7 +366,7 @@ private fun toast(ctx: Context, msg: String) = Toast.makeText(ctx, msg, Toast.LE
 private fun fmtFr(v: Double, d: Int = 2) = String.format(fr.gemsofrod.cad.I18n.locale, "%.${d}f", v)
 
 // ---- Scènes de démonstration (captures d'écran de la CI : adb shell am start … --es demo <nom>) ----
-private fun demoScreen(d: String) = when (d) { "projets" -> "projets"; "dessin-feuille", "dessin-formes", "dessin-points" -> "dessin"; "rapport", "rendu", "vues", "export", "pro", "tarifs" -> d; "gratuit-pro" -> "pro"; "gratuit-rapport" -> "rapport"; "gratuit-rendu" -> "rendu"; "dessin-metal-rendu" -> "rendu"; "gratuit-export" -> "export"; "gratuit-projets" -> "projets"; "collier-rapport" -> "rapport"; "collier-rendu" -> "rendu"; else -> "atelier" }
+private fun demoScreen(d: String) = when (d) { "projets" -> "projets"; "dessin-feuille", "dessin-formes", "dessin-points" -> "dessin"; "rapport", "rendu", "vues", "export", "pro", "tarifs" -> d; "gratuit-pro" -> "pro"; "gratuit-rapport" -> "rapport"; "gratuit-rendu" -> "rendu"; "dessin-metal-rendu" -> "rendu"; "gratuit-export" -> "export"; "gratuit-projets" -> "projets"; "collier-rapport" -> "rapport"; "collier-rendu" -> "rendu"; "oreille-rapport" -> "rapport"; "oreille-rendu" -> "rendu"; else -> "atelier" }
 private fun demoProject(d: String): Project {
     val t = Ring.TEMPLATES.associate { it.first to it.third }
     val ring = when (d) {
@@ -455,11 +470,26 @@ private fun demoProject(d: String): Project {
             {"type":"cabochon","on":1,"t":0.25,"mirror":true,"gem":"labradorite","cut":"cabochon-poire","w":7,"frame":"clos","turn":180},
             {"type":"initiale","s":-25,"letter":"S","font":"didot","size":12},
             {"type":"station","s":34,"mirror":true,"stone":"diamant","cut":"rond","w":3.5}]"""))
+        // oreille composée (13/12/2026) : trous, bijoux de part et d'autre de la peau, barre industrielle au travers du rebord
+        "oreille", "oreille-bijoux", "oreille-rapport", "oreille-rendu" -> Ring.ear()
+        "oreille-industriel" -> Ring.ear().withEarHoles(listOf(
+            org.json.JSONObject("""{"at":"industriel","type":"barre","wire":1.6,"ball":3.2}"""),
+            org.json.JSONObject("""{"at":"lobe1","type":"puce","gem":"diamant","cut":"rond","size":3.2,"set":"griffes","back":"papillon"}"""),
+            org.json.JSONObject("""{"at":"lobe2","type":"puce","gem":"diamant","cut":"rond","size":2.6,"set":"clos","back":"papillon"}""")))
+        "oreille-anneaux" -> Ring.ear().withEarHoles(listOf(
+            org.json.JSONObject("""{"at":"helix-bas","type":"anneau","R":4,"wire":1,"tilt":45,"stones":7,"gem":"diamant"}"""),
+            org.json.JSONObject("""{"at":"daith","type":"clicker","R":4,"wire":1.2,"middle":"marquise","gem":"diamant"}"""),
+            org.json.JSONObject("""{"at":"lobe1","type":"anneau","R":4.5,"wire":1.2,"twist":true}"""),
+            org.json.JSONObject("""{"at":"lobe2","type":"pendant","size":2,"drop":"poire","dropSize":3,"dropGem":"emeraude","back":"papillon"}""")))
+        "oreille-libre" -> Ring.ear().withEarHoles(listOf(org.json.JSONObject("""{"at":"conque","type":"libre","back":"disque","els":[
+            {"kind":"pierre","gem":"saphir","cut":"poire","size":3,"x":0,"y":0,"rot":0},{"kind":"bille","size":1.4,"x":-2.5,"y":-3,"rot":0},
+            {"kind":"pierre","gem":"diamant","cut":"rond","size":1.8,"x":-4,"y":-6,"rot":0},{"kind":"bille","size":1.2,"x":2,"y":-4,"rot":0}]}""")))
+        "oreille-dessous" -> Ring.ear().withEar("see", true)
         else -> Ring.default()
     }
-    val name = when { d.startsWith("collier-libre") || d == "collier-deplacer" || d == "collier-pont" -> tr("Collier Bohème"); d.startsWith("collier") -> tr("Collier Chapelet"); d.startsWith("chevaliere") || d.startsWith("gravure") || d == "epaisseurs" || d == "image-gravee" || d == "pave-plateau" -> tr("Chevalière Monogramme"); d.startsWith("libre") -> tr("Jardin d’or"); d == "marquise" || d == "metaux" -> tr("Création libre"); else -> tr("Halo Céleste") }
+    val name = when { d.startsWith("oreille") -> tr("Oreille constellation"); d.startsWith("collier-libre") || d == "collier-deplacer" || d == "collier-pont" -> tr("Collier Bohème"); d.startsWith("collier") -> tr("Collier Chapelet"); d.startsWith("chevaliere") || d.startsWith("gravure") || d == "epaisseurs" || d == "image-gravee" || d == "pave-plateau" -> tr("Chevalière Monogramme"); d.startsWith("libre") -> tr("Jardin d’or"); d == "marquise" || d == "metaux" -> tr("Création libre"); else -> tr("Halo Céleste") }
     return Project(name = name, client = if (d.startsWith("chevaliere") || d.startsWith("gravure")) tr("M. R.") else tr("Mme L."), ring = ring, stage = when (d) {
-        "chaton", "couronne", "interactions", "selection", "chevaliere-plateau", "tulipe" -> 1; "corps", "courbure", "libre", "libre-catalogue", "libre-motif", "chaton-ajoute", "chaton-railbas", "marquise", "metaux", "chevaliere-corps", "epaisseurs", "pendentif", "belieres", "tresse", "dessin", "dessin-metal", "dessin-metal-rendu", "boucle", "cadre-coeur", "collier-festons", "collier-libre", "collier-deplacer", "collier-pont" -> 2; "collier", "collier-perles", "collier-nombre" -> 1; else -> 3 })
+        "chaton", "couronne", "interactions", "selection", "chevaliere-plateau", "tulipe" -> 1; "corps", "courbure", "libre", "libre-catalogue", "libre-motif", "chaton-ajoute", "chaton-railbas", "marquise", "metaux", "chevaliere-corps", "epaisseurs", "pendentif", "belieres", "tresse", "dessin", "dessin-metal", "dessin-metal-rendu", "boucle", "cadre-coeur", "collier-festons", "collier-libre", "collier-deplacer", "collier-pont", "oreille-bijoux", "oreille-industriel", "oreille-anneaux", "oreille-libre" -> 2; "collier", "collier-perles", "collier-nombre", "oreille" -> 1; else -> 3 })
 }
 private fun demoSetup(m: EditorModel, d: String) {
     when (d) {
@@ -479,6 +509,10 @@ private fun demoSetup(m: EditorModel, d: String) {
         "collier-festons" -> m.pick("swag:chaine", tr("Festons · chaîne"))   // toucher un feston : surligné, étape 2 ouverte
         "collier-libre" -> m.selectNeckItem(0)                         // chaîne droite choisie : ses réglages (perles au plus selon la longueur)
         "collier-deplacer" -> { m.tool = "deplacer"; m.selectNeckItem(4) }   // breloque : flèches X (le long du rang) et Y (d'aplomb)
+        "oreille-bijoux" -> m.selectEarHole("helix")      // grimpeur de l'hélix choisi : ses pierres suivent le bourrelet
+        "oreille-industriel" -> m.selectEarHole("industriel")   // barre industrielle : traverse deux fois le cartilage du rebord
+        "oreille-anneaux" -> m.selectEarHole("helix-bas")
+        "oreille-libre" -> m.selectEarHole("conque")
         "collier-pont" -> m.selectNeckItem(0)   // le pont sélectionné : sa courbure et ce qui y est accroché
         "gravure-corps" -> { m.pick("elem:1", tr("Martelé")); m.tool = "deplacer" }
         "gravure-partout" -> { m.pick("elem:1", tr("Nid d’abeille")); m.tool = "deplacer" }

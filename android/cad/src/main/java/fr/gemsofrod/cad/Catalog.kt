@@ -31,12 +31,13 @@ class Catalog(
     val settings: List<Item>, val accents: List<Item>, val accentCuts: List<Item>, val metals: List<Metal>,
     val motifs: List<Motif> = emptyList(), val plateaux: List<Item> = emptyList(), val fonts: List<Item> = emptyList(),
     val bodies: List<Item> = emptyList(), val engravings: List<Engraving> = emptyList(), val neck: NeckCatalog = NeckCatalog(),
+    val ear: fr.gemsofrod.cad.ui.EarCatalog = fr.gemsofrod.cad.ui.EarCatalog(),
 ) {
     fun engraving(id: String) = engravings.firstOrNull { it.id == id } ?: engravings.firstOrNull() ?: Engraving(id, id, "")
     fun motif(id: String) = motifs.firstOrNull { it.id == id } ?: motifs.firstOrNull() ?: Motif(id, id, 4.0, 0.7, 0, 0.0)
 
     /** Résumé de la pièce en une ligne (rendu, rapport, fiche PDF), selon le mode du projet. */
-    fun summary(r: Ring): String = when (if (r.jewel == "collier") "collier" else r.mode) {
+    fun summary(r: Ring): String = when (if (r.jewel == "collier" || r.jewel == "oreille") r.jewel else r.mode) {
         "chevaliere" -> {
             val s = r.at("signet") as? JSONObject ?: JSONObject()
             val shape = label(plateaux, s.optString("shape", "ovale")).lowercase()
@@ -50,8 +51,16 @@ class Catalog(
             tr("Chevalière{0}, plateau {1} {2} × {3} mm · {4}", body, shape, fmtMm(s.optDouble("w", 11.0)), fmtMm(if (s.optString("shape") in listOf("rond", "carre")) s.optDouble("w", 11.0) else s.optDouble("l", 13.0)), face) + if (n > 0) tr(" · {0} gravure{1}", n, if (n > 1) "s" else "") else ""
         }
         "collier" -> necklaceSummary(r)
+        "oreille" -> earSummary(r)
         "libre" -> (when (r.jewel) { "jonc" -> tr("Jonc Ø {0} mm · ", fmtMm(r.num("innerD", 60.0))); "creole" -> tr("Créole Ø {0} mm (la paire : deux pièces) · ", fmtMm(r.num("innerD", 16.0))); else -> tr("Création libre · ") }) + r.elements.groupBy { it.optString("type") }.entries.joinToString(", ") { (t, l) -> tr("{0} × {1}", l.size, motif(t).label.lowercase()) }.ifEmpty { tr("anneau seul") }
         else -> (if (r.jewel == "pendentif") tr("Pendentif · ") else "") + tr("{0}, {1} {2} mm · {3}", gem(r.str("gem", "diamant")).name, cut(r.str("cut", "rond")).label.lowercase(), fmtMm(r.num("center", 6.5)), label(settings, r.str("setting", "griffes")).lowercase())
+    }
+    /** Oreille composée : côté, nombre de trous, bijoux posés. */
+    fun earSummary(r: Ring): String {
+        val e = r.at("ear") as? JSONObject ?: JSONObject(); val h = e.optJSONArray("holes") ?: org.json.JSONArray()
+        val types = (0 until h.length()).map { h.getJSONObject(it).optString("type", "puce") }.groupingBy { it }.eachCount()
+        return tr("Oreille {0} · {1} trou(s)", if (e.optString("side") == "gauche") tr("gauche") else tr("droite"), h.length()) +
+            if (types.isEmpty()) "" else " · " + types.entries.joinToString(", ") { (t, n) -> tr("{0} × {1}", n, label(ear.types, t).lowercase()) }
     }
     /** Collier : longueur du 1er rang, nombre de rangs, perles principales, festons, pièce centrale. */
     fun necklaceSummary(r: Ring): String {
@@ -101,7 +110,7 @@ class Catalog(
                     metals = k.optJSONArray("metals")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).let { j -> Metal(j.getString("id"), tr(j.getString("label")), j.getDouble("density")) } } } ?: emptyList(),
                     charmExclude = k.optJSONArray("charmExclude")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList())
             } ?: NeckCatalog()
-            return Catalog(cuts, gems, groups, items("shanks"), items("profiles"), items("settings"), items("accents"), items("accentCuts"), metals, motifs, opt("plateaux"), opt("fonts"), opt("bodies"), engr, neck)
+            return Catalog(cuts, gems, groups, items("shanks"), items("profiles"), items("settings"), items("accents"), items("accentCuts"), metals, motifs, opt("plateaux"), opt("fonts"), opt("bodies"), engr, neck, fr.gemsofrod.cad.ui.EarCatalog.parse(o.optJSONObject("ear")))
         }
         fun load(ctx: Context) = parse(ctx.assets.open("engine/catalog.json").bufferedReader().readText())
     }

@@ -557,6 +557,15 @@ en goutte, pointe en haut, coiffée d'une **calotte à pétales** sous la béli�
 `briolette()`), perles goutte/briolette enfilées qui pendent elles aussi (`hangDrop`, jamais dans le buste) ; **serti
 griffes** (`FRAMES` : galerie, une griffe sur chaque pointe, les autres en miroir, `prongIdx`) ; le **serti clos épouse
 la pierre** : contour du rondiste recentré comme dans `gemGeometry` et décalé selon les normales (`rimOf`).
+**Oreille et piercings** (13/12/2026, demande de Sébastien : « un support oreille avec plusieurs trous », planche
+de perceur en exemple, puis « prends en compte le dessus dessous de la peau ») : case « Oreille et piercings » de
+l'accueil, `jewel: 'oreille'` + `cfg.ear` (`side`, `skin`, `see`, `holes[]` : un bijou par trou), moteur
+`engine/src/ear.js` (oreille 3D à épaisseur réelle) et `engine/src/piercing.js`, panneaux `ui/Ear.kt` (étapes Trous /
+Bijoux / Finitions). 16 trous, 9 bijoux (puce, fleur, éventail, grimpeur, pendant, anneau, clicker, barre industrielle,
+création libre), 3 fermoirs ; décor sur la peau, tige au travers de l'épaisseur mesurée, fermoir derrière, anneau qui
+ne touche la peau qu'au trou ; la **barre industrielle traverse deux fois le cartilage du rebord** (retour de Sébastien :
+« on voit la barre dessus l'oreille, pas réaliste ») ; un décalage qui ferait entrer un bijou dans la peau est corrigé
+tout seul. Oreille ni pesée ni exportée ; tests `scripts/test-ear.mjs` (523 oreilles, lancés par `npm test`).
 **Version Play Store** (09/12/2026, demande de Sébastien : « le mettre payant sur Play Store ») : variantes
 `atelier` (son APK, `fr.gemsofrod.cad` : grille Gems of Rod, tout débloqué) et `play`
 (`fr.gemsofrod.studio`, « Gems of Rod Studio », bundle `.aab` en artefact de `cad-apk.yml` : sans

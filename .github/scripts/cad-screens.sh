@@ -21,7 +21,7 @@ adb shell pm disable-user --user 0 com.google.android.googlequicksearchbox > /de
 # journal de l'émulateur gardé en continu côté machine hôte : s'il s'arrête, la cause reste lisible (logcat-live.txt)
 adb logcat -v time > "$OUT/logcat-live.txt" 2>&1 &
 # quelques écrans dans d'autres langues d'abord (option « lang » : langue imposée, captures nommées <langue>-<écran>)
-for ld in en:projets en:libre-composition en:rapport zh:projets zh:collier de:chevaliere es:pendentif ru:dessin-formes it:tarifs pt:rendu nl:pierres; do
+for ld in en:oreille-bijoux en:projets en:libre-composition en:rapport zh:projets zh:collier de:chevaliere es:pendentif ru:dessin-formes it:tarifs pt:rendu nl:pierres; do
   l=${ld%%:*}; d=${ld#*:}
   if ! adb get-state > /dev/null 2>&1; then break; fi
   adb shell am force-stop fr.gemsofrod.cad
@@ -30,7 +30,7 @@ for ld in en:projets en:libre-composition en:rapport zh:projets zh:collier de:ch
   adb exec-out screencap -p > "$OUT/$l-$d.png"
   echo "capture $l-$d : $(stat -c %s "$OUT/$l-$d.png") octets" | tee -a "$OUT/captures.txt"
 done
-for d in gratuit-projets gratuit-pierres gratuit-motifs gratuit-pro dessin-metal dessin-metal-rendu dessin-formes dessin-points dessin-feuille tarifs gratuit-rapport gratuit-rendu gratuit-export rapport collier-pont collier-libre projets medaille cadre-coeur grappe tennis gourmette manchette jonc-ouvert boucle creole-ornee dessin-feuille dessin gravure-partout pendentif belieres gravure-corps jonc tresse pave-plateau tulipe epaisseurs image-gravee gravure gravure-texte gravure-catalogue chevaliere-corps marquise metaux projets libre libre-catalogue libre-motif libre-composition chaton-ajoute chaton-railbas pierres selection courbure chevaliere-plateau chevaliere chevaliere-pierre chaton couronne corps decoration deplacer echelle trilogie mesurer rapport vues rendu export collier-deplacer collier-nombre collier collier-festons collier-centre collier-perles collier-rapport collier-rendu; do
+for d in oreille oreille-bijoux oreille-industriel oreille-anneaux oreille-libre oreille-dessous oreille-rapport oreille-rendu gratuit-projets gratuit-pierres gratuit-motifs gratuit-pro dessin-metal dessin-metal-rendu dessin-formes dessin-points dessin-feuille tarifs gratuit-rapport gratuit-rendu gratuit-export rapport collier-pont collier-libre projets medaille cadre-coeur grappe tennis gourmette manchette jonc-ouvert boucle creole-ornee dessin-feuille dessin gravure-partout pendentif belieres gravure-corps jonc tresse pave-plateau tulipe epaisseurs image-gravee gravure gravure-texte gravure-catalogue chevaliere-corps marquise metaux projets libre libre-catalogue libre-motif libre-composition chaton-ajoute chaton-railbas pierres selection courbure chevaliere-plateau chevaliere chevaliere-pierre chaton couronne corps decoration deplacer echelle trilogie mesurer rapport vues rendu export collier-deplacer collier-nombre collier collier-festons collier-centre collier-perles collier-rapport collier-rendu; do
   # émulateur arrêté (plantage côté hôte) : inutile de continuer, les captures déjà faites sont publiées
   if ! adb get-state > /dev/null 2>&1; then echo "émulateur arrêté avant « $d » : captures interrompues" | tee -a "$OUT/captures.txt"; STOPPED=1; break; fi
   adb shell am force-stop fr.gemsofrod.cad

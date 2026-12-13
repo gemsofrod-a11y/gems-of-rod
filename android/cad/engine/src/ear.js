@@ -50,7 +50,7 @@ function front(p) {
   const helixOn = at < 0.5 ? 1 - smooth(0.30, 0.40, at) : smooth(0.88, 0.95, at);
   const helix = 5.2 * helixOn * Math.exp(-(((d - 22) / 17) ** 2));
   const scapha = -1.6 * helixOn * Math.exp(-(((d - 46) / 12) ** 2));       // gouttière sous l'hélix
-  const anti = 5.2 * Math.max(ridge(p, ANTI, 19), 0.8 * ridge(p, ANTI_SUP, 15), 0.6 * ridge(p, ANTI_INF, 12));
+  const anti = 5.2 * Math.max(ridge(p, ANTI, 19), 0.8 * (1 - 0.5 * smooth(200, 130, p[1])) * ridge(p, ANTI_SUP, 15), 0.6 * ridge(p, ANTI_INF, 12));
   const fossa = -1.4 * g2(p, [236, 168], 22, 16);                             // fosse triangulaire entre les branches
   const concha = -6.5 * Math.exp(-((((p[0] - 238) / 62) ** 2 + ((p[1] - 322) / 70) ** 2) ** 1.25));
   const canal = -7 * g2(p, [192, 330], 13, 19);
@@ -84,8 +84,11 @@ function blurred(p) {
   return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v;
 }
 function occl(p, zf) { return Math.max(0.25, Math.min(1, 0.82 + 0.16 * (zf - blurred(p)) + 0.025 * zf)); }
-/** Dos (mm, sous le plan moyen, négatif) : à peu près plat, bombé derrière la conque. */
-const back = (p, zf) => Math.min(-1.6 - 1.2 * smooth(420, 480, p[1]), zf - 2.2);
+/** Épaisseur de l'oreille (mm) : cartilage gainé de peau, lobe charnu — d'après les longueurs de tige usuelles des perceurs
+ *  (labret de 6 à 8 mm en cartilage, tige de 10 mm au lobe). */
+export const tissue = p => 2.6 + 3.0 * smooth(405, 470, p[1]);
+/** Dos (mm) : la face arrière suit les plis de la face avant (le cartilage est une feuille pliée), à l'épaisseur près. */
+const back = (p, zf) => zf - tissue(p);
 
 /** Point du dessin (unités) dans la direction a (radians) à la fraction v du rayon jusqu'au bord. */
 function rayEdge(a) {
@@ -113,14 +116,14 @@ export function earGeometry(NU = 520, NV = 170) {
     for (let i = 0; i < NU; i++) {
       const a = i / NU * 2 * Math.PI, r = R[i] * vs[j], p = [C0[0] + Math.cos(a) * r, C0[1] + Math.sin(a) * r];
       const dEdge = (R[i] - r), k = Math.sqrt(Math.max(0, 1 - (1 - Math.min(1, dEdge / ROUND)) ** 2));
-      const zf = front(p), z = sideF ? zf * k : back(p, zf) * k, [x, y] = mm(p);
+      const zf = front(p), zm = zf - tissue(p) / 2, z = zm + (sideF ? 1 : -1) * (tissue(p) / 2) * k, [x, y] = mm(p);   // bord arrondi en demi-rond, à pleine épaisseur
       row.push(pos.length / 3); pos.push(x, y, z); const o = sideF ? occl(p, zf) : 0.8; col.push(o, o, o);
     }
     return row;
   };
   const F = [], B = [];
   for (let j = 0; j < NV; j++) { F.push(ring(j, true)); B.push(ring(j, false)); }
-  const E = ring(NV, true);                         // bord commun (z = 0)
+  const E = ring(NV, true);                         // bord commun (milieu de l'épaisseur)
   F.push(E); B.push(E);
   const quad = (a, b, c, d, flip) => flip ? idx.push(a, c, b, b, c, d) : idx.push(a, b, c, b, d, c);
   for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) {
@@ -137,22 +140,54 @@ export function earGeometry(NU = 520, NV = 170) {
 
 /** Emplacements de piercing (dessin de référence, d'après une planche de perceur) ; `to` = bord que l'anneau enjambe. */
 export const EAR_HOLES = [
-  { id: 'lobe1', label: 'Lobe', p: [228, 484], to: [0, 1] },
-  { id: 'lobe2', label: '2e trou', p: [254, 470], to: [0.4, 1] },
-  { id: 'lobe3', label: '3e trou', p: [276, 448], to: [1, 0.6] },
+  { id: 'lobe1', label: 'Lobe', p: [224, 488], to: [0, 1] },
+  { id: 'lobe2', label: '2e trou', p: [262, 462], to: [0.4, 1] },
+  { id: 'lobe3', label: '3e trou', p: [290, 432], to: [1, 0.6] },
   { id: 'tragus', label: 'Tragus', p: [172, 334], to: [-1, 0] },
   { id: 'anti-tragus', label: 'Anti-tragus', p: [236, 412], to: [0, 1] },
   { id: 'daith', label: 'Daith', p: [194, 262], to: [-0.2, 1] },
   { id: 'rook', label: 'Rook', p: [226, 196], to: [0, 1] },
   { id: 'anti-helix', label: 'Anti-hélix', p: [182, 214] },
-  { id: 'flat', label: 'Flat', p: [248, 152] },
+  { id: 'flat', label: 'Flat', p: [250, 205] },
   { id: 'helix', label: 'Hélix', p: [318, 150], to: [1, 0] },
   { id: 'helix-bas', label: 'Hélix bas', p: [330, 300], to: [1, 0.2] },
   { id: 'orbital', label: 'Double hélix / orbital', p: [300, 92], to: [0.5, -1] },
-  { id: 'industriel', label: 'Industriel', p: [176, 136], q: [338, 178] },
+  { id: 'industriel', label: 'Industriel', p: [186, 118], q: [340, 186] },
   { id: 'contraconch', label: 'Contraconch', p: [292, 286] },
-  { id: 'snug', label: 'Snug', p: [292, 352], to: [1, 0.3] },
+  { id: 'snug', label: 'Snug', p: [292, 352], to: [0.2, 1] },
   { id: 'conque', label: 'Conque', p: [262, 340], to: [1, 0.2] },
 ];
+const unmm = (x, y) => [x / S + C0[0], -y / S + C0[1]];
+function insidePoly(p) { let c = false; for (let i = 0, j = NOUT - 1; i < NOUT; j = i++) { const a = OUTLINE[i], b = OUTLINE[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
+/** Oreille en un point (mm) : dedans ou non, faces avant et arrière (bord arrondi compris), distance au bord (mm). */
+function earExact(x, y) {
+  const p = unmm(x, y);
+  const d = edge(p).d, k = Math.sqrt(Math.max(0, 1 - (1 - Math.min(1, d / 18)) ** 2)), zf = front(p);
+  const h = tissue(p) / 2, zm = zf - h; return [zm + h * k, zm - h * k, d * S];
+}
+// Grille de 0,2 mm remplie à la demande (le relief exact coûte ~17 µs le point ; les contrôles en demandent des milliers)
+const GH_ = 0.2, GX_ = -40, GY_ = -50, GNX = 450, GNY = 500, GRID = new Float32Array(GNX * GNY * 3).fill(NaN);
+function corner(i, j) {
+  const k = (j * GNX + i) * 3;
+  if (Number.isNaN(GRID[k])) { const v = earExact(GX_ + i * GH_, GY_ + j * GH_); GRID[k] = v[0]; GRID[k + 1] = v[1]; GRID[k + 2] = v[2]; }
+  return k;
+}
+export function earAt(x, y) {
+  const inside = insidePoly(unmm(x, y)); if (!inside) return { inside: false, front: 0, back: 0, edge: 0 };
+  const fx = (x - GX_) / GH_, fy = (y - GY_) / GH_, i = Math.floor(fx), j = Math.floor(fy);
+  if (i < 0 || j < 0 || i >= GNX - 1 || j >= GNY - 1) { const v = earExact(x, y); return { inside, front: v[0], back: v[1], edge: v[2] }; }
+  const u = fx - i, w = fy - j, a = corner(i, j), b = corner(i + 1, j), c = corner(i, j + 1), d = corner(i + 1, j + 1);
+  const L = o => (GRID[a + o] * (1 - u) + GRID[b + o] * u) * (1 - w) + (GRID[c + o] * (1 - u) + GRID[d + o] * u) * w;
+  return { inside, front: L(0), back: L(1), edge: L(2) };
+}
+/** Normale de la face avant (mm). */
+export function earNormal(x, y) {
+  const h = 0.25, f = (a, b) => earAt(a, b).front;
+  const n = new THREE.Vector3(-(f(x + h, y) - f(x - h, y)) / (2 * h), -(f(x, y + h) - f(x, y - h)) / (2 * h), 1); return n.normalize();
+}
+/** Distance (mm) du point (x, y) au bord, en marchant dans la direction (dx, dy). */
+export function edgeAlong(x, y, dx, dy) { let t = 0; while (t < 60 && earAt(x + dx * t, y + dy * t).inside) t += 0.1; return t; }
+/** Contour de l'oreille (mm), pour le dessin de l'app. */
+export const earOutline = () => OUTLINE.map(p => mm(p));
 /** Point du dessin → mm (plan de l'oreille), et relief avant / dos en ce point. */
-export function earPoint(P) { const [x, y] = mm(P), zf = front(P); return { x, y, front: zf, back: back(P, zf) }; }
+export function earPoint(P) { const [x, y] = mm(P), s = earAt(x, y); return { x, y, front: s.front, back: s.back }; }

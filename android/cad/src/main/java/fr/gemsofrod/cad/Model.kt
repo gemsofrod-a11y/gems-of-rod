@@ -48,7 +48,7 @@ class Ring(private val o: JSONObject = JSONObject()) {
     val mode: String get() = str("mode", "bague")
     /** Bijou (lot 4) : bague, jonc, créole ou pendentif ; jonc et créole se dessinent en création libre. */
     val jewel: String get() = str("jewel", "bague")
-    val stageNames: List<String> get() = when (jewel) { "collier" -> if (at("necklace.mode") == "libre") listOf(tr("Chaîne"), tr("Éléments"), tr("Finitions")) else listOf(tr("Rangs de perles"), tr("Festons et pampilles"), tr("Pièce centrale et éléments")); "pendentif" -> listOf(tr("Chaton"), tr("Bélière"), tr("Décor")); "dessin" -> listOf(tr("Dessin"), tr("Attache"), tr("Décor")); "boucle" -> listOf(tr("Chaton"), tr("Attache"), tr("Décor")); else -> stageNames(mode) }
+    val stageNames: List<String> get() = when (jewel) { "collier" -> if (at("necklace.mode") == "libre") listOf(tr("Chaîne"), tr("Éléments"), tr("Finitions")) else listOf(tr("Rangs de perles"), tr("Festons et pampilles"), tr("Pièce centrale et éléments")); "pendentif" -> listOf(tr("Chaton"), tr("Bélière"), tr("Décor")); "dessin" -> listOf(tr("Dessin"), tr("Attache"), tr("Décor")); "boucle" -> listOf(tr("Chaton"), tr("Attache"), tr("Décor")); "oreille" -> listOf(tr("Trous"), tr("Bijoux"), tr("Finitions")); else -> stageNames(mode) }
 
     /**
      * Taille selon le bijou (demande de Sébastien, 01/12/2026 : pas de « tour de doigt » sur un pendentif) :
@@ -59,7 +59,7 @@ class Ring(private val o: JSONObject = JSONObject()) {
         fun f(v: Double, d: Int = 1) = String.format(fr.gemsofrod.cad.I18n.locale, "%.${d}f", v)
         val size = num("size", 54.0); val d = num("innerD", 60.0)
         return when (jewel) {
-            "pendentif", "boucle", "dessin" -> null
+            "pendentif", "boucle", "dessin", "oreille" -> null
             "collier" -> (at("necklace.rows") as? JSONArray)?.optJSONObject(0)?.optInt("length", 420)?.let { Triple(tr("Longueur"), tr("{0} mm, fermoir compris", it), tr("{0} mm", it)) }
             "jonc" -> Triple(tr("Diamètre intérieur"), tr("{0} mm (tour de poignet ≈ {1} mm)", f(d), f(d * PI, 0)), tr("Ø int. {0} mm", f(d)))
             "creole" -> Triple(tr("Diamètre intérieur"), tr("{0} mm (une paire)", f(d)), tr("Ø int. {0} mm", f(d)))
@@ -146,8 +146,14 @@ class Ring(private val o: JSONObject = JSONObject()) {
         fun necklaceFree() = Ring(JSONObject().put("jewel", "collier").put("metal", "acier-dore").put("necklace", JSONObject("""{"mode":"libre",
             "rows":[{"type":"chaine","length":450,"front":0.6,"chain":"forcat","pattern":[{"gem":"perle","d":6,"shape":"ronde"}]}],
             "swags":{"count":0},"dangles":{"count":0},"focal":{"type":"aucun"},"deco":{"type":"aucun"},"clasp":{"ext":50},"bust":true,"items":[]}""")))
+        /**
+         * Oreille composée (13/12/2026, demande de Sébastien : « un support oreille avec plusieurs trous ») : une oreille
+         * de présentation en 3D et un bijou par trou (puce, fleur, grimpeur, anneau, barre industrielle…), posés de part
+         * et d'autre de la peau. Lu par engine/src/piercing.js (cfg.ear) ; l'oreille n'est ni pesée ni exportée.
+         */
+        fun ear() = Ring(JSONObject().put("jewel", "oreille").put("metal", "jaune").put("ear", JSONObject("""{"side": "droite", "skin": "claire", "see": false, "holes": [{"at": "lobe1", "type": "grappe", "gem": "saphir", "cut": "rond", "size": 2.8, "set": "griffes", "back": "papillon", "off": [0, 0], "rot": 0, "petalGem": "diamant", "petal": 2.1, "n": 6}, {"at": "lobe2", "type": "puce", "gem": "diamant", "cut": "rond", "size": 3.2, "set": "griffes", "back": "papillon", "off": [0, 0], "rot": 0}, {"at": "helix", "type": "grimpeur", "gem": "diamant", "cut": "rond", "size": 2.6, "set": "griffes", "back": "disque", "off": [0, 0], "rot": 0, "n": 5, "small": 1.6, "len": 12, "dir": -96, "bend": 10, "middle": "poire"}, {"at": "tragus", "type": "puce", "gem": "saphir", "cut": "rond", "size": 2.8, "set": "griffes", "back": "disque", "off": [0, 0], "rot": 0}]}""")))
         val CREATIONS: List<Triple<String, String, Ring>> by lazy { listOf(Triple("libre", tr("Création libre"), free()), Triple("chevaliere", tr("Chevalière"), signet()),
-            Triple("pendentif", tr("Pendentif"), pendant()), Triple("jonc", tr("Jonc ou bracelet"), bangle()), Triple("creole", tr("Créole (boucle)"), hoop()), Triple("boucle", tr("Boucles d’oreilles"), earring()), Triple("dessin", tr("Dessin"), drawing()), Triple("collier", tr("Collier"), necklace()), Triple("collier-libre", tr("Collier libre"), necklaceFree())) }
+            Triple("pendentif", tr("Pendentif"), pendant()), Triple("jonc", tr("Jonc ou bracelet"), bangle()), Triple("creole", tr("Créole (boucle)"), hoop()), Triple("boucle", tr("Boucles d’oreilles"), earring()), Triple("dessin", tr("Dessin"), drawing()), Triple("collier", tr("Collier"), necklace()), Triple("collier-libre", tr("Collier libre"), necklaceFree()), Triple("oreille", tr("Oreille et piercings"), ear())) }
 
         fun side(th: Double, d: Double, label: String): JSONObject = JSONObject().put("th", th).put("d", d).put("label", label).put("cut", "rond")
     }

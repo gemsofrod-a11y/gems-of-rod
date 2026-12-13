@@ -53,6 +53,7 @@ import kotlin.math.abs
 @Composable
 internal fun StagePanel(m: EditorModel, cat: Catalog, state: EngineState, onPicker: (String) -> Unit) {
     if (m.ring.jewel == "collier") { NecklacePanel(m, cat, state, onPicker); return }
+    if (m.ring.jewel == "oreille") { m.earCatalog = cat.ear; EarPanel(m, cat, state, onPicker); return }
     if (m.ring.jewel == "dessin") {                      // mode Dessin : dessin, attache, décor
         when (m.stage) {
             1 -> DrawingPanel(m) { onPicker("dessin") }
