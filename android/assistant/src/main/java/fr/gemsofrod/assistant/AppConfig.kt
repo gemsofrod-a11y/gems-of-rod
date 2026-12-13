@@ -15,5 +15,11 @@ object AppConfig {
     // de build.gradle.kts (l'ID client inversé) — voir README.md.
     val GOOGLE_OAUTH_REDIRECT_URI: Uri = Uri.parse("com.googleusercontent.apps.REMPLACER_MOI:/oauth2redirect")
 
+    /** Conversation avec Saphir (voix, devis) : le modèle le plus capable. */
     const val ANTHROPIC_MODEL = "claude-opus-4-8"
+
+    /** Tri automatique des emails : petit modèle, bien moins cher, suffisant
+     * pour classer un email (choix de Sébastien le 13/12/2026). Les cas
+     * évidents sont tranchés avant, gratuitement, par triage/FreeRules.kt. */
+    const val TRIAGE_MODEL = "claude-haiku-5-5"
 }

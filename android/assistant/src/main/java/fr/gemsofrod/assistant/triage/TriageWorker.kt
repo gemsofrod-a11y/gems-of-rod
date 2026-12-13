@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import fr.gemsofrod.assistant.AppConfig
+import fr.gemsofrod.assistant.ai.ClassificationDecision
 import fr.gemsofrod.assistant.ai.Classifier
 import fr.gemsofrod.assistant.auth.GoogleAuthManager
 import fr.gemsofrod.assistant.auth.TokenStore
@@ -25,8 +26,9 @@ class TriageWorker(appContext: Context, params: WorkerParameters) : CoroutineWor
 
     override suspend fun doWork(): Result {
         val tokenStore = TokenStore(applicationContext)
+        // Sans clé Anthropic, le tri tourne quand même : analyse de sécurité et
+        // règles gratuites ; seuls les emails qui demandent Claude restent intacts.
         val apiKey = tokenStore.anthropicApiKey
-        if (apiKey.isBlank()) return Result.success()
 
         val authManager = GoogleAuthManager(
             applicationContext, tokenStore, AppConfig.GOOGLE_OAUTH_CLIENT_ID, AppConfig.GOOGLE_OAUTH_REDIRECT_URI,
@@ -102,7 +104,19 @@ class TriageWorker(appContext: Context, params: WorkerParameters) : CoroutineWor
         }
         val suspicious = security?.level == MailScanner.Level.ATTENTION
 
-        val decision = Classifier.classifyEmail(apiKey, AppConfig.ANTHROPIC_MODEL, email)
+        // 2. Règles gratuites pour les cas évidents, sinon Claude Haiku.
+        val free = FreeRules.decide(email)
+        val decision = when {
+            free != null -> ClassificationDecision(free.category, free.reasoning, free.label, null)
+            apiKey.isNotBlank() -> Classifier.classifyEmail(apiKey, AppConfig.TRIAGE_MODEL, email)
+            else -> {
+                // Pas de clé : on laisse l'email tel quel dans la boîte de réception.
+                localStore.logAction(messageId, "unclassified_no_key", subject)
+                localStore.markProcessed(messageId, "unclassified")
+                return
+            }
+        }
+        if (free != null) localStore.logAction(messageId, "free_rule", free.reasoning)
         var category = decision.category
         // Email « à vérifier » : jamais de réponse automatique.
         if (suspicious && category == "auto_reply") category = "needs_confirmation"

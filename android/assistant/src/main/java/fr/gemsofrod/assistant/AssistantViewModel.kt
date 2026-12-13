@@ -62,10 +62,8 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
 
     init {
         refreshConfigState()
-        if (_state.value.isConfigured) {
-            TriageScheduler.schedule(application)
-            refreshPendingDigest()
-        }
+        if (_state.value.isSignedIn) TriageScheduler.schedule(application)
+        if (_state.value.isSignedIn) refreshPendingDigest()
     }
 
     private fun refreshConfigState() {
@@ -90,10 +88,8 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
                 _state.update { it.copy(error = "Connexion Google échouée : ${e.message}") }
             }
             refreshConfigState()
-            if (_state.value.isConfigured) {
-                TriageScheduler.schedule(getApplication())
-                refreshPendingDigest()
-            }
+            if (_state.value.isSignedIn) TriageScheduler.schedule(getApplication())
+            if (_state.value.isSignedIn) refreshPendingDigest()
         }
     }
 

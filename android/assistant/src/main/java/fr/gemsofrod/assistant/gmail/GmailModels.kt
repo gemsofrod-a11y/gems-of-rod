@@ -89,6 +89,10 @@ data class ParsedEmail(
     val returnPath: String = "",
     val authenticationResults: String = "",
     val bodyHtml: String = "",
+    // En-têtes d'envoi de masse, pour les règles gratuites du tri (triage/FreeRules.kt).
+    val listId: String = "",
+    val precedence: String = "",
+    val autoSubmitted: String = "",
 )
 
 /** Résultat léger d'une recherche (pas le corps complet), équivalent de

@@ -46,6 +46,23 @@ par email trié automatiquement — voir le détail donné à Sébastien dans la
 conversation du 22/09/2026). Il n'existe pas de version gratuite de Claude à
 l'usage : consultez console.anthropic.com → Facturation pour le coût réel.
 
+**Réduction du coût (13/12/2026, choix de Sébastien)** :
+- *Règles gratuites* (`triage/FreeRules.kt`, tests `FreeRulesTest`) : les
+  cas évidents sont tranchés sans appeler Claude — publicité/newsletter
+  (onglet Promotions de Gmail + envoi de masse, sujet non transactionnel)
+  → désabonnement et corbeille ; notification automatique d'un service
+  (onglets Notifications/Réseaux sociaux/Forums, adresse automatique ou envoi
+  de masse) → étiquetée et archivée. Tout email qui parle de devis, commande,
+  facture, rendez-vous, connexion, pierres ou bijoux… part chez Claude, même
+  depuis une adresse « no-reply » (formulaire du site).
+- *Claude Haiku pour le tri* (`AppConfig.TRIAGE_MODEL`) ; le modèle le plus
+  capable (`AppConfig.ANTHROPIC_MODEL`) reste réservé à la conversation avec
+  Saphir.
+- *Cache du prompt* (`AnthropicClient`) : consignes, grille tarifaire et
+  outils facturés ~10 % pendant 5 minutes après le premier appel.
+- *Sans clé Anthropic* : le tri tourne quand même (analyse de sécurité et
+  règles gratuites) ; les autres emails restent intacts dans la boîte.
+
 ## Configuration requise avant de compiler
 
 ### 1. Créer le client OAuth "Android" dans Google Cloud Console

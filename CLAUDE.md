@@ -297,6 +297,13 @@ sans danger → « GoR-✓ Sans danger ». Outil Saphir `check_email_security`.
 Ne jamais versionner une pièce jointe réelle de client dans les tests
 (échantillons fabriqués uniquement). Voir `android/assistant/README.md`.
 
+Coût réduit le même jour (choix de Sébastien) : règles gratuites avant tout
+appel à Claude (`triage/FreeRules.kt` — pubs/newsletters de l'onglet
+Promotions et notifications automatiques ; tout ce qui parle de devis,
+commande, rendez-vous, pierres… part chez Claude), tri par Claude Haiku
+(`AppConfig.TRIAGE_MODEL`), conversation de Saphir inchangée, cache du prompt
+système, et tri sans clé Anthropic limité à la sécurité et aux règles.
+
 ### Grille tarifaire complète (mémorisée par Saphir)
 
 Grille complète (taille lapidaire par catégorie de pierre et poids, tailles

@@ -126,6 +126,9 @@ class GmailClient(private val authManager: GoogleAuthManager) {
             // Le premier en-tête est celui ajouté par les serveurs de Google à la réception.
             authenticationResults = header(headers, "Authentication-Results"),
             bodyHtml = extractBodyHtml(raw.payload),
+            listId = header(headers, "List-Id"),
+            precedence = header(headers, "Precedence"),
+            autoSubmitted = header(headers, "Auto-Submitted"),
         )
     }
 
