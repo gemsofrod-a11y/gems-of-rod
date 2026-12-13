@@ -1,0 +1,480 @@
+// Oreille composée (13/12/2026, demande de Sébastien d'après une planche de perceur) : une oreille de présentation et
+// ses trous (lobe, 2e et 3e trou, tragus, anti-tragus, daith, rook, anti-hélix, flat, hélix, orbital, industriel,
+// contraconch, snug, conque), un bijou par trou. Chaque bijou se lit de part et d'autre de la peau : le décor posé sur la
+// face avant (jamais enfoncé dedans), la tige qui traverse l'épaisseur réelle de l'oreille à cet endroit, le fermoir collé
+// à la face arrière (poussette papillon, disque plat de labret, bille vissée) ; un anneau passe dans le trou et enjambe le
+// bord, son diamètre est agrandi s'il traverserait l'oreille. L'oreille n'est ni pesée ni exportée (comme le buste).
+// Repère de l'oreille (ear.js) : x vers l'arrière, y vers le haut, z hors de la tête ; une oreille gauche est le miroir.
+import * as THREE from 'three';
+import { cutById, gemGeometry } from './cuts.js';
+import { gemById } from './gems.js';
+import { earGeometry, earPoint, earAt, earNormal, edgeAlong, EAR_HOLES } from './ear.js';
+
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const Z = V(0, 0, 1);
+const fmt = (x, k = 1) => (+x).toFixed(k).replace('.', ',');
+
+export const EAR_TYPES = [['puce', 'Puce'], ['grappe', 'Fleur'], ['eventail', 'Éventail'], ['grimpeur', 'Grimpeur'], ['pendant', 'Pendant'],
+  ['anneau', 'Anneau'], ['clicker', 'Clicker pavé'], ['barre', 'Barre industrielle'], ['libre', 'Création libre']];
+export const EAR_BACKS = [['papillon', 'Poussette papillon'], ['disque', 'Disque plat (labret)'], ['bille', 'Bille vissée']];
+export const EAR_SKINS = [['claire', 'Peau claire', 0xeab79b], ['doree', 'Peau dorée', 0xd29a72], ['mate', 'Peau mate', 0xb07850], ['foncee', 'Peau foncée', 0x7a4e34], ['porcelaine', 'Porcelaine', 0xece6dc]];
+export const STUD_SETS = [['griffes', 'Griffes'], ['clos', 'Serti clos'], ['bille', 'Bille d’or']];
+export const EAR_HOLE_LIST = EAR_HOLES.map(h => [h.id, h.label]);
+const LOBES = new Set(['lobe1', 'lobe2', 'lobe3']);
+const RINGS = new Set(['anneau', 'clicker']);
+// messages des contrôles (traduits par l'app : chaînes simples pour scripts/i18n.py)
+const ROLE_NAME = { tige: 'Tige', fermoir: 'Fermoir' };
+const MSG = ['Enfoncé dans la peau', 'Fermoir dans la peau', 'Tige trop courte', 'Touche la peau entre les trous', 'Touche le bijou voisin', 'Traverse l’oreille'];
+
+const typeLabel = t => (EAR_TYPES.find(x => x[0] === t) || EAR_TYPES[0])[1];
+const holeOf = id => EAR_HOLES.find(h => h.id === id) || EAR_HOLES[0];
+// Un perceur ne perce jamais à flanc de pli : chaque trou est recalé (1,6 mm au plus) là où la peau est la plus à plat
+// — sommet d'un bourrelet ou fond d'un creux —, comme sur l'oreille réelle.
+const snapped = new Map();
+export function holePos(id) {
+  if (snapped.has(id)) return snapped.get(id);
+  const P = earPoint(holeOf(id).p); let best = { x: P.x, y: P.y, c: Infinity };
+  for (let i = -8; i <= 8; i++) for (let j = -8; j <= 8; j++) {
+    const x = P.x + i * 0.2, y = P.y + j * 0.2, d2 = (i * i + j * j) * 0.04; if (d2 > 1.6 * 1.6) continue;
+    const s = earAt(x, y); if (!s.inside || s.edge < 1.2) continue;
+    const n = earNormal(x, y), c = (n.x * n.x + n.y * n.y) / (n.z * n.z) + 0.08 * d2;
+    if (c < best.c) best = { x, y, c };
+  }
+  const r = { x: best.x, y: best.y }; snapped.set(id, r); return r;
+}
+/** Bijoux possibles dans un trou : la barre industrielle relie deux trous de l'hélix, elle a le sien. */
+export const holeTypes = id => id === 'industriel' ? ['barre'] : EAR_TYPES.map(t => t[0]).filter(t => t !== 'barre' && (!RINGS.has(t) || holeOf(id).to));
+/** Tige : Ø 0,8 mm au lobe (20G, poussette du commerce), Ø 1,2 mm en cartilage (16G, labret des perceurs). */
+export const gaugeOf = at => LOBES.has(at) ? 0.8 : 1.2;
+const backDefault = at => LOBES.has(at) ? 'papillon' : 'disque';
+/** Bijou de départ d'un trou (d'après la planche de perceur fournie par Sébastien). */
+export function defaultJewel(at) {
+  const base = { at, type: 'puce', gem: 'diamant', cut: 'rond', size: 3, set: 'griffes', back: backDefault(at), off: [0, 0], rot: 0 };
+  switch (at) {
+    case 'lobe1': return { ...base, type: 'grappe', gem: 'saphir', size: 2.8, petalGem: 'diamant', petal: 2.1, n: 6 };
+    case 'lobe2': return { ...base, size: 3.2 };
+    case 'lobe3': return { ...base, size: 2.8 };
+    case 'tragus': return { ...base, gem: 'saphir', size: 2.8 };
+    case 'contraconch': return { ...base, gem: 'emeraude', size: 2.4 };
+    case 'anti-helix': return { ...base, size: 2.6 };
+    case 'flat': return { ...base, type: 'eventail', cut: 'marquise', size: 1.55, n: 5, spread: 88 };
+    case 'helix': return { ...base, type: 'grimpeur', n: 5, size: 2.6, small: 1.6, len: 12, dir: -96, bend: 10, middle: 'poire' };
+    case 'rook': return { ...base, type: 'pendant', size: 2, drop: 'marquise', dropGem: 'diamant', dropSize: 2.2 };
+    case 'daith': return { ...base, type: 'clicker', R: 5.2, wire: 1.7, tilt: 70, stones: 11, middle: '' };
+    case 'conque': return { ...base, type: 'clicker', R: 7.2, wire: 1.3, tilt: 55, stones: 9, middle: 'marquise', middleSize: 2.4 };
+    case 'industriel': return { ...base, type: 'barre', wire: 1.6, ball: 3.2 };
+    case 'helix-bas': return { ...base, type: 'anneau', R: 4.6, wire: 1.4, tilt: 40, twist: true };
+    case 'orbital': return { ...base, type: 'anneau', R: 5.6, wire: 1.0, tilt: 70, stones: 1 };
+    case 'snug': case 'anti-tragus': return { ...base, type: 'anneau', R: 3.4, wire: 0.9, tilt: 50 };
+    default: return { ...base, type: 'puce' };
+  }
+}
+/** Réglages de départ quand on change le type de bijou d'un trou. */
+export function jewelOfType(at, type) {
+  const d = defaultJewel(at); if (d.type === type) return d;
+  const base = { at, gem: 'diamant', cut: 'rond', size: 3, set: 'griffes', back: backDefault(at), off: [0, 0], rot: 0, type };
+  return { ...base, ...({ grappe: { gem: 'saphir', size: 2.8, petalGem: 'diamant', petal: 2.1, n: 6 }, eventail: { cut: 'marquise', size: 1.55, n: 5, spread: 88 },
+    grimpeur: { n: 5, size: 2.6, small: 1.6, len: 12, dir: -96, bend: 10, middle: 'poire' }, pendant: { size: 2, drop: 'marquise', dropGem: 'diamant', dropSize: 2.2 },
+    anneau: { R: 4.2, wire: 1.0, tilt: 45 }, clicker: { R: 5, wire: 1.6, tilt: 60, stones: 9 }, barre: { wire: 1.6, ball: 3.2 },
+    libre: { els: [{ kind: 'pierre', gem: 'diamant', cut: 'rond', size: 2.6, x: 0, y: 0 }, { kind: 'pierre', gem: 'diamant', cut: 'rond', size: 1.8, x: 0, y: -4 }] } }[type] || {}) };
+}
+export const EAR_DEFAULT = { side: 'droite', skin: 'claire', see: false, holes: ['lobe1', 'lobe2', 'helix', 'tragus'].map(defaultJewel) };
+
+// ---------- Pièces de joaillerie (repère local : y hors de la peau, z vers le haut du bijou, base en y = 0) ----------
+let M = null, METAL = null;
+const tagM = (m, kind, role) => { m.userData.kind = kind; m.userData.role = role; return m; };
+function stone(cutId, gemId, w, { prongs = true, set = 'griffes', up = 0.15 } = {}) {
+  const cut = cutById(cutId), geo = gemGeometry(cut, w); geo.computeBoundingBox(); const bb = geo.boundingBox, g = new THREE.Group();
+  const st = M.stone(geo, gemById(gemId), w); st.position.y = -bb.min.y + up; st.traverse(o => { if (o.isMesh) tagM(o, 'gem', 'decor'); }); g.add(st);
+  const L = bb.max.z - bb.min.z, gird = -bb.min.y + up, wid = bb.max.x - bb.min.x;
+  if (set === 'clos') {                                // serti clos : muret qui épouse le rondiste
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(wid * 0.56, wid * 0.46, gird + 0.35, 32, 1, true), METAL); wall.scale.z = L / wid; wall.position.y = (gird + 0.35) / 2;
+    const bot = new THREE.Mesh(new THREE.CylinderGeometry(wid * 0.46, wid * 0.46, 0.3, 32), METAL); bot.scale.z = L / wid; bot.position.y = 0.15;
+    g.add(tagM(wall, 'metal', 'decor'), tagM(bot, 'metal', 'decor'));
+    const lip = new THREE.Mesh(new THREE.TorusGeometry(wid * 0.54, 0.16, 8, 40), METAL); lip.rotation.x = Math.PI / 2; lip.scale.y = L / wid; lip.position.y = gird + 0.35; g.add(tagM(lip, 'metal', 'decor'));
+  } else {
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(wid * 0.46, wid * 0.2, gird + 0.05, 24), METAL); cup.scale.z = L / wid; cup.position.y = (gird + 0.05) / 2; g.add(tagM(cup, 'metal', 'decor'));
+    if (prongs) {
+      const pts = cut.id === 'marquise' ? [[0, L / 2], [0, -L / 2]] : cut.points ? [[0, -L / 2], [wid / 2, L * 0.12], [-wid / 2, L * 0.12]]
+        : [0, 1, 2, 3].map(k => [Math.cos(k * Math.PI / 2 + Math.PI / 4) * wid / 2, Math.sin(k * Math.PI / 2 + Math.PI / 4) * L / 2]);
+      for (const [x0, z0] of pts) {
+        const x = x0 * 0.96, z = z0 * 0.96, r = Math.max(0.2, wid * 0.09), pr = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.8, gird + 0.25, 10), METAL); pr.position.set(x, (gird + 0.25) / 2, z); g.add(tagM(pr, 'metal', 'decor'));
+        const tip = new THREE.Mesh(new THREE.SphereGeometry(r * 1.05, 12, 8), METAL); tip.position.set(x * 0.97, gird + 0.25, z * 0.97); g.add(tagM(tip, 'metal', 'decor'));
+      }
+    }
+  }
+  g.userData.size = Math.max(wid, L); return g;
+}
+function ballLocal(r) { const g = new THREE.Group(), b = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 20), METAL); b.position.y = r * 0.92; g.add(tagM(b, 'metal', 'decor')); g.userData.size = 2 * r; return g; }
+function rodW(a, b, r, role = 'decor') { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, Math.max(0.01, a.distanceTo(b)), 18), METAL); m.position.copy(a).add(b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize()); return tagM(m, 'metal', role); }
+function ballW(p, r, role = 'decor') { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 28, 18), METAL); m.position.copy(p); return tagM(m, 'metal', role); }
+function tubeW(pts, r, closed = false, role = 'decor') { const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, closed), Math.max(16, pts.length * 3), r, 14, closed), METAL); return tagM(m, 'metal', role); }
+
+// ---------- Repère sur la peau ----------
+/** Repère au point (x, y) mm : N hors de la peau (normale adoucie vers +z, comme une tige percée droit), U vers le haut tourné de rot°, X = N × U. */
+function frame(x, y, rot = 0) {
+  const s = earAt(x, y), n = earNormal(x, y).lerp(Z, 0.55).normalize(), a = rot * Math.PI / 180;
+  const up = V(-Math.sin(a), Math.cos(a), 0), U = up.sub(n.clone().multiplyScalar(up.dot(n))).normalize(), X = n.clone().cross(U);
+  return { o: V(x, y, s.front), N: n, U, X, s };
+}
+const place = (obj, F, lift) => { obj.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(F.X, F.N, F.U)); obj.position.copy(F.o).addScaledVector(F.N, lift); return obj; };
+/** Écart à la peau d'un objet posé : côté avant (sg > 0) le plus haut enfoncement sous la face avant, côté arrière (sg < 0)
+ *  le plus haut dépassement au-dessus de la face arrière ; mesuré sur les sommets réels (pierre comprise). */
+function skinDepth(obj, sg) {
+  obj.updateMatrixWorld(true); let m = -Infinity; const v = new THREE.Vector3();
+  obj.traverse(o => { if (!o.isMesh) return; const pos = o.geometry.attributes.position, step = Math.max(1, Math.floor(pos.count / 500));
+    for (let i = 0; i < pos.count; i += step) { v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld); const s = earAt(v.x, v.y); if (!s.inside) continue;
+      m = Math.max(m, sg > 0 ? s.front - v.z : v.z - s.back); } });
+  return m;
+}
+/** Pose le décor sur la face avant le long de N, à 0,12 mm de la peau en son point le plus bas ; rend le point d'attache de la tige. */
+function seat(obj, F, gap = 0.12) {
+  place(obj, F, 0);
+  for (let k = 0; k < 8; k++) { const d = skinDepth(obj, 1); if (d === -Infinity) break; const mv = (d + gap) / Math.max(0.3, F.N.z); if (Math.abs(mv) < 0.005) break; obj.position.addScaledVector(F.N, mv); }
+  // sur un flanc très incliné, glisser le long de N peut ne pas suffire : on finit en montant droit (le dessous reste à 0,12 mm)
+  for (let k = 0; k < 12; k++) { const d = skinDepth(obj, 1); if (d === -Infinity || d + gap < 0.005) break; obj.position.z += d + gap; }
+  return obj.position.clone();
+}
+/** Point le plus haut de la face avant dans un disque de rayon r autour de (x, y). */
+const above = (x, y, r) => { let z = -Infinity; for (let i = 0; i <= 8; i++) { const a = i / 8 * 2 * Math.PI, rr = i ? r * 1.1 : 0, s = earAt(x + Math.cos(a) * rr, y + Math.sin(a) * rr); if (s.inside) z = Math.max(z, s.front); } return z; };
+
+// ---------- Tige et fermoir (sous la peau) ----------
+// La tige part du dessous du décor, traverse l'oreille le long de −N jusqu'à la face arrière, puis le fermoir s'y colle.
+function postAndBack(J, F, base, out, info) {
+  const g = gaugeOf(J.at), r = g / 2, pt = d => base.clone().addScaledVector(F.N, -d);
+  let tIn = null, tOut = null;
+  for (let t = 0; t < 30; t += 0.05) {
+    const p = pt(t), s = earAt(p.x, p.y);
+    if (!s.inside) { if (tIn !== null) { tOut = t; break; } continue; }
+    if (tIn === null && p.z <= s.front) tIn = t;
+    if (tIn !== null && p.z <= s.back) { tOut = t; break; }
+  }
+  if (tIn === null) tIn = 0; if (tOut === null) tOut = tIn + 2.6;
+  const back = J.back || backDefault(J.at), C = new THREE.Group();   // repère du fermoir : y = s'éloigne de la peau, vers l'arrière
+  if (back === 'papillon') {                         // poussette : deux boucles enroulées posées contre la peau, tube central
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 3.4, 20), METAL); tube.position.y = 2.1; C.add(tagM(tube, 'metal', 'fermoir'));
+    for (const sg of [-1, 1]) { const w = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.3, 10, 30), METAL); w.position.set(sg * 1.25, 1.35, 0); w.scale.z = 1.3; C.add(tagM(w, 'metal', 'fermoir')); }
+  } else if (back === 'bille') {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(1.5, 28, 18), METAL); b.position.y = 1.5; C.add(tagM(b, 'metal', 'fermoir'));
+  } else {                                           // disque plat Ø 4 × 0,9 : le labret des perceurs, confortable en cartilage
+    const d = new THREE.Mesh(new THREE.CylinderGeometry(2, 2, 0.9, 32), METAL); d.position.y = 0.45; C.add(tagM(d, 'metal', 'fermoir'));
+  }
+  C.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(F.X.clone().negate(), F.N.clone().negate(), F.U)); C.position.copy(pt(tOut));
+  for (let k = 0; k < 4; k++) { const d = skinDepth(C, -1); if (d === -Infinity) break; const mv = (d + 0.1) / Math.max(0.3, F.N.z); if (Math.abs(mv) < 0.005) break; C.position.addScaledVector(F.N, -mv); }
+  const tC = base.clone().sub(C.position).dot(F.N);
+  const len = back === 'papillon' ? Math.max(10, Math.ceil((tC + 3.9) * 2) / 2) : back === 'bille' ? Math.ceil((tC + 1.6) * 2) / 2 : Math.ceil((tC + 0.7) * 2) / 2;
+  out.push(C, rodW(base.clone().addScaledVector(F.N, 0.3), pt(len), r, 'tige'));
+  Object.assign(info, { gauge: g, post: len, skin: tOut - tIn, back });
+}
+
+// ---------- Décors posés sur la peau ----------
+function decorStud(J) {
+  if ((J.set || 'griffes') === 'bille') return ballLocal(Math.max(0.8, (J.size || 3) / 2));
+  return stone(J.cut || 'rond', J.gem || 'diamant', J.size || 3, { set: J.set || 'griffes' });
+}
+function decorFlower(J, stones) {
+  const g = new THREE.Group(), n = Math.round(J.n || 6), c = J.size || 2.8, p = J.petal || 2.1, R = (c + p) / 2 * 0.92;
+  const plate = new THREE.Mesh(new THREE.CylinderGeometry(R + p * 0.42, R + p * 0.42, 0.45, Math.max(5, n)), METAL); plate.position.y = 0.22; g.add(tagM(plate, 'metal', 'decor'));
+  const mid = stone(J.cut || 'rond', J.gem || 'saphir', c); mid.position.y = 0.35; g.add(mid); stones.push(c);
+  for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2, s = stone('rond', J.petalGem || 'diamant', p, { prongs: false }); s.position.set(Math.cos(a) * R, 0.3, Math.sin(a) * R); g.add(s); stones.push(p); }
+  g.userData.size = 2 * (R + p * 0.6); return g;
+}
+function decorFan(J, stones) {
+  const g = new THREE.Group(), n = Math.round(J.n || 5), w = J.size || 1.55, spread = (J.spread ?? 88) * Math.PI / 180, cut = J.cut || 'marquise';
+  const L = w * (cutById(cut).ratio || 1);
+  for (let k = 0; k < n; k++) {
+    const a = n === 1 ? 0 : -spread / 2 + spread * k / (n - 1), s = stone(cut, J.gem || 'diamant', w);
+    const d = L * 0.62 + w * 0.1; s.position.set(Math.sin(a) * d, 0, Math.cos(a) * d); s.rotation.y = a; g.add(s); stones.push(w);
+  }
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.55, w * 0.55, 0.6, 24), METAL); hub.position.y = 0.3; g.add(tagM(hub, 'metal', 'decor'));
+  for (let k = 0; k < n; k++) { const a = n === 1 ? 0 : -spread / 2 + spread * k / (n - 1); g.add(rodW(V(0, 0.3, 0), V(Math.sin(a) * L * 0.5, 0.3, Math.cos(a) * L * 0.5), Math.max(0.3, w * 0.2))); }
+  g.userData.size = 2 * (L * 1.15 + w); return g;
+}
+
+// ---------- Un bijou ----------
+function buildJewel(J, k, stones) {
+  const H = holeOf(J.at), P0 = holePos(J.at), off = J.off || [0, 0];
+  let x = P0.x + (+off[0] || 0), y = P0.y + (+off[1] || 0);
+  for (let k = 0; k < 20; k++) { const s = earAt(x, y); if (s.inside && s.edge >= 1.2) break; x += (P0.x - x) * 0.2; y += (P0.y - y) * 0.2; }   // décalage ramené dans l'oreille
+  const out = [], info = { label: H.label, type: J.type, desc: [] }, rot = +J.rot || 0;
+  const studLike = ['puce', 'grappe', 'eventail', 'pendant'];
+  if (studLike.includes(J.type)) {
+    const F = frame(x, y, rot), st0 = stones.length;
+    const D = J.type === 'grappe' ? decorFlower(J, stones) : J.type === 'eventail' ? decorFan(J, stones) : decorStud(J);
+    if (J.type === 'puce' && (J.set || 'griffes') !== 'bille') stones.push(J.size || 3);
+    if (J.type === 'pendant') stones.push(J.size || 2);
+    const base = seat(D, F); out.push(D);
+    if (J.type === 'pendant') {                      // tige sous le serti, anneau, pierre qui pend d'aplomb, écartée de la peau sur toute sa hauteur
+      const sz = J.size || 2, ringR = 0.9, tw = 0.25, hook = base.clone().addScaledVector(F.N, 0.25);
+      const dw = J.dropSize || 2.2, dcut = J.drop || 'marquise', dl = dw * (cutById(dcut).ratio || 1), pointUp = !!cutById(dcut).points && dcut !== 'marquise';
+      const Hg = new THREE.Group(), rc = V(0, -(sz * 0.5 + 0.35 + ringR), 0), cy = rc.y - ringR - 0.3 - dl / 2;   // partie qui pend, repère centré sous le crochet
+      const jr = new THREE.Mesh(new THREE.TorusGeometry(ringR, tw, 10, 32), METAL); jr.position.copy(rc); jr.rotation.y = Math.PI / 2; Hg.add(tagM(jr, 'metal', 'decor'));
+      const S = stone(dcut, J.dropGem || 'diamant', dw), U = V(0, pointUp ? -1 : 1, 0);
+      place(S, { o: V(0, cy, 0), N: Z.clone(), U, X: Z.clone().cross(U) }, 0); Hg.add(S); stones.push(dw);
+      const tipLocal = cutById(dcut).points ? dl * 0.46 : dl * 0.18;          // la griffe de la pointe, ou le panier
+      Hg.add(rodW(V(0, rc.y - ringR + 0.05, 0), V(0, cy + tipLocal, 0.35), 0.28));
+      Hg.position.copy(hook);
+      for (let k = 0; k < 12; k++) { const d = skinDepth(Hg, 1); if (d === -Infinity || d + 0.2 < 0.005) break; Hg.position.z += d + 0.2; }
+      Hg.updateMatrixWorld(true); out.push(Hg, rodW(hook, Hg.localToWorld(V(0, rc.y + ringR - 0.05, 0)), 0.3));
+      info.desc.push(`Pierre pendante ${fmt(dw)} mm`);
+    }
+    postAndBack(J, F, base, out, info);
+    info.desc.unshift(J.type === 'grappe' ? `Fleur de ${Math.round(J.n || 6) + 1} pierres` : J.type === 'eventail' ? `Éventail de ${Math.round(J.n || 5)} pierres` : (J.set === 'bille' ? `Bille ${fmt(J.size || 3)} mm` : `Pierre ${fmt(J.size || 3)} mm`));
+    info.stones = stones.length - st0;
+  } else if (J.type === 'grimpeur' || J.type === 'libre') {
+    // posés un à un sur la peau (chacun sur sa propre normale), reliés par un fil d'or qui suit la peau
+    const st0 = stones.length, pts = [];
+    if (J.type === 'grimpeur') {
+      // le grimpeur suit le sommet du bourrelet (hélix, anthélix) : chaque pierre est recalée en travers sur le point le plus haut
+      const n = Math.max(2, Math.round(J.n || 5)), len = J.len || 12, step = len / (n - 1), bend = (J.bend || 0) * Math.PI / 180 / Math.max(1, n - 1);
+      let dir = V(Math.cos(((J.dir ?? -96) + rot) * Math.PI / 180), Math.sin(((J.dir ?? -96) + rot) * Math.PI / 180), 0), p = V(x, y, 0);
+      const big = J.size || 2.6, sm = J.small || 1.6;
+      for (let i = 0; i < n; i++) {
+        if (i) {
+          dir.applyAxisAngle(Z, bend); let q = p.clone().addScaledVector(dir, step);
+          if (J.follow !== false) { const side = V(-dir.y, dir.x, 0); let bz = -Infinity, bq = q;
+            for (let o = -1.4; o <= 1.4; o += 0.1) { const c = q.clone().addScaledVector(side, o), sc = earAt(c.x, c.y); if (sc.inside && sc.edge > 1 && sc.front - 0.15 * Math.abs(o) > bz) { bz = sc.front - 0.15 * Math.abs(o); bq = c; } }
+            q = bq; }
+          dir = q.clone().sub(p).normalize(); p = q;
+        }
+        const t = i / (n - 1), w = sm + (big - sm) * Math.sin(Math.PI * t), mid = J.middle && i === Math.floor((n - 1) / 2);
+        pts.push({ x: p.x, y: p.y, w, cut: mid ? J.middle : (J.cut || 'rond'), gem: J.gem || 'diamant', rot: Math.atan2(dir.y, dir.x) * 180 / Math.PI - 90 });
+      }
+    } else {
+      for (const e of J.els || []) {
+        const a = rot * Math.PI / 180, ex = (+e.x || 0) * Math.cos(a) - (+e.y || 0) * Math.sin(a), ey = (+e.x || 0) * Math.sin(a) + (+e.y || 0) * Math.cos(a);
+        pts.push({ x: x + ex, y: y + ey, w: e.size || 2.4, cut: e.cut || 'rond', gem: e.gem || 'diamant', ball: e.kind === 'bille', rot: (+e.rot || 0) + rot });
+      }
+      if (!pts.length) pts.push({ x, y, w: 2.4, cut: 'rond', gem: 'diamant', rot });
+    }
+    const bases = [];
+    pts.forEach((q, i) => {
+      const F = frame(q.x, q.y, q.rot), D = q.ball ? ballLocal(q.w / 2) : stone(q.cut, q.gem, q.w, { set: J.set === 'clos' ? 'clos' : 'griffes' });
+      const base = seat(D, F); out.push(D); if (!q.ball) stones.push(q.w);
+      bases.push({ F, base, p: base.clone().addScaledVector(F.N, 0.3) });
+    });
+    // fil d'or : du premier (posé sur le trou) à chacun des suivants, en suivant la peau
+    const wr = Math.max(0.28, Math.min(...pts.map(q => q.w)) * 0.16);
+    for (let i = 1; i < bases.length; i++) {
+      const from = J.type === 'grimpeur' ? bases[i - 1] : bases.slice(0, i).reduce((b, c) => c.p.distanceTo(bases[i].p) < b.p.distanceTo(bases[i].p) ? c : b);
+      const A = from.p, B = bases[i].p, path = [];
+      for (let s = 0; s <= 24; s++) { const t = s / 24, q = A.clone().lerp(B, t); if (t > 0 && t < 1) q.z = Math.max(q.z, above(q.x, q.y, wr) + wr + 0.15); path.push(q); }
+      out.push(tubeW(path, wr));
+    }
+    const F0 = bases[0].F; postAndBack(J, F0, bases[0].base, out, info);
+    info.desc.unshift(J.type === 'grimpeur' ? `Grimpeur de ${pts.length} pierres sur ${fmt(J.len || 12, 0)} mm` : `Création de ${pts.length} éléments`);
+    info.stones = stones.length - st0;
+  } else if (RINGS.has(J.type)) {
+    hoop(J, x, y, out, info, stones);
+  } else if (J.type === 'barre') {
+    // Industriel réel : une barre droite qui traverse DEUX FOIS le cartilage du rebord (hélix avant puis hélix arrière),
+    // à mi-épaisseur aux deux trous ; entre les deux elle passe juste au-dessus de la conque supérieure, ses bouts
+    // disparaissent dans le repli du rebord et seules les billes ressortent, de l'autre côté du cartilage.
+    const B = holeOf('industriel'), wr = (J.wire || 1.6) / 2, ra = (J.ball || 3.2) / 2;
+    const A0 = earPoint(B.p), B0 = earPoint(B.q);
+    const a = V(A0.x + (+off[0] || 0), A0.y + (+off[1] || 0), 0), b = V(B0.x, B0.y, 0);
+    const inTissue = (q, m = 0) => { const s = earAt(q.x, q.y); return s.inside && q.z < s.front + m && q.z > s.back - m; };
+    // entre les trous (hors 2,5 mm autour de chacun), la barre ne doit pas toucher la peau
+    const clearOf = (p, q) => { const d0 = p.distanceTo(q), u = q.clone().sub(p).normalize();
+      for (let i = 0; i <= 120; i++) { const d = d0 * i / 120; if (d < 2.5 || d > d0 - 2.5) continue; if (inTissue(p.clone().addScaledVector(u, d), wr + 0.15)) return false; } return true; };
+    // hauteur de la barre dans chaque trou : la plus basse possible dans l'épaisseur du rebord (au plus près de la face
+    // arrière) qui passe encore au-dessus de la peau entre les deux trous — la barre traverse alors le rebord et ressort
+    // par sa tranche, les billes se posent contre le bord de l'oreille au lieu de flotter au-dessus
+    const sa0 = earAt(a.x, a.y), sb0 = earAt(b.x, b.y), zs = (s, k) => s.back + wr + 0.1 + (s.front - s.back - 2 * wr - 0.2) * k;
+    let best = null;
+    for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) {
+      const p = a.clone().setZ(zs(sa0, i / 8)), q = b.clone().setZ(zs(sb0, j / 8));
+      if ((!best || i + j < best.k) && clearOf(p, q)) best = { k: i + j, p, q };
+    }
+    if (best) { a.copy(best.p); b.copy(best.q); } else { a.z = zs(sa0, 0.5); b.z = zs(sb0, 0.5); }
+    const dir = b.clone().sub(a).normalize(), L0 = a.distanceTo(b);
+    const clear = !!best;
+    // sortie du cartilage de chaque côté : la bille se visse juste après et vient s'appuyer contre la peau — on la pousse
+    // vers l'extérieur le long de la barre jusqu'à la première position où elle ne rentre plus dans l'oreille (elle la touche)
+    const exitFrom = (p0, sg) => { let t = 0; while (t < 12 && inTissue(p0.clone().addScaledVector(dir, sg * t))) t += 0.05; return p0.clone().addScaledVector(dir, sg * t); };
+    const SPH = []; for (let i = 0; i < 40; i++) { const y = 1 - 2 * (i + 0.5) / 40, r = Math.sqrt(1 - y * y), th = i * 2.39996; SPH.push(V(Math.cos(th) * r, y, Math.sin(th) * r)); }
+    const ballAt = (p0, sg) => { for (let t = 0; t < 14; t += 0.05) { const c = p0.clone().addScaledVector(dir, sg * t); if (!SPH.some(u => inTissue(c.clone().addScaledVector(u, ra * 0.8)))) return c; } return p0.clone().addScaledVector(dir, sg * 14); };
+    const ea = exitFrom(a, -1), eb = exitFrom(b, 1), ca = ballAt(a, -1), cb = ballAt(b, 1);
+    out.push(rodW(ca, cb, wr)); out.push(ballW(ca, ra), ballW(cb, ra));
+    const sa = earAt(a.x, a.y), sb = earAt(b.x, b.y);
+    Object.assign(info, { gauge: 2 * wr, post: ea.distanceTo(eb), skin: Math.max(sa.front - sa.back, sb.front - sb.back), back: 'bille', clear, bar: true });
+    info.desc.unshift(`Barre de ${fmt(ca.distanceTo(cb) - 2 * ra * 0.85, 0)} mm`, 'Traverse le rebord deux fois');
+  }
+  return { out, info };
+}
+
+/** Anneau passé dans le trou : enjambe le bord dans la direction du trou (to, tourné de rot°), penché de tilt° vers le bas.
+ *  Diamètre agrandi s'il le faut pour que la moitié avant reste au-dessus de la peau et la moitié arrière derrière l'oreille. */
+// Piercings de pli : le trou traverse un bourrelet de cartilage de part en part (les deux bouts du canal sont sur la face avant),
+// l'anneau pend devant l'oreille — daith dans la conque, rook entre les branches de l'anthélix, snug dans l'anthélix…
+export const FOLDS = new Set(['daith', 'rook', 'snug', 'tragus', 'anti-tragus']);
+/** Direction qui traverse le bourrelet au point (x, y) : celle où la face avant se courbe le plus (hessienne). */
+function acrossRidge(x, y) {
+  const h = 0.4, f = (a, b) => earAt(a, b).front, f0 = f(x, y);
+  const fxx = (f(x + h, y) - 2 * f0 + f(x - h, y)) / (h * h), fyy = (f(x, y + h) - 2 * f0 + f(x, y - h)) / (h * h);
+  const fxy = (f(x + h, y + h) - f(x + h, y - h) - f(x - h, y + h) + f(x - h, y - h)) / (4 * h * h);
+  const th = 0.5 * Math.atan2(2 * fxy, fxx - fyy), c1 = V(Math.cos(th), Math.sin(th), 0), c2 = V(-Math.sin(th), Math.cos(th), 0);
+  const k = c => fxx * c.x * c.x + 2 * fxy * c.x * c.y + fyy * c.y * c.y;
+  return k(c1) < k(c2) ? c1 : c2;
+}
+/** Anneau passé dans le trou. Trou au bord (lobe, hélix, conque…) : il enjambe le bord dans la direction du trou (to, tourné
+ *  de rot°), penché de tilt° vers le bas. Trou de pli : il traverse le bourrelet et pend devant l'oreille du côté de to.
+ *  Diamètre agrandi s'il le faut pour ne toucher la peau qu'au trou. */
+function hoop(J, x, y, out, info, stones) {
+  const H = holeOf(J.at), to = H.to || [0, 1], rot = (+J.rot || 0) * Math.PI / 180, a0 = Math.atan2(-to[1], to[0]) + rot, a = V(Math.cos(a0), Math.sin(a0), 0);
+  const wr = (J.wire || 1.2) / 2, s0 = earAt(x, y), mid = (s0.front + s0.back) / 2, fold = FOLDS.has(J.at);
+  const inSkin = (p, m) => { const s = earAt(p.x, p.y); return s.inside && p.z < s.front + m && p.z > s.back - m; };
+  // ringAt(R, t) = trou + R·e1 + R·(cos t·e1 + sin t·e2) : le trou est en t = π
+  const frameOf = lean => {
+    if (fold) {
+      const c = acrossRidge(x, y); let b = V(-c.y, c.x, 0); if (b.dot(a) < 0) b.negate();
+      return [b.clone().add(V(0, 0, Math.tan(lean * Math.PI / 180))).normalize(), c];   // pend en s'écartant de l'oreille
+    }
+    const tilt = (J.tilt ?? 45) * Math.PI / 180, side = V(a.y, -a.x, 0); if (side.y > 0) side.negate();
+    return [a, Z.clone().multiplyScalar(Math.cos(tilt)).add(side.multiplyScalar(Math.sin(tilt)))];
+  };
+  let e1, e2;
+  const ringAt = (R, t) => V(x, y, mid).addScaledVector(e1, R).addScaledVector(e1, Math.cos(t) * R).addScaledVector(e2, Math.sin(t) * R);
+  // l'anneau ne traverse l'oreille qu'au trou : depuis le trou (t = π) on suit le fil dans les deux sens jusqu'à sa sortie
+  // de la peau (le canal du piercing), puis tout le reste du tour doit rester hors de l'oreille, à un rayon de fil près
+  const clear = R => {
+    const N = 240, T = i => Math.PI + i / N * 2 * Math.PI, m = wr + 0.1;
+    let i1 = 0; while (i1 < N / 2 && inSkin(ringAt(R, T(i1)), m)) i1++;
+    let i0 = 0; while (i0 > -N / 2 && inSkin(ringAt(R, T(i0)), m)) i0--;
+    for (let i = i1; i <= N + i0; i++) if (inSkin(ringAt(R, T(i)), m)) return false;
+    return true;
+  };
+  // diamètre demandé d'abord ; sinon un peu plus grand, puis (pli) un peu plus écarté de l'oreille
+  const want = Math.max(1.5, J.R || 4); let R = want, ok = false;
+  for (const lean of fold ? [12, 22, 35, 50] : [0]) {
+    [e1, e2] = frameOf(lean); R = want;
+    while (!clear(R) && R < Math.max(12, want)) R += 0.25;
+    if ((ok = clear(R))) break;
+  }
+  if (!ok) { [e1, e2] = frameOf(12); R = want; }
+  const fitted = ok && R > want + 0.01, e3 = e1.clone().cross(e2); if (e3.z < 0) e3.negate();
+  const pts = []; for (let i = 0; i < 160; i++) pts.push(ringAt(R, i / 160 * 2 * Math.PI));
+  const c = V(x, y, mid).addScaledVector(e1, R);
+  if (J.twist) for (let k = 0; k < 3; k++) {         // anneau torsadé : trois brins
+    const P = pts.map((q, i) => { const t = i / 160 * 2 * Math.PI, ph = t * 14 + k * 2.09, rr = wr * 0.55; return q.clone().addScaledVector(e3, Math.cos(ph) * rr).add(q.clone().sub(c).normalize().multiplyScalar(Math.sin(ph) * rr)); });
+    out.push(tubeW(P, wr * 0.5, true));
+  } else out.push(tubeW(pts, wr, true));
+  const n = Math.round(J.stones || 0), st0 = stones.length;
+  for (let i = 0; i < n; i++) {                      // pavé sur la face de l'anneau tournée vers soi : arc avant (bord) ou bas de l'anneau qui pend (pli)
+    const u = n === 1 ? 0.5 : i / (n - 1), t = fold ? (u - 0.5) * 0.72 * Math.PI : Math.PI * (n === 1 ? 0.5 : 0.18 + 0.64 * u);
+    const q = ringAt(R, t), tang = e1.clone().multiplyScalar(-Math.sin(t)).addScaledVector(e2, Math.cos(t)).normalize();
+    const big = J.middle && i === Math.floor(n / 2), w = big ? (J.middleSize || 2.4) : Math.max(1, wr * 1.9);
+    const S = stone(big ? J.middle : 'rond', J.gem || 'diamant', w, { prongs: big }), F = { o: q.clone().addScaledVector(e3, wr * 0.45), N: e3.clone(), U: tang, X: e3.clone().cross(tang) };
+    out.push(place(S, F, 0)); stones.push(w);
+  }
+  Object.assign(info, { gauge: 2 * wr, inner: 2 * (R - wr), fitted, clear: ok, skin: s0.front - s0.back, stones: stones.length - st0 });
+  info.desc.unshift(`Ø intérieur ${fmt(2 * (R - wr))} mm`, `Fil de ${fmt(2 * wr)} mm`, ...(n ? [`Serti de ${n} pierres`] : []), ...(J.twist ? ['Torsadé'] : []));
+}
+
+// ---------- Oreille composée ----------
+const skinMats = new Map();
+function skinMat(id, see) {
+  const k = id + (see ? ':v' : ''); if (skinMats.has(k)) return skinMats.get(k);
+  const c = (EAR_SKINS.find(s => s[0] === id) || EAR_SKINS[0])[2], porc = id === 'porcelaine';
+  const m = new THREE.MeshPhysicalMaterial({ color: c, vertexColors: true, roughness: porc ? 0.42 : 0.5, clearcoat: porc ? 0.6 : 0.12, clearcoatRoughness: porc ? 0.2 : 0.5,
+    sheen: porc ? 0 : 0.7, sheenColor: 0xffc9b0, sheenRoughness: 0.45, envMapIntensity: porc ? 0.7 : 0.55, transparent: see, opacity: see ? 0.38 : 1, depthWrite: !see, side: THREE.DoubleSide });
+  skinMats.set(k, m); return m;
+}
+const markerMat = new THREE.MeshBasicMaterial({ color: 0x2a2e35, transparent: true, opacity: 0.55 });
+const markerOn = new THREE.MeshBasicMaterial({ color: 0xc9a45c });
+
+export function buildEar(cfg, mats, G, checkLinks) {
+  M = mats; const E = { ...EAR_DEFAULT, ...(cfg.ear || {}) }, holes = (E.holes || []).filter(j => j && j.at);
+  const root = new THREE.Group(), group = new THREE.Group(); root.add(group);
+  if (E.side === 'gauche') group.scale.x = -1;       // oreille gauche : miroir de la droite
+  const parts = [], stones = [], infos = [], sel = cfg.select || [];
+  const support = new THREE.Mesh(earGeometry(), skinMat(E.skin, !!E.see)); support.userData.bust = true; support.renderOrder = E.see ? 5 : 0; group.add(support);
+  // Contrôles d'un bijou (repère de l'oreille) : décor au-dessus de la peau, fermoir derrière, anneau qui ne traverse
+  // l'oreille qu'au trou, bijou d'un seul tenant
+  const q = new THREE.Vector3();
+  const jewelIssues = (I, mine, inv) => {
+    const bad = [];
+    const inSkin = role => mine.filter(p => p.role === role && p.kind !== 'marker').some(p => {
+      const pos = p.mesh.geometry.attributes.position, step = Math.max(1, Math.floor(pos.count / 300));
+      for (let i = 0; i < pos.count; i += step) { q.fromBufferAttribute(pos, i).applyMatrix4(p.mesh.matrixWorld); if (inv) q.applyMatrix4(inv); const s = earAt(q.x, q.y); if (s.inside && q.z < s.front - 0.05 && q.z > s.back + 0.05) return true; }
+      return false;
+    });
+    if (RINGS.has(I.type)) { if (I.clear === false) bad.push(`${I.name} · ${MSG[5]}`); }
+    else if (I.bar) { if (I.clear === false) bad.push(`${I.name} · ${MSG[3]}`); }
+    else if (I.type !== 'barre' && inSkin('decor')) bad.push(`${I.name} · ${MSG[0]}`);
+    if (inSkin('fermoir')) bad.push(`${I.name} · ${MSG[1]}`);
+    if (I.post && I.post < I.skin + 0.4) bad.push(`${I.name} · ${MSG[2]}`);
+    if (checkLinks) checkLinks(mine.filter(p => p.kind !== 'marker' && p.role !== 'fermoir')).floating.forEach(p => bad.push(p.name));
+    return bad;
+  };
+  holes.forEach((J, k) => {
+    METAL = mats.metalOf ? mats.metalOf(J.metal || cfg.metal || 'jaune') : mats.metal;
+    const tag = `trou:${J.at}`, picked = sel.some(s => tag === s || tag.startsWith(s + ':'));
+    // un décalage qui ferait entrer le bijou dans la peau (ou l'anneau dans un pli) est ramené vers le trou jusqu'à ce qu'il tienne
+    let built, mine, moved = false;
+    // (un anneau tourné en travers du bord est ensuite redressé vers le bord)
+    const offd = J.off && (+J.off[0] || +J.off[1]), rotd = RINGS.has(J.type) && +J.rot;
+    const tries = [[1, 1], ...(offd ? [[0.6, 1], [0.3, 1], [0, 1]] : []), ...(rotd ? [[0, 0.5], [0, 0]] : [])];
+    for (const [f, rf] of tries) {
+      const last = f === tries[tries.length - 1][0] && rf === tries[tries.length - 1][1];
+      const Jf = f === 1 && rf === 1 ? J : { ...J, off: J.off ? [J.off[0] * f, J.off[1] * f] : [0, 0], rot: (+J.rot || 0) * rf }, st0 = stones.length;
+      built = buildJewel(Jf, k, stones);
+      const name = `${built.info.label} · ${typeLabel(J.type)}`;
+      mine = [];
+      built.out.forEach(o => { o.updateMatrixWorld(true); o.traverse(m => { if (!m.isMesh) return; const kind = m.userData.kind || 'metal', role = m.userData.role || 'decor';
+        mine.push({ mesh: m, stage: 1, kind, name: role === 'decor' ? name : `${name} · ${ROLE_NAME[role]}`, tag: role === 'decor' ? tag : `${tag}:${role}`, picked, metal: kind === 'metal' ? (J.metal || cfg.metal || 'jaune') : null, cast: kind === 'metal', jewel: k, role }); }); });
+      built.info.name = name;
+      if (last || !jewelIssues(built.info, mine, null).length) { moved = f !== 1 || rf !== 1; break; }
+      stones.length = st0;
+    }
+    const { out, info } = built;
+    out.forEach(o => group.add(o));
+    mine.forEach(p => { parts.push(p); if (picked) p.mesh.material = p.kind === 'gem' ? mats.selGem : mats.sel; });
+    infos.push({ ...info, at: J.at, k, moved, metal: J.metal || cfg.metal || 'jaune' });
+  });
+  // trous libres : petits points sur la peau, qu'on touche pour y poser un bijou (étapes 1 et 2)
+  const used = new Set(holes.map(j => j.at));
+  if ((cfg.stage || 3) < 3) for (const H of EAR_HOLES) {
+    if (H.id === 'industriel' && (used.has('helix-avant'))) continue;
+    const p = H.id === 'industriel' ? earPoint(H.p) : holePos(H.id), s = earAt(p.x, p.y), n = earNormal(p.x, p.y), on = used.has(H.id);
+    if (on) continue;
+    const m = new THREE.Mesh(new THREE.CircleGeometry(0.75, 24), markerMat); m.position.set(p.x, p.y, s.front).addScaledVector(n, 0.06); m.lookAt(m.position.clone().add(n));
+    group.add(m); parts.push({ mesh: m, stage: 1, kind: 'marker', name: H.label, tag: `libre:${H.id}`, picked: false, metal: null, cast: false });
+  }
+  root.updateMatrixWorld(true);
+
+  const assembly = () => {
+    const floating = [], inv = new THREE.Matrix4().copy(group.matrixWorld).invert();
+    infos.forEach(I => jewelIssues(I, parts.filter(p => p.jewel === I.k), inv).forEach(name => floating.push({ name, d: 0, tol: 0 })));
+    // deux bijoux voisins ne doivent pas se toucher : le métal des deux, contrôlé ensemble, ne doit pas faire moins de blocs que séparément
+    if (checkLinks) {
+      const own = infos.map(I => parts.filter(p => p.jewel === I.k && p.kind === 'metal' && p.role !== 'fermoir'));
+      const box = own.map(l => { const b = new THREE.Box3(); l.forEach(p => b.expandByObject(p.mesh)); return b; });
+      const blocks = own.map(l => l.length ? checkLinks(l).blocks : 0);
+      for (let i = 0; i < infos.length; i++) for (let j = i + 1; j < infos.length; j++) {
+        if (!own[i].length || !own[j].length || !box[i].intersectsBox(box[j]) || !own[i].some(a => own[j].some(b => new THREE.Box3().setFromObject(a.mesh).intersectsBox(new THREE.Box3().setFromObject(b.mesh))))) continue;
+        if (checkLinks([...own[i], ...own[j]]).blocks < blocks[i] + blocks[j]) floating.push({ name: `${infos[i].name} · ${MSG[4]} · ${infos[j].label}`, d: 0, tol: 0 });
+      }
+    }
+    return { total: parts.filter(p => p.kind !== 'marker').length, blocks: infos.length, floating };
+  };
+  const report = () => {
+    const lines = infos.map(I => {
+      const extra = [];
+      if (I.post) extra.push(`Tige Ø ${fmt(I.gauge)} × ${fmt(I.post)} mm`);
+      if (I.back && I.type !== 'barre') extra.push((EAR_BACKS.find(b => b[0] === I.back) || EAR_BACKS[0])[1]);
+      if (I.fitted) extra.push('Agrandi pour ne toucher la peau qu’au trou');
+      if (I.moved) extra.push('Position corrigée pour ne pas toucher la peau');
+      extra.push(`Épaisseur de l’oreille ${fmt(I.skin)} mm`);
+      return [I.name, [...I.desc, ...extra].join(' · '), '1'];
+    });
+    return { lines, holes: infos.map(I => ({ at: I.at, type: I.type, skin: +(I.skin ?? 0).toFixed(2), post: I.post ? +I.post.toFixed(1) : null, gauge: I.gauge, inner: I.inner ? +I.inner.toFixed(2) : null, fitted: !!I.fitted, moved: !!I.moved })) };
+  };
+  // toucher la peau : trou le plus proche (6 mm au plus)
+  const anchorAt = (pt) => {
+    const p = group.worldToLocal(V(...pt)); let best = null;
+    for (const H of EAR_HOLES) { const q = H.id === 'industriel' ? earPoint(H.p) : holePos(H.id), d = Math.hypot(q.x - p.x, q.y - p.y); if (d < 6 && (!best || d < best.d)) best = { d, hole: H.id }; }
+    return best ? { hole: best.hole } : null;
+  };
+  return { group: root, parts, stones, G, head: new THREE.Group(), headR: 0, mode: 'oreille', hollowed: 0, splitGap: 0, ear: true, assembly, report, anchorAt };
+}

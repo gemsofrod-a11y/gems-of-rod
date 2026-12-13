@@ -41,6 +41,8 @@ data class EngineState(
     val hollowed: Int = 0,
     /** Collier (05/12/2026) : nomenclature de montage, longueurs des rangs, largeur et tombée. */
     val necklace: NeckInfo? = null,
+    /** Oreille composée (13/12/2026) : bijoux posés et ce que le moteur mesure à chaque trou. */
+    val ear: fr.gemsofrod.cad.ui.EarInfo? = null,
 )
 
 /** Collier : lignes de nomenclature (élément, description, quantité), poids des perles, encombrement. */
@@ -50,7 +52,7 @@ data class NeckInfo(val lines: List<Triple<String, String, String>>, val lengths
                     val rows: List<NeckRow> = emptyList()) {
     companion object {
         fun parse(o: JSONObject?): NeckInfo? = o?.let { n -> NeckInfo(
-            lines = n.optJSONArray("lines")?.let { a -> (0 until a.length()).map { a.getJSONArray(it).let { l -> Triple(l.optString(0), l.optString(1), l.optString(2)) } } } ?: emptyList(),
+            lines = n.optJSONArray("lines")?.let { a -> (0 until a.length()).map { a.getJSONArray(it).let { l -> Triple(trName(l.optString(0)), trName(l.optString(1)), l.optString(2)) } } } ?: emptyList(),
             lengths = n.optJSONArray("lengths")?.let { a -> (0 until a.length()).map { a.getDouble(it) } } ?: emptyList(),
             width = n.optDouble("width", 0.0), drop = n.optDouble("drop", 0.0), beads = n.optInt("beads"), stoneGrams = n.optDouble("stoneGrams", 0.0),
             rows = n.optJSONArray("rows")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).let { r -> NeckRow(r.optInt("beads"), r.optInt("max"), r.optDouble("cover", 0.0)) } } } ?: emptyList()) }
@@ -71,6 +73,7 @@ data class Report(
     /** Morceaux de métal après les sièges des pierres (1 attendu) ; sièges creusés ou non. */
     val pieces: Int = 1, val seats: Boolean = true,
     val necklace: NeckInfo? = null,
+    val ear: fr.gemsofrod.cad.ui.EarInfo? = null,
 )
 /** Une image de la vidéo 360° (JPEG). */
 class VideoFrame(val index: Int, val total: Int, val w: Int, val h: Int, val jpeg: ByteArray)
@@ -106,7 +109,7 @@ class EngineBridge(private val engine: Engine) {
             val dims = v.getJSONArray("dims").let { d -> (0 until d.length()).map { k -> d.getJSONObject(k).let { x ->
                 val p = x.getJSONArray("a"); val q = x.getJSONArray("b")
                 Dim(p.getDouble(0).toFloat(), p.getDouble(1).toFloat(), q.getDouble(0).toFloat(), q.getDouble(1).toFloat(), x.getString("t").replace('.', ','), x.optBoolean("v")) } } }
-            OrthoView(v.getString("name"), android.util.Base64.decode(v.getString("png"), android.util.Base64.DEFAULT), v.getInt("w"), v.getInt("h"), dims) } })
+            OrthoView(trName(v.getString("name")), android.util.Base64.decode(v.getString("png"), android.util.Base64.DEFAULT), v.getInt("w"), v.getInt("h"), dims) } })
     }
     @JavascriptInterface fun onError(msg: String) = engine.post { engine.errors.tryEmit(msg) }
 
@@ -115,7 +118,7 @@ class EngineBridge(private val engine: Engine) {
             val st = o.optJSONObject("stones") ?: JSONObject()
             return EngineState(
                 parts = o.optInt("total", o.optInt("parts")), checking = o.optBoolean("checking"),
-                floating = o.optJSONArray("floating")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
+                floating = o.optJSONArray("floating")?.let { a -> (0 until a.length()).map { trName(a.getString(it)) } } ?: emptyList(),
                 stones = st.keys().asSequence().associate { it.toDouble() to st.getInt(it) },
                 rin = o.optDouble("rin"), splitGap = o.optDouble("splitGap", 0.0),
                 size = o.optJSONArray("size")?.let { a -> (0 until a.length()).map { a.getDouble(it) } } ?: listOf(0.0, 0.0, 0.0),
@@ -124,16 +127,16 @@ class EngineBridge(private val engine: Engine) {
                 prongChoices = o.optJSONObject("prongs")?.optJSONArray("choices")?.let { a -> (0 until a.length()).map { a.getInt(it) } } ?: emptyList(),
                 gemGap = if (o.isNull("gemGap") || !o.has("gemGap")) null else o.optDouble("gemGap"), gemCollisions = o.optInt("gemCollisions"),
                 thickMin = o.optJSONObject("thickness")?.let { t -> if (t.isNull("min")) null else t.optDouble("min") }, thickShare = o.optJSONObject("thickness")?.optDouble("thinShare") ?: 0.0,
-                hollowed = o.optInt("hollowed"), necklace = NeckInfo.parse(o.optJSONObject("necklace")),
+                hollowed = o.optInt("hollowed"), necklace = NeckInfo.parse(o.optJSONObject("necklace")), ear = fr.gemsofrod.cad.ui.EarInfo.parse(o.optJSONObject("ear")),
             )
         }
         fun parseReport(o: JSONObject) = Report(
-            volume = o.getDouble("volume"), grams = o.getDouble("grams"), metal = o.getString("metal"), triangles = o.optInt("triangles"),
-            parts = o.optInt("parts"), floating = o.optJSONArray("floating")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
+            volume = o.getDouble("volume"), grams = o.getDouble("grams"), metal = trName(o.getString("metal")), triangles = o.optInt("triangles"),
+            parts = o.optInt("parts"), floating = o.optJSONArray("floating")?.let { a -> (0 until a.length()).map { trName(a.getString(it)) } } ?: emptyList(),
             stones = o.getJSONArray("stones").let { a -> (0 until a.length()).map { a.getDouble(it) } }, topT = o.optDouble("topT"), prongD = o.optDouble("prongD"),
-            metals = o.optJSONArray("metals")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).let { j -> MetalWeight(j.getString("key"), j.getString("label"), j.getDouble("grams")) } } } ?: emptyList(),
+            metals = o.optJSONArray("metals")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).let { j -> MetalWeight(j.getString("key"), trName(j.getString("label")), j.getDouble("grams")) } } } ?: emptyList(),
             gemGap = if (o.isNull("gemGap") || !o.has("gemGap")) null else o.optDouble("gemGap"), gemCollisions = o.optInt("gemCollisions"),
-            pieces = o.optInt("pieces", 1), seats = o.optBoolean("seats", true), necklace = NeckInfo.parse(o.optJSONObject("necklace")),
+            pieces = o.optInt("pieces", 1), seats = o.optBoolean("seats", true), necklace = NeckInfo.parse(o.optJSONObject("necklace")), ear = fr.gemsofrod.cad.ui.EarInfo.parse(o.optJSONObject("ear")),
         )
     }
 }
