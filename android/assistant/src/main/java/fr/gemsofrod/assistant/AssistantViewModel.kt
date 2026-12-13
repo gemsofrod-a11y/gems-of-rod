@@ -196,12 +196,19 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
         _state.update { it.copy(transcript = it.transcript + ChatLine(true, text), isBusy = true, error = null) }
         viewModelScope.launch {
             try {
-                val result = saphirAgent.handleTurn(text, sessionId)
+                // Réseau (Anthropic, Gmail) et fichiers : jamais sur le fil de
+                // l'écran — Android l'interdit (NetworkOnMainThreadException,
+                // affichée « Erreur : null » avant le 13/12/2026).
+                val result = withContext(Dispatchers.IO) { saphirAgent.handleTurn(text, sessionId) }
                 _state.update { it.copy(transcript = it.transcript + ChatLine(false, result.reply), isBusy = false) }
                 if (speak) onSpeakReply?.invoke(result.reply)
                 refreshPendingDigest()
             } catch (e: Exception) {
-                _state.update { it.copy(isBusy = false, error = "Erreur : ${e.message}") }
+                // La question reste dans la conversation, avec la raison en clair.
+                val why = explain(e)
+                _state.update {
+                    it.copy(transcript = it.transcript + ChatLine(false, "⚠ $why"), isBusy = false)
+                }
             }
         }
     }
@@ -209,8 +216,9 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
     fun refreshPendingDigest() {
         viewModelScope.launch {
             try {
-                val pending = localStore.listPending()
-                val (_, pendingCount) = localStore.countTodayActions()
+                val (pending, pendingCount) = withContext(Dispatchers.IO) {
+                    localStore.listPending() to localStore.countTodayActions().second
+                }
                 _state.update { it.copy(pendingItems = pending, pendingCount = pendingCount) }
             } catch (_: Exception) {
                 // Le résumé n'est qu'indicatif ; on ne bloque pas l'UI en cas d'échec.
@@ -221,10 +229,10 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
     fun approvePending(id: String, editedReply: String?) {
         viewModelScope.launch {
             try {
-                saphirAgent.resolvePendingAction(id, "approve", editedReply)
+                withContext(Dispatchers.IO) { saphirAgent.resolvePendingAction(id, "approve", editedReply) }
                 refreshPendingDigest()
             } catch (e: Exception) {
-                _state.update { it.copy(error = "Impossible d'approuver : ${e.message}") }
+                _state.update { it.copy(error = "Impossible d'approuver : ${explain(e)}") }
             }
         }
     }
@@ -232,11 +240,29 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
     fun rejectPending(id: String) {
         viewModelScope.launch {
             try {
-                saphirAgent.resolvePendingAction(id, "reject", null)
+                withContext(Dispatchers.IO) { saphirAgent.resolvePendingAction(id, "reject", null) }
                 refreshPendingDigest()
             } catch (e: Exception) {
-                _state.update { it.copy(error = "Impossible de rejeter : ${e.message}") }
+                _state.update { it.copy(error = "Impossible de rejeter : ${explain(e)}") }
             }
+        }
+    }
+
+    /** Raison d'un échec en français clair, jamais « null ». */
+    private fun explain(e: Exception): String {
+        val msg = e.message.orEmpty()
+        return when {
+            e is AnthropicApiException && e.statusCode == 401 -> "Anthropic refuse la clé : changez-la dans Réglages."
+            e is AnthropicApiException && ("credit" in msg.lowercase() || "billing" in msg.lowercase()) ->
+                "Plus de crédit sur le compte Anthropic : ajoutez-en sur console.anthropic.com (Billing)."
+            e is AnthropicApiException && (e.statusCode == 429 || e.statusCode == 529) ->
+                "Anthropic est surchargé pour le moment : réessayez dans une minute."
+            e is AnthropicApiException -> "Anthropic a répondu une erreur (${e.statusCode}) : $msg"
+            e is java.net.UnknownHostException || e is java.net.SocketTimeoutException || e is java.net.ConnectException ->
+                "Pas de connexion internet, ou réseau trop lent : réessayez."
+            "Gmail" in msg || "Google" in msg || "connect" in msg.lowercase() -> msg
+            msg.isNotBlank() -> "Un problème est survenu : $msg"
+            else -> "Un problème est survenu (${e.javaClass.simpleName})."
         }
     }
 
