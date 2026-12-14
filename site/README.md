@@ -192,7 +192,8 @@ avec ventes, visites du site, cours des métaux et lettre d'information.
   pour tracer les courbes des métaux et des inscrits.
 - **Réglages Cloudflare** (jamais dans le dépôt) : `DASH_KEY` (secret, longue phrase choisie par
   Sébastien), `CF_API_TOKEN` (jeton « Account Analytics : Read »), `CF_ACCOUNT_ID`, et
-  `CF_SITE_TAG` si plusieurs sites sont mesurés. Sans `DASH_KEY`, l'adresse répond 503.
+  `CF_SITE_TAG` si plusieurs sites sont mesurés. Sans `DASH_KEY`, l'adresse répond 503. Un réglage ajouté ou modifié ne compte qu'au déploiement suivant :
+  relancer la ligne du haut de « Deployments », ou envoyer une nouvelle version du site.
 - **Fond d'écran Windows** : dossier `tableau/` (page autonome + `LivelyInfo.json` +
   `LivelyProperties.json`), copié dans `dist/tableau/` et empaqueté en
   `https://gemsofrod.com/tableau/gems-of-rod-tableau.zip` à importer dans Lively Wallpaper
