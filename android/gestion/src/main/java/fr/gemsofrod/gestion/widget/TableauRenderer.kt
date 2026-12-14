@@ -78,7 +78,7 @@ object TableauRenderer {
             c.drawText("Tableau de bord", pad + 2 * dp, top + 29 * dp, p)
             p.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
             p.textSize = 9.5f * dp; p.textAlign = Paint.Align.RIGHT
-            val state = message ?: data?.let { "Mis à jour " + time(it.updated) } ?: ""
+            val state = if (data == null) "" else message ?: ("Mis à jour " + time(data.updated))
             p.color = if (message != null) GOLD else MUTE
             c.drawText(fit(state, p, w - 2 * pad - 130 * dp), w - pad - 2 * dp, top + 29 * dp, p)
             p.textAlign = Paint.Align.LEFT
