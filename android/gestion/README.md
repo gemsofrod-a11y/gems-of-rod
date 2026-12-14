@@ -137,3 +137,12 @@ compile le module à chaque push touchant `android/` et publie l'artefact
 `gems-of-rod-gestion-debug-apk` (un zip contenant `gestion-debug.apk`) à
 télécharger depuis l'onglet Actions, puis à installer sur le téléphone
 (autoriser l'installation d'applications de sources inconnues).
+
+## Widget « tableau de bord » (14/12/2026)
+
+Widget de l'écran d'accueil (`widget/TableauWidget.kt`) : ventes du mois et barres des 30 jours,
+visites du site, cours de l'or et lettre d'information, chacun avec sa courbe. Les données viennent
+du site (`https://gemsofrod.com/api/tableau`, voir `site/README.md`), pas de SumUp directement.
+Clé : menu ⋮ → Widget tableau de bord (préférences privées « tableau », exclues des sauvegardes).
+Android le rafraîchit toutes les 30 minutes ; un toucher l'actualise. L'image est dessinée par
+`TableauRenderer` (captures `15_`–`17_` dans `screenshots/`, par `WidgetScreenshotTest`).

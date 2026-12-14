@@ -8,7 +8,7 @@ site/data/maison.json (coordonnées affichées), site/public/ (photos, logo),
 site/src/ (styles et script). Sortie : des pages HTML prêtes à publier.
 """
 import hashlib
-import html, json, re, shutil, sys
+import html, json, re, shutil, sys, zipfile
 from datetime import date
 from pathlib import Path
 from urllib.parse import quote
@@ -694,7 +694,7 @@ def langsel(lang, rel):
             f'<img src="/img/flags/{lang}.svg" alt="" width="24" height="16"></button><ul class="lang-menu" id="langMenu" hidden>{items}</ul></div>')
 
 def localise():
-    fr_pages = [f for f in sorted(DIST.rglob("*.html")) if f.relative_to(DIST).parts[0] not in (*i18n.CODES, "outils")]
+    fr_pages = [f for f in sorted(DIST.rglob("*.html")) if f.relative_to(DIST).parts[0] not in (*i18n.CODES, "outils", "tableau")]
     js = i18n.js_keys()
     src = {f.relative_to(DIST).as_posix(): f.read_text() for f in fr_pages}
     seen, report = set(), {}
@@ -802,7 +802,15 @@ def main():
     (DIST / "google-produits.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel>'
         f'<title>Gems of Rod</title><link>{SITE}/</link><description>Pierres précieuses et fines taillées à la main</description>\n'
         + "\n".join(items) + "\n</channel></rss>\n")
-    (DIST / "robots.txt").write_text(f"User-agent: *\nAllow: /\nDisallow: /outils/\nDisallow: /cdn-cgi/\nSitemap: {SITE}/sitemap.xml\n")
+    (DIST / "robots.txt").write_text(f"User-agent: *\nAllow: /\nDisallow: /outils/\nDisallow: /tableau/\nDisallow: /cdn-cgi/\nSitemap: {SITE}/sitemap.xml\n")
+    # Fond d'écran « tableau de bord » pour Lively Wallpaper (Windows) : servi tel quel (aperçu dans
+    # un navigateur, /tableau/#demo) et en paquet à importer dans Lively. Données lues par
+    # /api/tableau avec la clé privée DASH_KEY (jamais dans le dépôt). Hors index (robots + noindex).
+    shutil.copytree(ROOT / "tableau", DIST / "tableau")
+    with zipfile.ZipFile(DIST / "tableau" / "gems-of-rod-tableau.zip", "w", zipfile.ZIP_DEFLATED) as z:
+        for f in sorted((ROOT / "tableau").rglob("*")):
+            if f.is_file():
+                z.write(f, f.relative_to(ROOT / "tableau").as_posix())
     # Emails de la lettre (site/emails/) : servis tels quels et sur une page « Copier le code »,
     # pour les coller dans Brevo depuis un téléphone. Hors index (robots + noindex).
     (DIST / "outils").mkdir()
@@ -857,7 +865,7 @@ def main():
     localise()
     # Liens internes vers l'adresse finale (sans « .html ») : plus de redirection à chaque clic ni pour Google.
     for f in DIST.rglob("*.html"):
-        if f.parts[-2] == "outils":
+        if f.relative_to(DIST).parts[0] in ("outils", "tableau"):
             continue
         t = f.read_text()
         t = re.sub(r'href="((?:\.\./)*)index\.html', lambda m: f'href="{m.group(1) or "./"}', t)

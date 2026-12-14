@@ -178,3 +178,24 @@ française fait foi ».
   avec cookies est ajouté un jour, il faudra un vrai choix Accepter / Refuser avant de le charger.
 - **Appel à l'action** : le bouton doré « Boutique » de l'en-tête est le seul bouton plein de
   l'accueil ; les autres boutons de l'accueil restent en contour.
+
+## Tableau de bord privé (14/12/2026)
+
+Demandé par Sébastien : un tableau de bord sur son fond d'écran Windows et en widget Android,
+avec ventes, visites du site, cours des métaux et lettre d'information.
+
+- **Données** : `functions/api/tableau.js` (`GET /api/tableau`, clé dans l'en-tête `x-cle`,
+  cache 10 min, `?frais=1` pour forcer). Sources : SumUp (paiements réussis, 30 jours + mois en
+  cours / précédent), Cloudflare Web Analytics (API GraphQL), `cours.js` (métaux), Brevo (liste 2 et
+  dernières campagnes). Une source en panne renvoie `{erreur}` sans bloquer les autres. Un relevé
+  par jour (or, argent, platine, inscrits) est gardé 400 jours dans le KV `ORDERS` (`tb:AAAA-MM-JJ`)
+  pour tracer les courbes des métaux et des inscrits.
+- **Réglages Cloudflare** (jamais dans le dépôt) : `DASH_KEY` (secret, longue phrase choisie par
+  Sébastien), `CF_API_TOKEN` (jeton « Account Analytics : Read »), `CF_ACCOUNT_ID`, et
+  `CF_SITE_TAG` si plusieurs sites sont mesurés. Sans `DASH_KEY`, l'adresse répond 503.
+- **Fond d'écran Windows** : dossier `tableau/` (page autonome + `LivelyInfo.json` +
+  `LivelyProperties.json`), copié dans `dist/tableau/` et empaqueté en
+  `https://gemsofrod.com/tableau/gems-of-rod-tableau.zip` à importer dans Lively Wallpaper
+  (gratuit, Microsoft Store). Clé et image de fond : clic droit → Personnaliser. Aperçu sans clé :
+  `https://gemsofrod.com/tableau/#demo` (données d'exemple signalées). Hors index (robots + noindex).
+- **Widget Android** : dans l'app Gestion (`android/gestion`, voir son README).
