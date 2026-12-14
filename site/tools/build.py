@@ -631,7 +631,7 @@ def product(p):
 </section>
 <div class="buybar" id="buybar" aria-hidden="true"><img src="{r}{e(img(p))}" alt=""><div><b>{e(p['name'])}</b><span class="price">{eur(p['price'])}</span></div><button class="add ico" data-slug="{p['slug']}" aria-label="Ajouter au panier" title="Ajouter au panier" tabindex="-1">{ICON["bagplus"]}</button></div>"""
     ld = {"@context": "https://schema.org", "@type": "Product", "name": p["name"], "description": p["summary"],
-          "image": [f"{SITE}/{i['file']}" for i in imgs], "category": label, "sku": p.get("id"),
+          "image": [f"{SITE}/{i['file']}" for i in imgs], "sku": p.get("id"),
           "brand": {"@type": "Brand", "name": "Gems of Rod"},
           "offers": {"@type": "Offer", "price": f"{p['price']:.2f}", "priceCurrency": "EUR", "url": clean(f"produit/{p['slug']}.html"),
                      "availability": "https://schema.org/InStock" if p["available"] else "https://schema.org/SoldOut",
@@ -792,7 +792,7 @@ def main():
     (DIST / "google-produits.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel>'
         f'<title>Gems of Rod</title><link>{SITE}/</link><description>Pierres précieuses et fines taillées à la main</description>\n'
         + "\n".join(items) + "\n</channel></rss>\n")
-    (DIST / "robots.txt").write_text(f"User-agent: *\nAllow: /\nDisallow: /outils/\nSitemap: {SITE}/sitemap.xml\n")
+    (DIST / "robots.txt").write_text(f"User-agent: *\nAllow: /\nDisallow: /outils/\nDisallow: /cdn-cgi/\nSitemap: {SITE}/sitemap.xml\n")
     # Emails de la lettre (site/emails/) : servis tels quels et sur une page « Copier le code »,
     # pour les coller dans Brevo depuis un téléphone. Hors index (robots + noindex).
     (DIST / "outils").mkdir()
@@ -819,8 +819,21 @@ def main():
             'b.textContent="Code copié ✓"}</script></body></html>')
     # Anciennes adresses de la boutique SumUp (gemsofrod.com/product/<slug>), connues de Google :
     # redirigées pour de bon vers la fiche du nouveau site, le reste vers la boutique.
-    (DIST / "_redirects").write_text("".join(f"/product/{p['slug']} /produit/{p['slug']} 301\n" for p in CAT)
-                                     + "/product/* /boutique 301\n")
+    # Autres adresses de l'ancienne boutique (/article/…, /page/…, /produits…) relevées dans l'index de
+    # Google le 14/12/2026 : sans elles, Search Console signale des pages « Introuvable (404) ».
+    old_pages = {"l-atelier": "/histoire", "savoir-faire": "/histoire", "le-metier-de-lapidaire": "/histoire",
+             "grilles-tarifaires": "/tarifs", "nos-certificats": "/tarifs", "mentions-legales": "/mentions-legales",
+             "pierres-fines-naturelles": "/boutique", "pierres-brutes-lapidaire": "/boutique",
+             "materiel-lapidaire-loupes": "/boutique", "les-collaboration": "/boutique"}
+    rules = [f"/{d}/{p['slug']} /produit/{p['slug']} 301\n" for d in ("product", "article") for p in CAT]
+    rules += [f"/article/{p['slug'].removesuffix('-synthetique')} /produit/{p['slug']} 301\n"
+              for p in CAT if p["slug"].endswith("-synthetique")]
+    rules += [f"/page/{k} {v} 301\n" for k, v in old_pages.items()]
+    rules += ["/index.php / 301\n", "/index.php/* /:splat 301\n", "/product/* /boutique 301\n",
+              "/article/* /boutique 301\n", "/page/* / 301\n", "/produits /boutique 301\n",
+              "/categorie/* /boutique 301\n", "/cat%C3%A9gorie/* /boutique 301\n", "/catégorie/* /boutique 301\n",
+              "/politique-cookies /confidentialite 301\n"]
+    (DIST / "_redirects").write_text("".join(rules))
     localise()
     # Liens internes vers l'adresse finale (sans « .html ») : plus de redirection à chaque clic ni pour Google.
     for f in DIST.rglob("*.html"):
