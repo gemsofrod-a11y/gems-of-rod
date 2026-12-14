@@ -181,7 +181,7 @@ def page(r, title, desc, body, path, current="", head_extra="", search="", home=
 </div>
 <div class="legal"><span>© {date.today().year} Gems of Rod, gemsofrod.com</span><span>Paiement sécurisé par SumUp</span></div></footer>
 <div class="veil" id="veil"></div>
-<div class="cookie" id="cookieNote" role="region" aria-label="Cookies" hidden><div><p>Ce site ne dépose aucun cookie. Votre panier reste dans votre navigateur, et une mesure d'audience anonyme, sans cookie, nous aide à améliorer le site.</p><a href="{r}confidentialite.html#cookies">En savoir plus</a></div><button class="btn" id="cookieOk" type="button">J'ai compris</button></div>
+<div class="cookie" id="cookieNote" role="region" aria-label="Cookies" hidden><div><p>Ce site ne dépose aucun cookie. Votre panier reste dans votre navigateur, et une mesure d'audience anonyme, sans cookie, nous aide à améliorer le site.</p><a href="{r}confidentialite.html#cookies">Politique de confidentialité</a></div><button class="btn" id="cookieOk" type="button">J'ai compris</button></div>
 <aside class="cart" id="cart" aria-label="Panier" aria-hidden="true">
 <div class="cart-h"><h3>Votre panier</h3><button class="icon-btn" id="closeCart" aria-label="Fermer le panier">{ICON['close']}</button></div>
 <div class="cart-l" id="cartList"></div>
