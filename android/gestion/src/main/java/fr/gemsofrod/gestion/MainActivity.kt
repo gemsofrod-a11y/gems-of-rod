@@ -313,12 +313,13 @@ private fun GestionApp(viewModel: GestionViewModel) {
                             DropdownMenuItem(text = { Text("Thème") }, onClick = { menu = false; themePicker = true })
                             DropdownMenuItem(text = { Text("SumUp") }, onClick = { menu = false; open(Editor.SumUpE) })
                             DropdownMenuItem(text = { Text("Widget tableau de bord") }, onClick = { menu = false; widgetKey = true })
-                            DropdownMenuItem(text = { Text("Importer un export SumUp (Excel)") }, onClick = {
+                            DropdownMenuItem(text = { Text("Importer un export SumUp (Excel ou CSV)") }, onClick = {
                                 menu = false
                                 sumupImportLauncher.launch(
                                     arrayOf(
                                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                                        "application/vnd.ms-excel", "application/octet-stream", "*/*",
+                                        "application/vnd.ms-excel", "text/csv", "text/comma-separated-values", "text/plain",
+                                        "application/octet-stream", "*/*",
                                     ),
                                 )
                             })

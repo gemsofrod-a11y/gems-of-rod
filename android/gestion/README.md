@@ -107,7 +107,9 @@ automatiquement (`GET /v0.1/me`) ou saisi à la main.
   changement immédiat, réimporter l'export d'articles.
 - **Import du catalogue et des clients** : SumUp n'ayant pas d'API pour
   lister catalogue et clients, le menu ⋮ → « Importer un export SumUp
-  (Excel) » lit les exports .xlsx du tableau de bord (`items-export…xlsx` :
+  (Excel ou CSV) » lit les exports .xlsx ou .csv (14/12/2026 : l'export
+  clients de SumUp sort en CSV ; séparateur deviné, entêtes anglaises ou
+  françaises, UTF-8 ou Windows-1252) du tableau de bord (`items-export…xlsx` :
   nom, prix, quantité, seuil, réf., catégorie, description ;
   `customers_export…xlsx` : nom, email, téléphone, adresse). Type reconnu par
   l'entête ; ré-import = mise à jour (article par `Item id`, client par
