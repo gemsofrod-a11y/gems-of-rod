@@ -9,7 +9,7 @@
 //  - métaux : même source que la page Tarifs (/api/cours) ;
 //  - lettre : liste et campagnes Brevo (BREVO_API_KEY, BREVO_LIST_ID).
 // Les cours et le nombre d'inscrits sont relevés une fois par jour dans KV (« tb:AAAA-MM-JJ »)
-// pour en tracer la courbe. Réponse gardée 10 minutes dans le cache de Cloudflare.
+// pour en tracer la courbe. Réponse gardée 4 minutes dans le cache de Cloudflare (le fond d'écran et le widget lisent toutes les 5 minutes).
 import { onRequestGet as cours } from './cours.js';
 
 const TZ = 'Europe/Paris';
@@ -160,7 +160,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
   const [v, vi, m, l] = await Promise.all([settle(ventes(env)), settle(visites(env)), settle(metaux(request, waitUntil)), settle(lettre(env))]);
   const histo = await settle(history(env, m.erreur ? {} : m, l.erreur ? {} : l));
   const data = { maj: new Date().toISOString(), ventes: v, visites: vi, metaux: m, lettre: l, histo: Array.isArray(histo) ? histo : [] };
-  waitUntil(cache.put(ck, new Response(JSON.stringify(data), { headers: { 'Cache-Control': 'public, max-age=600' } })));
+  waitUntil(cache.put(ck, new Response(JSON.stringify(data), { headers: { 'Cache-Control': 'public, max-age=240' } })));
   return reply(data);
 }
 

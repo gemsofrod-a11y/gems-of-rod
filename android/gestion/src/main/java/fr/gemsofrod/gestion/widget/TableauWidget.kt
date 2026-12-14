@@ -1,5 +1,6 @@
 package fr.gemsofrod.gestion.widget
 
+import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -7,20 +8,31 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
 import android.widget.RemoteViews
 import fr.gemsofrod.gestion.R
 import kotlin.concurrent.thread
 
 /**
  * Widget « tableau de bord » de l'écran d'accueil (demande de Sébastien du
- * 14/12/2026). Android le rafraîchit toutes les 30 minutes
- * (updatePeriodMillis) ; un toucher le rafraîchit tout de suite. L'image est
- * redessinée à chaque changement de taille du widget.
+ * 14/12/2026). Rafraîchi toutes les 5 minutes (demande de Sébastien) par une
+ * alarme qui ne réveille pas le téléphone : elle ne sonne que lorsqu'il est
+ * allumé, donc pas de batterie dépensée écran éteint. Android ajoute son propre
+ * passage toutes les 30 minutes (updatePeriodMillis) ; un toucher le
+ * rafraîchit tout de suite. L'image est redessinée à chaque changement de
+ * taille du widget.
  */
 class TableauWidget : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        schedule(context)
         refresh(context, ids, fetch = true)
+    }
+
+    override fun onEnabled(context: Context) = schedule(context)
+
+    override fun onDisabled(context: Context) {
+        context.getSystemService(AlarmManager::class.java)?.cancel(refreshIntent(context))
     }
 
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) {
@@ -30,6 +42,7 @@ class TableauWidget : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == ACTION_REFRESH) {
             val ids = AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, TableauWidget::class.java))
+            if (ids.isNotEmpty()) schedule(context)
             refresh(context, ids, fetch = true)
             return
         }
@@ -63,6 +76,23 @@ class TableauWidget : AppWidgetProvider() {
 
     companion object {
         const val ACTION_REFRESH = "fr.gemsofrod.gestion.TABLEAU_REFRESH"
+        private const val INTERVAL_MS = 5 * 60 * 1000L
+
+        private fun refreshIntent(context: Context): PendingIntent = PendingIntent.getBroadcast(
+            context, 0, Intent(context, TableauWidget::class.java).setAction(ACTION_REFRESH),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        /** Alarme répétée toutes les 5 minutes, sans réveiller le téléphone (ELAPSED_REALTIME). */
+        private fun schedule(context: Context) {
+            val alarms = context.getSystemService(AlarmManager::class.java) ?: return
+            alarms.setInexactRepeating(
+                AlarmManager.ELAPSED_REALTIME,
+                SystemClock.elapsedRealtime() + INTERVAL_MS,
+                INTERVAL_MS,
+                refreshIntent(context),
+            )
+        }
 
         /** À appeler après avoir changé la clé dans l'app. */
         fun requestUpdate(context: Context) {
@@ -79,10 +109,7 @@ class TableauWidget : AppWidgetProvider() {
                 else -> null
             }
             val density = context.resources.displayMetrics.density
-            val tap = PendingIntent.getBroadcast(
-                context, 0, Intent(context, TableauWidget::class.java).setAction(ACTION_REFRESH),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
+            val tap = refreshIntent(context)
             for (id in ids) {
                 val o = manager.getAppWidgetOptions(id)
                 // En portrait, la largeur est la plus petite valeur et la hauteur la plus grande.

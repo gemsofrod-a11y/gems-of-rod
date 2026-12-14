@@ -185,7 +185,7 @@ Demandé par Sébastien : un tableau de bord sur son fond d'écran Windows et en
 avec ventes, visites du site, cours des métaux et lettre d'information.
 
 - **Données** : `functions/api/tableau.js` (`GET /api/tableau`, clé dans l'en-tête `x-cle`,
-  cache 10 min, `?frais=1` pour forcer). Sources : SumUp (paiements réussis, 30 jours + mois en
+  cache 4 min, lu toutes les 5 min par le fond d'écran et le widget, `?frais=1` pour forcer). Sources : SumUp (paiements réussis, 30 jours + mois en
   cours / précédent), Cloudflare Web Analytics (API GraphQL), `cours.js` (métaux), Brevo (liste 2 et
   dernières campagnes). Une source en panne renvoie `{erreur}` sans bloquer les autres. Un relevé
   par jour (or, argent, platine, inscrits) est gardé 400 jours dans le KV `ORDERS` (`tb:AAAA-MM-JJ`)

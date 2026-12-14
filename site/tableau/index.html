@@ -210,10 +210,10 @@ async function load() {
     const d = await r.json();
     if (!r.ok) { $('maj').textContent = d.erreur || ('Erreur ' + r.status); return; }
     render(d);
-  } catch (e) { $('maj').textContent = 'Hors ligne · nouvel essai dans 10 min'; if (DATA) render(DATA); }
+  } catch (e) { $('maj').textContent = 'Hors ligne · nouvel essai dans 5 min'; if (DATA) render(DATA); }
 }
 load();
-setInterval(() => { if (!DEMO) load(); }, 10 * 60 * 1000);
+setInterval(() => { if (!DEMO) load(); }, 5 * 60 * 1000);
 addEventListener('resize', () => DATA && render(DATA));
 
 /* réglages dans un navigateur ordinaire */
