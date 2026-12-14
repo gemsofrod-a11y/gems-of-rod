@@ -119,14 +119,24 @@ class EditorModel(start: Project) {
     var earHole by mutableStateOf("")
     /** Choisit le bijou du trou `at` : surligné, réglages ouverts à l'étape Bijoux. */
     fun selectEarHole(at: String) {
-        earHole = at; selTag = ""; prong = null; moveTarget = null
+        earHole = at; earChain = -1; selTag = ""; prong = null; moveTarget = null
         selectTags = if (at.isEmpty()) emptyList() else listOf("trou:$at"); selectName = ""
+    }
+    /** Oreille : chaîne posée (cfg.ear.chains) dont les réglages sont ouverts, -1 : aucune (liste des chaînes). */
+    var earChain by mutableIntStateOf(-1)
+    /** Ouvre l'onglet « Chaînes » de l'étape Bijoux, chaîne `i` dépliée et surlignée (-1 : aucune). */
+    fun selectEarChain(i: Int) {
+        earHole = CHAINS; earChain = i; selTag = ""; prong = null; moveTarget = null
+        selectTags = if (i >= 0) listOf("chaine:$i") else emptyList(); selectName = ""
     }
     /**
      * Oreille : toucher un bijou ouvre ses réglages (étape Bijoux) ; toucher un trou libre (point gris) y pose un bijou ;
      * toucher la peau près d'un trou percé choisit ce trou.
      */
     private fun pickEar(tag: String, anchor: org.json.JSONObject?) {
+        if (tag.startsWith("chaine:")) {
+            tag.removePrefix("chaine:").substringBefore(':').toIntOrNull()?.let { selectEarChain(it); if (tool == "choisir") stage = 2; return }
+        }
         val holes = ring.earHoles(); val used = holes.map { it.optString("at") }
         val at = when {
             tag.startsWith("trou:") -> tag.removePrefix("trou:").substringBefore(':')

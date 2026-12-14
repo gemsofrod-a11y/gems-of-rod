@@ -146,7 +146,16 @@ projets restent dans le téléphone (`filesDir/projets`).
   pour voir tiges et fermoirs. L'oreille n'est ni pesée ni exportée (`userData.bust`). Contrôles (`assembly()`) : décor
   enfoncé, fermoir dans la peau, tige trop courte, anneau qui traverse l'oreille, barre qui touche la peau, bijou en
   plusieurs morceaux, deux bijoux qui se touchent. Tests : `scripts/test-ear.mjs` (523 oreilles : chaque bijou dans
-  chaque trou × chaque fermoir, oreille complète droite/gauche, décalages extrêmes, anneaux trop petits).
+  chaque trou × chaque fermoir, oreille complète droite/gauche, décalages extrêmes, anneaux trop petits ; 735 depuis
+  les chaînes).
+  Chaînes (14/12/2026) : `cfg.ear.chains[]` posées une à une, d'un bijou à un autre (`a`, `b`, creux `drop`, 1 à 3
+  brins) ou qui pendent (`len`, pièce au bout `end`), perles enfilées ; maillons fins `EAR_SPEC`, tracé posé sur la peau
+  (`drapePath`/`hangPath` + `layOn`), anneau d'accroche sous chaque bijou (`hookUnder`). Articulées : contrôlées par leur
+  tracé (« Chaîne dans la peau », « Accrochée à un trou sans bijou »), jamais coulées (exclues du STL et de `checkLinks`).
+  Bijoux `cascade` (pendant multi-chaînes : barrette, gland, éventail ; longueurs dégradées, en V, égales) et
+  `manchette` (emplacements `manchette-*` sans trou, 1 à 3 bandes qui enserrent le rebord à distance constante de la
+  peau). Écran : onglet « Chaînes » de l'étape Bijoux (`ChainsPanel` dans `ui/Ear.kt`). Captures : `oreille-chaines`,
+  `oreille-cascade`, `oreille-manchette`.
 - `geom.js` — briques communes (balayage du corps, tubes bouchés, murets, lofts) ; tout
   maillage fermé est remis à l'endroit (`orient`) avant la fusion.
 - `bridge.js` — API appelée par l'app (`window.cad.load / report / exportStl / render / views`)

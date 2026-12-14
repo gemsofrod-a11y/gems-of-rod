@@ -40,7 +40,9 @@ import org.json.JSONObject
 /** Un trou de l'oreille : bijoux possibles et réglages de départ de chacun (calculés par le moteur, catalog.json). */
 data class EarHole(val id: String, val label: String, val edge: Boolean, val fold: Boolean, val types: List<String>, val defaults: Map<String, JSONObject>)
 data class EarCatalog(val holes: List<EarHole> = emptyList(), val types: List<Item> = emptyList(), val backs: List<Item> = emptyList(),
-                      val skins: List<Item> = emptyList(), val sets: List<Item> = emptyList(), val start: JSONObject = JSONObject()) {
+                      val skins: List<Item> = emptyList(), val sets: List<Item> = emptyList(), val start: JSONObject = JSONObject(),
+                      val chains: List<Item> = emptyList(), val ends: List<Item> = emptyList(), val patterns: List<Item> = emptyList(),
+                      val styles: List<Item> = emptyList(), val cuffStyles: List<Item> = emptyList(), val cuffs: Set<String> = emptySet()) {
     fun hole(id: String) = holes.firstOrNull { it.id == id }
     fun jewel(at: String, type: String): JSONObject = JSONObject((hole(at)?.defaults?.get(type) ?: JSONObject().put("at", at).put("type", type)).toString())
     /** Bijou posé quand on ajoute un trou : une puce, ou le seul bijou possible (la barre de l'industriel). */
@@ -58,7 +60,9 @@ data class EarCatalog(val holes: List<EarHole> = emptyList(), val types: List<It
                     h.optJSONArray("types")?.let { t -> (0 until t.length()).map { t.getString(it) } } ?: emptyList(),
                     d.keys().asSequence().associateWith { d.getJSONObject(it) })
             } } } ?: emptyList()
-            return EarCatalog(holes, its("types"), its("backs"), its("skins"), its("sets"), o.optJSONObject("start") ?: JSONObject())
+            return EarCatalog(holes, its("types"), its("backs"), its("skins"), its("sets"), o.optJSONObject("start") ?: JSONObject(),
+                its("chains"), its("ends"), its("patterns"), its("styles"), its("cuffStyles"),
+                o.optJSONArray("cuffs")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() } ?: emptySet())
         }
     }
 }
@@ -68,6 +72,14 @@ internal fun Ring.ear(): JSONObject = json().optJSONObject("ear") ?: JSONObject(
 internal fun Ring.earHoles(): List<JSONObject> = ear().optJSONArray("holes")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } } ?: emptyList()
 internal fun Ring.withEar(key: String, v: Any?): Ring { val e = ear(); if (v == null) e.remove(key) else e.put(key, v); return with("ear", e) }
 internal fun Ring.withEarHoles(list: List<JSONObject>): Ring = withEar("holes", JSONArray(list))
+/** Chaînes posées une à une (d'un bijou à un autre, ou qui pendent d'un bijou). */
+internal fun Ring.earChains(): List<JSONObject> = ear().optJSONArray("chains")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } } ?: emptyList()
+internal fun Ring.withEarChains(list: List<JSONObject>): Ring = withEar("chains", JSONArray(list))
+/** Retire le bijou du trou `at` et les chaînes qui s'y accrochaient. */
+internal fun Ring.withoutEarHole(at: String): Ring = withEarHoles(earHoles().filter { it.optString("at") != at }).let { r ->
+    r.withEarChains(r.earChains().filter { c -> c.optJSONObject("a")?.optString("hole") != at && c.optJSONObject("b")?.optString("hole") != at }) }
+internal fun Ring.withEarChain(i: Int, key: String, v: Any?): Ring = withEarChains(earChains().mapIndexed { k, c ->
+    if (k != i) c else JSONObject(c.toString()).also { if (v == null) it.remove(key) else it.put(key, v) } })
 /** Copie avec le bijou du trou `at` modifié (clé → valeur, null retire la clé). */
 internal fun Ring.withJewel(at: String, key: String, v: Any?): Ring = withEarHoles(earHoles().map { j ->
     if (j.optString("at") != at) j else JSONObject(j.toString()).also { if (v == null) it.remove(key) else it.put(key, v) } })
@@ -95,12 +107,13 @@ private fun HolesPanel(m: EditorModel, cat: Catalog) {
         cat.ear.holes.forEach { h ->
             Chip(h.label, h.id in used) {
                 val list = r.earHoles()
-                m.edit(if (h.id in used) r.withEarHoles(list.filter { it.optString("at") != h.id }) else r.withEarHoles(list + cat.ear.first(h.id)))
+                m.edit(if (h.id in used) r.withoutEarHole(h.id) else r.withEarHoles(list + cat.ear.first(h.id)))
                 if (h.id !in used) m.earHole = h.id
             }
         }
     }
     Text(tr("Lobe, 2e et 3e trou : tige de 0,8 mm et poussette. Cartilage : tige de 1,2 mm et disque plat, comme chez les perceurs."), color = C.text2, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+    Text(tr("Les manchettes se posent sans trou : elles enserrent le rebord de l’oreille."), color = C.text2, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
 }
 
 // ---------------- Étape 2 : un bijou par trou ----------------
@@ -109,19 +122,22 @@ private fun HolesPanel(m: EditorModel, cat: Catalog) {
 private fun JewelsPanel(m: EditorModel, cat: Catalog, state: EngineState, onPicker: (String) -> Unit) {
     val r = m.ring; val holes = r.earHoles()
     if (holes.isEmpty()) { Text(tr("Aucun trou choisi : ajoutez-en à l’étape Trous."), color = C.text2, fontSize = 12.sp); return }
+    val chainsOn = m.earHole == CHAINS
     val at = holes.map { it.optString("at") }.let { l -> if (m.earHole in l) m.earHole else l.first() }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            holes.forEach { j -> val id = j.optString("at"); Chip(cat.ear.hole(id)?.label ?: id, id == at) { m.selectEarHole(id) } }
+            holes.forEach { j -> val id = j.optString("at"); Chip(cat.ear.hole(id)?.label ?: id, !chainsOn && id == at) { m.selectEarHole(id) } }
+            Chip(tr("Chaînes ({0})", r.earChains().size), chainsOn) { m.selectEarChain(-1) }
         }
     }
+    if (chainsOn) { ChainsPanel(m, cat, state, onPicker); return }
     val j = holes.first { it.optString("at") == at }; val hole = cat.ear.hole(at)
     val type = j.optString("type", "puce")
     fun set(key: String, v: Any?) = m.edit(r.withJewel(at, key, v))
     fun num(key: String, def: Double) = if (j.has(key)) j.optDouble(key, def) else def
     Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(tr("Bijou du trou « {0} »", hole?.label ?: at), color = C.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
-        Icon(Icons.Filled.Delete, tr("Retirer ce bijou"), tint = C.text2, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { m.edit(r.withEarHoles(holes.filter { it.optString("at") != at })) }.padding(6.dp))
+        Icon(Icons.Filled.Delete, tr("Retirer ce bijou"), tint = C.text2, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { m.edit(r.withoutEarHole(at)) }.padding(6.dp))
     }
     Label(tr("Bijou"))
     Chips((hole?.types ?: listOf(type)).map { it to cat.label(cat.ear.types, it) }, type) { t ->
@@ -185,14 +201,43 @@ private fun JewelsPanel(m: EditorModel, cat: Catalog, state: EngineState, onPick
             ValueSlider(tr("Épaisseur de la barre"), num("wire", 1.6), 1.2..2.0, "mm", 1, step = 0.1) { set("wire", it) }
             ValueSlider(tr("Diamètre des billes"), num("ball", 3.2), 2.4..4.0, "mm", 1, step = 0.1) { set("ball", it) }
         }
+        "cascade" -> {
+            Text(tr("Une pierre sur le trou et des chaînes qui pendent dessous, chacune terminée par une pièce."), color = C.text2, fontSize = 12.sp)
+            Label(tr("Serti")); Chips(cat.ear.sets.map { it.id to it.label }, j.optString("set", "griffes")) { set("set", it) }
+            if (j.optString("set") != "bille") { gemRow(tr("Pierre"), "gem", "diamant"); cutRow(tr("Taille"), "cut", "rond") }
+            ValueSlider(if (j.optString("set") == "bille") tr("Diamètre de la bille") else tr("Taille de la pierre"), num("size", 3.0), 1.5..8.0, "mm", 1, step = 0.1) { set("size", it) }
+            Label(tr("Montage des chaînes")); Chips(cat.ear.styles.map { it.id to it.label }, j.optString("style", "barre")) { set("style", it) }
+            val gland = j.optString("style") == "gland"
+            ValueSlider(tr("Nombre de chaînes"), num("n", 3.0), 1.0..(if (gland) 15.0 else 9.0), "", 0, step = 1.0) { set("n", it.toInt()) }
+            if (j.optString("style", "barre") == "barre") ValueSlider(tr("Largeur de la barrette"), num("spread", 4.0), 0.0..12.0, "mm", 1, step = 0.5) { set("spread", it) }
+            Label(tr("Chaîne")); Chips(cat.ear.chains.map { it.id to it.label }, j.optString("chain", "fine")) { set("chain", it) }
+            ValueSlider(tr("Chaîne la plus courte"), num("len", 14.0), 3.0..50.0, "mm", 0, step = 1.0) { set("len", it) }
+            Label(tr("Longueurs")); Chips(cat.ear.patterns.map { it.id to it.label }, j.optString("pattern", "degrade")) { set("pattern", it) }
+            if (j.optString("pattern", "degrade") != "egal") ValueSlider(tr("Écart de longueur"), num("step", 6.0), 1.0..20.0, "mm", 0, step = 1.0) { set("step", it) }
+            if (!gland) BeadsOn(cat, j, "$at.", onPicker) { k, v -> set(k, v) }
+            EndOf(cat, j, "$at.", onPicker) { k, v -> set(k, v) }
+        }
+        "manchette" -> {
+            Text(tr("Sans trou : la manchette enserre le rebord de l’oreille, devant et derrière, sans jamais toucher la peau."), color = C.text2, fontSize = 12.sp)
+            ValueSlider(tr("Nombre de bandes"), num("bands", 2.0), 1.0..3.0, "", 0, step = 1.0) { set("bands", it.toInt()) }
+            ValueSlider(tr("Épaisseur du fil"), num("wire", 1.1), 0.7..1.8, "mm", 1, step = 0.1) { set("wire", it) }
+            Label(tr("Style")); Chips(cat.ear.cuffStyles.map { it.id to it.label }, j.optString("style", "pave")) { set("style", it) }
+            if (j.optString("style", "pave") in listOf("pave", "pierre")) {
+                gemRow(tr("Pierre"), "gem", "diamant")
+                if (j.optString("style") == "pierre") cutRow(tr("Taille"), "cut", "rond")
+                ValueSlider(tr("Taille des pierres"), num("size", 1.3), 0.8..3.0, "mm", 1, step = 0.1) { set("size", it) }
+            }
+            Text(tr("Des chaînes peuvent partir de la manchette : entrée « Chaînes » ci-dessus."), color = C.text2, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+        }
         "libre" -> FreeEarPanel(m, cat, j, at, onPicker)
     }
-    if (type !in listOf("anneau", "clicker", "barre")) {
+    if (type !in listOf("anneau", "clicker", "barre", "manchette")) {
         Label(tr("Fermoir derrière l’oreille")); Chips(cat.ear.backs.map { it.id to it.label }, j.optString("back", if (at.startsWith("lobe")) "papillon" else "disque")) { set("back", it) }
         state.ear?.holes?.firstOrNull { it.at == at }?.let { h -> if (h.post != null) Text(tr("Tige Ø {0} × {1} mm pour {2} mm d’oreille à cet endroit", fmt(h.gauge, 1), fmt(h.post, 1), fmt(h.skin, 1)), color = C.text2, fontSize = 11.sp) }
     }
     if (type != "barre") {
         Label(tr("Position"))
+        if (type == "manchette") Text(tr("Glisser la manchette le long du rebord :"), color = C.text2, fontSize = 11.sp)
         val off = j.optJSONArray("off") ?: JSONArray(listOf(0.0, 0.0))
         ValueSlider(tr("Décaler vers l’arrière"), off.optDouble(0, 0.0), -2.0..2.0, "mm", 1, step = 0.1) { set("off", JSONArray(listOf(it, off.optDouble(1, 0.0)))) }
         ValueSlider(tr("Décaler vers le haut"), off.optDouble(1, 0.0), -2.0..2.0, "mm", 1, step = 0.1) { set("off", JSONArray(listOf(off.optDouble(0, 0.0), it))) }
@@ -200,6 +245,84 @@ private fun JewelsPanel(m: EditorModel, cat: Catalog, state: EngineState, onPick
     }
     Label(tr("Métal de ce bijou"))
     Chips(listOf("" to tr("Comme l’oreille")) + cat.metals.map { it.id to it.label }, j.optString("metal", "")) { set("metal", it.ifEmpty { null }) }
+}
+
+internal const val CHAINS = "#chaines"
+
+/** Perles enfilées sur une chaîne (nombre, pierre, diamètre). `path` = préfixe du chemin pour le choix de la perle. */
+@Composable
+private fun BeadsOn(cat: Catalog, j: JSONObject, path: String, onPicker: (String) -> Unit, set: (String, Any?) -> Unit) {
+    val n = j.optInt("beads", 0)
+    ValueSlider(tr("Perles enfilées"), n.toDouble(), 0.0..12.0, "", 0, step = 1.0) { set("beads", it.toInt()) }
+    if (n > 0) {
+        val b = cat.neck.bead(j.optString("beadGem", "perle"))
+        PickRow(tr("Perle"), b.label, null) { onPicker("ear:bead:${path}beadGem") }
+        ValueSlider(tr("Diamètre des perles"), j.optDouble("beadD", 2.5), 1.5..6.0, "mm", 1, step = 0.1) { set("beadD", it) }
+    }
+}
+
+/** Pièce au bout d'une chaîne qui pend : perle, pierre ou goutte sertie, bille, étoile, croissant, cœur. */
+@Composable
+private fun EndOf(cat: Catalog, j: JSONObject, path: String, onPicker: (String) -> Unit, set: (String, Any?) -> Unit) {
+    val ctx = LocalContext.current; val end = j.optString("end", "")
+    Label(tr("Au bout de la chaîne")); Chips(cat.ear.ends.map { it.id to it.label }, end) { set("end", it) }
+    when (end) {
+        "perle" -> { val b = cat.neck.bead(j.optString("endBead", "perle")); PickRow(tr("Perle"), b.label, null) { onPicker("ear:bead:${path}endBead") } }
+        "pierre", "goutte" -> {
+            val g = cat.gem(j.optString("endGem", "diamant")); PickRow(tr("Pierre"), g.name, Thumbs.get(ctx, "gems", g.id)) { onPicker("ear:gem:${path}endGem") }
+            if (end == "pierre") { val c = cat.cut(j.optString("endCut", "rond")); PickRow(tr("Taille"), c.label, Thumbs.get(ctx, "cuts", c.id)) { onPicker("ear:cut:${path}endCut") } }
+        }
+    }
+    if (end.isNotEmpty()) ValueSlider(tr("Taille de la pièce"), j.optDouble("endSize", 3.0), 1.5..10.0, "mm", 1, step = 0.1) { set("endSize", it) }
+}
+
+/** Chaînes posées une à une : d'un bijou à un autre (elle pend entre les deux) ou qui pend d'un bijou. */
+@Composable
+private fun ChainsPanel(m: EditorModel, cat: Catalog, state: EngineState, onPicker: (String) -> Unit) {
+    val r = m.ring; val chains = r.earChains(); val holes = r.earHoles().map { it.optString("at") }
+    val named = holes.map { it to (cat.ear.hole(it)?.label ?: it) }
+    fun put(list: List<JSONObject>) = m.edit(r.withEarChains(list))
+    Text(tr("Ajoutez des chaînes une à une : d’un bijou à un autre (elle pend entre les deux) ou qui pendent d’un bijou, avec des perles enfilées et une pièce au bout. Chaque bijou reçoit tout seul son anneau d’accroche."), color = C.text2, fontSize = 12.sp)
+    chains.forEachIndexed { i, c ->
+        val on = m.earChain == i
+        fun set(key: String, v: Any?) = m.edit(r.withEarChain(i, key, v))
+        val a = c.optJSONObject("a")?.optString("hole") ?: ""; val b = c.optJSONObject("b")?.optString("hole") ?: ""
+        val info = state.ear?.chains?.firstOrNull { it.i == i }
+        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(12.dp)).background(C.panel2).padding(10.dp)) {
+            Row(Modifier.fillMaxWidth().clickable { m.selectEarChain(if (on) -1 else i) }, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(tr("Chaîne {0}", i + 1), color = C.text, fontSize = 14.sp)
+                    Text(listOfNotNull(cat.ear.hole(a)?.label, if (b.isEmpty()) tr("pend librement") else cat.ear.hole(b)?.label, info?.let { tr("{0} mm", fmt(it.len, 0)) }).joinToString(" → "), color = C.text2, fontSize = 11.5.sp)
+                }
+                Icon(Icons.Filled.Delete, tr("Retirer"), tint = C.text2, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { put(chains.filterIndexed { k, _ -> k != i }); m.selectEarChain(-1) }.padding(4.dp))
+            }
+            if (info?.missing == true) Text(tr("Un des deux bijoux a été retiré : choisissez-en un autre."), color = C.err, fontSize = 11.5.sp)
+            if (!on) return@Column
+            Label(tr("Part du bijou")); Chips(named, a) { set("a", JSONObject().put("hole", it)) }
+            Label(tr("Va jusqu’à")); Chips(listOf("" to tr("Pend librement")) + named.filter { it.first != a }, b) { set("b", if (it.isEmpty()) null else JSONObject().put("hole", it)) }
+            Label(tr("Chaîne")); Chips(cat.ear.chains.map { it.id to it.label }, c.optString("chain", "fine")) { set("chain", it) }
+            if (b.isNotEmpty()) {
+                ValueSlider(tr("Creux de la chaîne"), c.optDouble("drop", 6.0), 0.0..25.0, "mm", 1, step = 0.5) { set("drop", it) }
+                ValueSlider(tr("Nombre de brins"), c.optDouble("strands", 1.0), 1.0..3.0, "", 0, step = 1.0) { set("strands", it.toInt()) }
+                if (c.optInt("strands", 1) > 1) ValueSlider(tr("Écart entre les brins"), c.optDouble("gap", 3.0), 1.0..10.0, "mm", 1, step = 0.5) { set("gap", it) }
+            } else ValueSlider(tr("Longueur"), c.optDouble("len", 20.0), 3.0..70.0, "mm", 0, step = 1.0) { set("len", it) }
+            BeadsOn(cat, c, "$CHAINS.$i.", onPicker) { k, v -> set(k, v) }
+            if (b.isEmpty()) EndOf(cat, c, "$CHAINS.$i.", onPicker) { k, v -> set(k, v) }
+            Label(tr("Métal de cette chaîne"))
+            Chips(listOf("" to tr("Comme l’oreille")) + cat.metals.map { it.id to it.label }, c.optString("metal", "")) { set("metal", it.ifEmpty { null }) }
+        }
+    }
+    if (holes.isEmpty()) { Text(tr("Posez d’abord des bijoux : une chaîne s’accroche à un bijou."), color = C.text2, fontSize = 12.sp); return }
+    FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        if (holes.size >= 2) Chip(tr("+ Chaîne entre deux bijoux"), false) {
+            val a = holes[0]; val b = holes.firstOrNull { it != a && it.startsWith("lobe") } ?: holes[1]
+            put(chains + JSONObject().put("a", JSONObject().put("hole", a)).put("b", JSONObject().put("hole", b)).put("chain", "fine").put("drop", 5.0)); m.selectEarChain(chains.size)
+        }
+        Chip(tr("+ Chaîne qui pend"), false) {
+            put(chains + JSONObject().put("a", JSONObject().put("hole", holes.last())).put("chain", "fine").put("len", 20.0).put("end", "perle").put("endBead", "perle").put("endSize", 3.0)); m.selectEarChain(chains.size)
+        }
+    }
+    Text(tr("Une chaîne repose sur la peau là où elle passe devant l’oreille, jamais dedans. Le rapport donne la longueur de chaque chaîne à couper."), color = C.text2, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
 }
 
 /** Création libre : pierres et billes posées une à une autour du trou, reliées par un fil d'or qui suit la peau. */
@@ -255,12 +378,15 @@ private fun EarFinishPanel(m: EditorModel, cat: Catalog, state: EngineState) {
 
 /** Ce que le moteur dit des trous : épaisseur de l'oreille, tige, anneau agrandi. */
 data class EarHoleInfo(val at: String, val type: String, val skin: Double, val post: Double?, val gauge: Double, val inner: Double?, val fitted: Boolean)
-data class EarInfo(val lines: List<Triple<String, String, String>>, val holes: List<EarHoleInfo>) {
+data class EarChainInfo(val i: Int, val a: String, val b: String?, val missing: Boolean, val len: Double)
+data class EarInfo(val lines: List<Triple<String, String, String>>, val holes: List<EarHoleInfo>, val chains: List<EarChainInfo> = emptyList()) {
     companion object {
         fun parse(o: JSONObject?): EarInfo? = o?.let { e -> EarInfo(
             lines = e.optJSONArray("lines")?.let { a -> (0 until a.length()).map { a.getJSONArray(it).let { l -> Triple(trName(l.optString(0)), trName(l.optString(1)), l.optString(2)) } } } ?: emptyList(),
             holes = e.optJSONArray("holes")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).let { h ->
                 EarHoleInfo(h.optString("at"), h.optString("type"), h.optDouble("skin", 0.0), if (h.isNull("post") || !h.has("post")) null else h.optDouble("post"),
-                    h.optDouble("gauge", 0.0), if (h.isNull("inner") || !h.has("inner")) null else h.optDouble("inner"), h.optBoolean("fitted")) } } } ?: emptyList()) }
+                    h.optDouble("gauge", 0.0), if (h.isNull("inner") || !h.has("inner")) null else h.optDouble("inner"), h.optBoolean("fitted")) } } } ?: emptyList(),
+            chains = e.optJSONArray("chains")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).let { c ->
+                EarChainInfo(c.optInt("i"), c.optString("a"), if (c.isNull("b") || !c.has("b")) null else c.optString("b"), c.optBoolean("missing"), c.optDouble("len", 0.0)) } } } ?: emptyList()) }
     }
 }

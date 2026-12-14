@@ -47,6 +47,14 @@ export function earCases(buildRing, mats, bad) {
   // pendants multi-chaînes : chaque style, motif et bout, dans plusieurs trous
   for (const at of ['lobe1', 'lobe2', 'lobe3', 'tragus', 'helix', 'helix-bas', 'anti-tragus']) for (const style of ['barre', 'gland', 'eventail']) for (const pattern of ['degrade', 'v', 'egal'])
     ear(`cascade ${at} ${style} ${pattern}`, { side: 'droite', holes: [{ ...jewelOfType(at, 'cascade'), style, pattern, n: style === 'gland' ? 12 : 5, end: ends[(at.length + style.length) % ends.length], beads: 1 }] });
+  // scène de démonstration de l'app (« oreille-chaines », App.kt) : pendant multi-chaînes, puces, manchette et trois chaînes
+  ear('démo chaînes', { holes: [
+    { at: 'lobe1', type: 'cascade', size: 3, gem: 'diamant', cut: 'rond', style: 'barre', n: 5, len: 12, step: 6, pattern: 'v', spread: 4, chain: 'fine', end: 'goutte', endGem: 'saphir', endSize: 3, beads: 1 },
+    { at: 'lobe2', type: 'puce', gem: 'diamant', cut: 'rond', size: 2.6, set: 'griffes', back: 'papillon' },
+    { at: 'helix', type: 'puce', gem: 'saphir', cut: 'rond', size: 2.2, set: 'clos', back: 'papillon' },
+    { at: 'manchette-milieu', type: 'manchette', bands: 2, wire: 1.1, style: 'pave', gem: 'diamant', size: 1.3, off: [0, 0], rot: 0 }],
+  chains: [{ a: { hole: 'lobe2' }, b: { hole: 'helix' }, chain: 'fine', drop: 6, strands: 2, gap: 3, beads: 2, beadGem: 'perle' },
+    { a: { hole: 'manchette-milieu' }, b: { hole: 'lobe2' }, chain: 'forcat', drop: 4 }, { a: { hole: 'helix' }, chain: 'fine', len: 18, end: 'etoile' }] });
   // manchettes : chaque emplacement, style, 1 à 4 bandes, avec une chaîne vers le lobe
   for (const H of EAR_HOLES.filter(h => h.cuff)) for (const style of ['lisse', 'perle', 'pave', 'pierre', 'torsade']) for (const bands of [1, 2, 3])
     ear(`manchette ${H.id} ${style} ${bands}`, { side: bands % 2 ? 'droite' : 'gauche', holes: [{ ...jewelOfType(H.id, 'manchette'), style, bands }, studs[0]],

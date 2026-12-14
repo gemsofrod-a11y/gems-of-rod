@@ -658,7 +658,7 @@ export function buildEar(cfg, mats, G, checkLinks) {
       const name = `${built.info.label} · ${typeLabel(J.type)}`;
       mine = [];
       built.out.forEach(o => { o.updateMatrixWorld(true); o.traverse(m => { if (!m.isMesh) return; const kind = m.userData.kind || 'metal', role = m.userData.role || 'decor';
-        mine.push({ mesh: m, stage: 1, kind, name: role === 'decor' ? name : `${name} · ${ROLE_NAME[role]}`, tag: role === 'decor' ? tag : `${tag}:${role}`, picked, metal: kind === 'metal' ? (J.metal || cfg.metal || 'jaune') : null, cast: kind === 'metal', jewel: k, role }); }); });
+        mine.push({ mesh: m, stage: 1, kind, name: role === 'decor' ? name : `${name} · ${ROLE_NAME[role]}`, tag: role === 'decor' ? tag : `${tag}:${role}`, picked, metal: kind === 'metal' ? (J.metal || cfg.metal || 'jaune') : null, cast: kind === 'metal' && role !== 'chaine', jewel: k, role }); }); });
       built.info.name = name;
       if (last || !jewelIssues(built.info, mine, null).length) { moved = f !== 1 || rf !== 1; break; }
       stones.length = st0;
@@ -683,7 +683,7 @@ export function buildEar(cfg, mats, G, checkLinks) {
     }
     info.stones = stones.length - st0;
     out.forEach(o => { o.updateMatrixWorld(true); group.add(o); o.traverse(m => { if (!m.isMesh) return; const kind = m.userData.kind || 'metal';
-      const P = { mesh: m, stage: 2, kind, name, tag, picked, metal: kind === 'metal' ? (C.metal || cfg.metal || 'jaune') : null, cast: false, jewel: key, role: 'chaine' };
+      const P = { mesh: m, stage: 1, kind, name, tag, picked, metal: kind === 'metal' ? (C.metal || cfg.metal || 'jaune') : null, cast: false, jewel: key, role: 'chaine' };
       parts.push(P); if (picked) m.material = kind === 'gem' ? mats.selGem : mats.sel; }); });
     infos.push(info);
   });
