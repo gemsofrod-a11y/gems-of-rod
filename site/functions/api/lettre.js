@@ -2,7 +2,7 @@
 // L'adresse est gardée dans KV (trace du consentement), puis ajoutée à la liste Brevo
 // si BREVO_API_KEY et BREVO_LIST_ID sont réglés dans Cloudflare. Les envois, la
 // désinscription en un clic et les statistiques se font dans Brevo.
-import { json } from '../../lib/shop.js';
+import { json, isBot, tooMany } from '../../lib/shop.js';
 
 async function toBrevo(env, email) {
   if (!env.BREVO_API_KEY || !env.BREVO_LIST_ID) return false;
@@ -40,6 +40,8 @@ export async function onRequestPost({ request, env }) {
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: 'Merci d\'indiquer une adresse email valide.' }, 400);
   if (body.consent !== true) return json({ error: 'Merci de cocher la case d\'accord.' }, 400);
   if (!env.ORDERS) return json({ error: 'L\'inscription sera ouverte très bientôt.' }, 503);
+  if (isBot(body)) return json({ ok: true });  // robot : réponse normale, rien n'est enregistré
+  if (await tooMany(env, request, 'lettre', 5)) return json({ error: 'Trop de tentatives, merci de réessayer dans une heure.' }, 429);
   const brevo = await toBrevo(env, email);
   await env.ORDERS.put('lettre:' + email, JSON.stringify({ email, date: new Date().toISOString(), source: 'site', brevo }));
   return json({ ok: true });

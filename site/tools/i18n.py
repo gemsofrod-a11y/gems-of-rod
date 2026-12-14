@@ -279,6 +279,11 @@ def relocate(doc):
         if re.match(r"^(?:[a-z]+:|/|#|\{)", u) or not is_asset(u):
             return m.group(0)
         return f'{attr}="../{u}"'
+    def fix_set(m):
+        parts = [x.strip() for x in m.group(1).split(",")]
+        return 'srcset="' + ", ".join(fix(re.match(r"()(\S+)", x)).replace('="', "", 1).rstrip('"') + x[len(x.split()[0]):]
+                                      if not re.match(r"^(?:[a-z]+:|/)", x) and is_asset(x.split()[0]) else x for x in parts) + '"'
+    doc = re.sub(r'\bsrcset="([^"]*)"', fix_set, doc)
     return re.sub(r'\b(href|src|data-src)="([^"]*)"', fix, doc)
 
 if __name__ == "__main__":

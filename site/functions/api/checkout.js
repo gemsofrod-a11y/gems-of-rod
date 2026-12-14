@@ -1,13 +1,15 @@
 // POST /api/checkout : prépare le paiement SumUp d'un panier et renvoie l'adresse
 // de la page de paiement sécurisée. Les prix sont relus dans le catalogue, jamais
 // pris au navigateur.
-import { catalogue, json, round, shippingFor, readCustomer, reference, sumup, markPending, soldOutKey } from '../../lib/shop.js';
+import { catalogue, json, isBot, tooMany, round, shippingFor, readCustomer, reference, sumup, markPending, soldOutKey } from '../../lib/shop.js';
 
 export async function onRequestPost({ request, env }) {
   if (!env.SUMUP_API_KEY || !env.SUMUP_MERCHANT_CODE || !env.ORDERS)
     return json({ error: 'Le paiement en ligne n\'est pas encore activé. Écrivez-nous pour réserver cette pièce.' }, 503);
   let body;
   try { body = await request.json(); } catch { return json({ error: 'Demande illisible.' }, 400); }
+  if (isBot(body)) return json({ error: 'Demande refusée. Écrivez-nous si le problème persiste.' }, 400);
+  if (await tooMany(env, request, 'checkout', 20)) return json({ error: 'Trop de tentatives, merci de réessayer dans une heure.' }, 429);
 
   const slugs = [...new Set((Array.isArray(body.items) ? body.items : []).map(String))].slice(0, 30);
   const items = slugs.map(s => catalogue.products.find(p => p.slug === s && p.available)).filter(Boolean);

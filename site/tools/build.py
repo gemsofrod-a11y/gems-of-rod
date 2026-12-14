@@ -93,6 +93,15 @@ def card_meta(p):
     second = spec(p, "origine") or spec(p, "taille") or spec(p, "métal")
     return ", ".join(x for x in (sp, second) if x) or catkey(p)[1]
 
+CARD_SIZES = "(max-width:760px) 50vw, (max-width:1060px) 33vw, 25vw"
+
+def srcset(r, f, sizes=CARD_SIZES):
+    """Attributs srcset/sizes si une version 400 px existe (tools/thumbs.py)."""
+    small = re.sub(r"\.webp$", "-400.webp", f)
+    if not f or small == f or not (ROOT / "public" / small).exists():
+        return ""
+    return f' srcset="{r}{e(small)} 400w, {r}{e(f)} 640w" sizes="{sizes}"'
+
 def img(p, i=0):
     if not p["images"]:
         return ""
@@ -121,7 +130,7 @@ def home_header(r):
     """Barre transparente de l'accueil immersif : petit logo (apparaît quand le grand logo part),
     liens, bouton Boutique doré, panier et menu."""
     return f"""<header class="x-top">
-<a href="{r}index.html" id="xTopLogo" class="x-tl" aria-label="Gems of Rod, accueil"><img src="{r}img/logo/logo.webp" alt="" width="1000" height="617"></a>
+<a href="{r}index.html" id="xTopLogo" class="x-tl" aria-label="Gems of Rod, accueil"><img src="{r}img/logo/logo.webp" srcset="{r}img/logo/logo-480.webp 480w, {r}img/logo/logo.webp 1000w" sizes="240px" alt="" width="1000" height="617"></a>
 <span class="x-mid">PIERRES PRÉCIEUSES &amp; FINES</span>
 <nav class="x-nav" aria-label="Navigation principale"><a class="x-menu x-hideS" href="{r}histoire.html">Notre histoire</a><a class="x-menu x-hideS" href="{r}tarifs.html">Tarifs</a><a class="x-menu x-hideS" href="#atelier">L'atelier</a><a class="x-menu x-hideS" href="#sur-mesure">Sur mesure</a><a class="x-shop" href="{r}boutique.html">{ICON['cart']}Boutique</a>{TOOLS}</nav>
 </header>"""
@@ -138,7 +147,7 @@ def page(r, title, desc, body, path, current="", head_extra="", search="", home=
         top = home_header(r)
     else:
         top = ('<div class="ribbon">' + " · ".join(e(t) for t in TERMS) + '</div>\n<header><div class="bar">\n'
-               f'<a class="logo" href="{r}index.html" aria-label="Gems of Rod, accueil"><img src="{r}img/logo/monogramme.png" alt="" width="77" height="48">Gems of Rod</a>\n'
+               f'<a class="logo" href="{r}index.html" aria-label="Gems of Rod, accueil"><img src="{r}img/logo/monogramme.webp" alt="" width="77" height="48">Gems of Rod</a>\n'
                f'<nav class="main" aria-label="Navigation principale">{links}</nav>\n<div class="tools">{TOOLS}</div>\n</div></header>')
     home_js = f'<script src="{r}assets/home.js?v={ver("home.js")}"></script>' if home else ""
     body_cls = ' class="imm"' if home else ""
@@ -165,13 +174,14 @@ def page(r, title, desc, body, path, current="", head_extra="", search="", home=
 {body}
 </main>
 <footer id="contact"><div class="foot">
-<div><img class="brandf" src="{r}img/logo/logo.webp" alt="Gems of Rod" width="210" height="130" loading="lazy"><p>Atelier lapidaire et maison de gemmes de couleur. Pierres précieuses et fines naturelles, taillées à la main en France.</p>{social_icons()}</div>
-<div><h4>Boutique</h4><ul>{shop_links}</ul></div>
-<div><h4>Contact</h4><ul>{contact_links}</ul></div>
-<div><h4>Informations</h4><ul><li><a href="{r}livraison-retours.html">Livraison et retours</a></li><li><a href="{r}cgv.html">Conditions générales de vente</a></li><li><a href="{r}mentions-legales.html">Mentions légales</a></li><li><a href="{r}cgv.html#mediation">Médiation : CM2C</a></li><li><a href="{r}confidentialite.html">Confidentialité</a></li></ul></div>
+<div><img class="brandf" src="{r}img/logo/logo-480.webp" alt="Gems of Rod" width="210" height="130" loading="lazy"><p>Atelier lapidaire et maison de gemmes de couleur. Pierres précieuses et fines naturelles, taillées à la main en France.</p>{social_icons()}</div>
+<div><h2>Boutique</h2><ul>{shop_links}</ul></div>
+<div><h2>Contact</h2><ul>{contact_links}</ul></div>
+<div><h2>Informations</h2><ul><li><a href="{r}livraison-retours.html">Livraison et retours</a></li><li><a href="{r}cgv.html">Conditions générales de vente</a></li><li><a href="{r}mentions-legales.html">Mentions légales</a></li><li><a href="{r}cgv.html#mediation">Médiation : CM2C</a></li><li><a href="{r}confidentialite.html">Confidentialité</a></li></ul></div>
 </div>
 <div class="legal"><span>© {date.today().year} Gems of Rod, gemsofrod.com</span><span>Paiement sécurisé par SumUp</span></div></footer>
 <div class="veil" id="veil"></div>
+<div class="cookie" id="cookieNote" role="region" aria-label="Cookies" hidden><div><p>Ce site ne dépose aucun cookie. Votre panier reste dans votre navigateur, et une mesure d'audience anonyme, sans cookie, nous aide à améliorer le site.</p><a href="{r}confidentialite.html#cookies">En savoir plus</a></div><button class="btn" id="cookieOk" type="button">J'ai compris</button></div>
 <aside class="cart" id="cart" aria-label="Panier" aria-hidden="true">
 <div class="cart-h"><h3>Votre panier</h3><button class="icon-btn" id="closeCart" aria-label="Fermer le panier">{ICON['close']}</button></div>
 <div class="cart-l" id="cartList"></div>
@@ -186,12 +196,12 @@ def page(r, title, desc, body, path, current="", head_extra="", search="", home=
 </html>
 """
 
-def card(p, r, lazy=True):
+def card(p, r, lazy=True, prio=False):
     key, label = catkey(p)
-    second = f'<img src="{r}{e(img(p, 1))}" alt="" loading="lazy">' if len(p["images"]) > 1 else ""
+    second = f'<img src="{r}{e(img(p, 1))}"{srcset(r, img(p, 1))} alt="" loading="lazy">' if len(p["images"]) > 1 else ""
     cols = " ".join(CARTES.get(p["slug"], {}).get("couleurs", []))
     return f"""<article class="card" data-cat="{key}" data-col="{cols}" data-price="{p['price']}" data-name="{e(p['name'])}">
-<div class="pic"><img src="{r}{e(img(p))}" alt="{e(p['name'])}"{' loading="lazy"' if lazy else ''}>{second}{UNIQUE if unique(p) else ''}</div>
+<div class="pic"><img src="{r}{e(img(p))}"{srcset(r, img(p))} alt="{e(p['name'])}"{' loading="lazy"' if lazy else ' fetchpriority="high"' if prio else ''}>{second}{UNIQUE if unique(p) else ''}</div>
 <div class="cb"><h3><a href="{r}produit/{p['slug']}.html">{e(p['name'])}</a></h3><p class="meta">{e(card_meta(p))}</p>
 {'' if unique(p) else f'<p class="qty" data-qty="{p["slug"]}">{qty_txt(qty(p))}</p>'}
 <div class="row"><span class="price">{eur(p['price'])}</span><button class="add ico" data-slug="{p['slug']}" aria-label="Ajouter au panier" title="Ajouter au panier">{ICON["bagplus"]}</button></div></div>
@@ -239,7 +249,7 @@ def home():
         pic = BY[s] if s in BY and BY[s]["available"] and catkey(BY[s])[0] == k else next(p for p in avail if catkey(p)[0] == k)
         univ.append((k, l, n, pic))
     rows = "".join(f'<a class="x-c" href="boutique.html#{k}"><span>{l}</span><span class="x-n">{n}</span></a>' for k, l, n, _ in univ)
-    peeks = "".join(f'<img src="{e(img(p))}" alt="" loading="lazy">' for _, _, _, p in univ)
+    peeks = "".join(f'<img src="{e(img(p))}"{srcset("", img(p), "(max-width:760px) 40vw, 22vw")} alt="" loading="lazy">' for _, _, _, p in univ)
     # 4. chiffres (la grande aigue-marine seulement tant qu'elle est en vente)
     big = BY.get("l-eclat-des-profondeurs-aigue-marine-de-22-48-carats")
     facts = ['<div class="x-fact x-rv"><b data-n="8" data-d="0">8<small>/10</small></b><p><strong>Dureté du spinelle sur l\'échelle de Mohs</strong>Assez dure pour être portée tous les jours en bague, sans craindre les rayures du quotidien.</p></div>']
@@ -258,7 +268,7 @@ def home():
 <section class="x-hero" id="xHero">
  <div class="x-pin">
   <div class="x-ph" id="xHeroPh"><img src="img/maison/hero.webp" alt="Grenat à couleur changeante taillé, tenu à la brucelle en lumière naturelle" width="864" height="1147" fetchpriority="high"></div>
-  <h1 class="x-hlogo" id="xLogo"><img src="img/logo/logo.webp" alt="Gems of Rod, pierres précieuses et fines taillées à la main en France" width="1000" height="617"></h1>
+  <h1 class="x-hlogo" id="xLogo"><img src="img/logo/logo.webp" srcset="img/logo/logo-480.webp 480w, img/logo/logo.webp 1000w" sizes="(max-width:760px) 80vw, 600px" alt="Gems of Rod, pierres précieuses et fines taillées à la main en France" width="1000" height="617"></h1>
   <div class="x-veil" id="xVeil"></div>
   <div class="x-row">
    <p>Pierres précieuses et fines, taillées à la main, choisies une à une par un lapidaire.</p>
@@ -328,7 +338,7 @@ def home():
   <div class="x-step" style="--d:.36s"><b>3</b><h3>Le dessin en 3D</h3><p>Modélisation, vues cotées et rendu réaliste pour valider chaque détail avant la fonte.</p></div>
   <div class="x-step" style="--d:.54s"><b>4</b><h3>La fabrication</h3><p>Fonte, sertissage et polissage, puis remise en main propre ou envoi assuré.</p></div>
  </div>
- <div class="x-terms"><span>Devis valable {MAISON['devis_validite_jours']} jours · acompte de {MAISON['acompte_pourcent']} % à la commande, qui vaut validation.</span><a class="btn solid" href="{contact('Demande de devis sur mesure')}">Demander un devis <span class="arrow">→</span></a></div>
+ <div class="x-terms"><span>Devis valable {MAISON['devis_validite_jours']} jours · acompte de {MAISON['acompte_pourcent']} % à la commande, qui vaut validation.</span><a class="btn" href="{contact('Demande de devis sur mesure')}">Demander un devis <span class="arrow">→</span></a></div>
 </section>
 
 <section class="x-cats" id="xCats">
@@ -354,7 +364,7 @@ def home():
 <section class="band letter">
  <div class="wrap">
   <div><h2>Les nouvelles pierres, en avant-première</h2><p class="lead" style="margin-top:12px">Une lettre par mois : nouvelles pierres, coulisses de l'atelier, conseils pour bien choisir.</p></div>
-  <form class="nl" id="nl" novalidate><label for="nlEmail" class="vh">Votre adresse email</label><input id="nlEmail" type="email" placeholder="Votre adresse email" autocomplete="email"><button class="btn solid" type="submit">S'inscrire</button><label class="check"><input type="checkbox" id="nlConsent"> <span>J'accepte de recevoir la lettre de Gems of Rod. Désinscription en un clic, voir la <a href="confidentialite.html">confidentialité</a>.</span></label><p class="msg" id="nlMsg" aria-live="polite"></p></form>
+  <form class="nl" id="nl" novalidate><div class="hp" aria-hidden="true"><input id="nlHp" name="gor_verif" type="text" tabindex="-1" autocomplete="off"></div><label for="nlEmail" class="vh">Votre adresse email</label><input id="nlEmail" type="email" placeholder="Votre adresse email" autocomplete="email"><button class="btn solid" type="submit">S'inscrire</button><label class="check"><input type="checkbox" id="nlConsent"> <span>J'accepte de recevoir la lettre de Gems of Rod. Désinscription en un clic, voir la <a href="confidentialite.html">confidentialité</a>.</span></label><p class="msg" id="nlMsg" aria-live="polite"></p></form>
  </div>
 </section>"""
     org = {"@context": "https://schema.org", "@type": "OnlineStore", "@id": f"{SITE}/#maison", "name": "Gems of Rod",
@@ -578,7 +588,7 @@ def shop():
     cchips = f'<button class="chip cchip" data-c="all" aria-pressed="true">Toutes les couleurs</button>' + "".join(
         f'<button class="chip cchip" data-c="{k}" aria-pressed="false" title="{l}"><i style="background:{sw}"></i><span>{l}</span><small>{ncol(k)}</small></button>'
         for k, l, sw in COULEURS if ncol(k))
-    cards = "".join(card(p, r, lazy=i > 7) for i, p in enumerate(sorted(avail, key=lambda p: p["name"].lower())))
+    cards = "".join(card(p, r, lazy=i > 7, prio=i < 2) for i, p in enumerate(sorted(avail, key=lambda p: p["name"].lower())))
     body = f"""
 <section class="band" style="padding-top:clamp(28px,4vw,56px)">
  <div class="wrap">
@@ -586,7 +596,7 @@ def shop():
   <div class="filters"><div class="chips" role="group" aria-label="Catégories">{chips}</div>
   <div class="chips colors" role="group" aria-label="Couleurs">{cchips}</div>
   <label class="sort" for="sort"><span id="shopCount"></span><select id="sort"><option value="nom">Nom A–Z</option><option value="prix-asc">Prix croissant</option><option value="prix-desc">Prix décroissant</option></select></label></div>
-  <div class="grid" id="shopGrid">{cards}</div>
+  <h2 class="vh">Nos pièces</h2><div class="grid" id="shopGrid">{cards}</div>
  </div>
 </section>"""
     return page(r, "Boutique | Gems of Rod", "Pierres précieuses et fines naturelles taillées à la main en France, bijoux et matériel : toute la boutique Gems of Rod.",
@@ -629,7 +639,7 @@ def product(p):
  <div class="wrap"><div class="head"><h2>Vous aimerez aussi</h2><a class="btn" href="{r}boutique.html#{key}">{e(label)} <span class="arrow">→</span></a></div>
  <div class="grid">{"".join(card(x, r) for x in related)}</div></div>
 </section>
-<div class="buybar" id="buybar" aria-hidden="true"><img src="{r}{e(img(p))}" alt=""><div><b>{e(p['name'])}</b><span class="price">{eur(p['price'])}</span></div><button class="add ico" data-slug="{p['slug']}" aria-label="Ajouter au panier" title="Ajouter au panier" tabindex="-1">{ICON["bagplus"]}</button></div>"""
+<div class="buybar" id="buybar" aria-hidden="true"><img src="{r}{e(re.sub(r"[.]webp$", "-400.webp", img(p)) if srcset(r, img(p)) else img(p))}" alt="" loading="lazy"><div><b>{e(p['name'])}</b><span class="price">{eur(p['price'])}</span></div><button class="add ico" data-slug="{p['slug']}" aria-label="Ajouter au panier" title="Ajouter au panier" tabindex="-1">{ICON["bagplus"]}</button></div>"""
     ld = {"@context": "https://schema.org", "@type": "Product", "name": p["name"], "description": p["summary"],
           "image": [f"{SITE}/{i['file']}" for i in imgs], "sku": p.get("id"),
           "brand": {"@type": "Brand", "name": "Gems of Rod"},
@@ -746,10 +756,10 @@ def main():
     upd = date.today().strftime("%d/%m/%Y")
     extra = [("commande.html", "Votre commande | Gems of Rod", "Finaliser votre commande Gems of Rod.", pages.commande(MAISON)),
              ("merci.html", "Merci | Gems of Rod", "Confirmation de commande Gems of Rod.", pages.merci()),
-             ("mentions-legales.html", "Mentions légales | Gems of Rod", "Mentions légales du site gemsofrod.com.", pages.mentions(MAISON, upd)),
-             ("cgv.html", "Conditions générales de vente | Gems of Rod", "Conditions générales de vente de Gems of Rod.", pages.cgv(MAISON, upd)),
+             ("mentions-legales.html", "Mentions légales | Gems of Rod", "Mentions légales de gemsofrod.com : éditeur, hébergement, médiation de la consommation et contact de Gems of Rod, lapidaire.", pages.mentions(MAISON, upd)),
+             ("cgv.html", "Conditions générales de vente | Gems of Rod", "Conditions générales de vente de Gems of Rod : commande, paiement sécurisé par SumUp, livraison, droit de rétractation de 14 jours et médiation.", pages.cgv(MAISON, upd)),
              ("livraison-retours.html", "Livraison et retours | Gems of Rod", "Livraison Colissimo suivie et assurée, retours sous 14 jours.", pages.livraison(MAISON, upd)),
-             ("confidentialite.html", "Confidentialité | Gems of Rod", "Politique de confidentialité de gemsofrod.com.", pages.confidentialite(MAISON, upd))]
+             ("confidentialite.html", "Confidentialité | Gems of Rod", "Confidentialité chez Gems of Rod : données collectées pour une commande ou la lettre d'information, prestataires, mesure d'audience sans cookie et vos droits.", pages.confidentialite(MAISON, upd))]
     for name, title, desc, body in extra:
         (DIST / name).write_text(page("", title, desc, body, name))
     # Page introuvable : Cloudflare Pages la sert avec le code 404 (sinon toute adresse inconnue
@@ -834,6 +844,16 @@ def main():
               "/categorie/* /boutique 301\n", "/cat%C3%A9gorie/* /boutique 301\n", "/catégorie/* /boutique 301\n",
               "/politique-cookies /confidentialite 301\n"]
     (DIST / "_redirects").write_text("".join(rules))
+    # En-têtes Cloudflare : HTTPS imposé aux navigateurs (HSTS, sans les sous-domaines : la
+    # messagerie LWS mail.gemsofrod.com reste à part), protections de base et cache long des
+    # fichiers versionnés (?v=… change à chaque modification) ; photos gardées 7 jours.
+    (DIST / "_headers").write_text(
+        "/*\n  Strict-Transport-Security: max-age=31536000\n  X-Content-Type-Options: nosniff\n"
+        "  X-Frame-Options: SAMEORIGIN\n  Referrer-Policy: strict-origin-when-cross-origin\n"
+        "  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()\n"
+        "/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n"
+        "/fonts/*\n  Cache-Control: public, max-age=31536000, immutable\n"
+        "/img/*\n  Cache-Control: public, max-age=604800, stale-while-revalidate=86400\n")
     localise()
     # Liens internes vers l'adresse finale (sans « .html ») : plus de redirection à chaque clic ni pour Google.
     for f in DIST.rglob("*.html"):

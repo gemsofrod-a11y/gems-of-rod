@@ -164,13 +164,14 @@ def confidentialite(m, updated):
 <ul>
 <li><b>Commandes</b> : nom, prénom, email, téléphone, adresse de livraison et contenu de la commande, pour préparer, expédier et facturer la commande (exécution du contrat), puis conservés pour les obligations comptables (dix ans pour les pièces comptables).</li>
 <li><b>Paiement</b> : traité directement par SumUp sur sa page sécurisée. Gems of Rod ne voit ni ne conserve les données de carte bancaire.</li>
-<li><b>Lettre d'information</b> : votre adresse email, uniquement si vous cochez la case d'accord, pour vous écrire au sujet des nouvelles pierres. Vous pouvez vous désinscrire à tout moment en répondant à un message ou en nous écrivant.</li>
+<li><b>Lettre d'information</b> : votre adresse email, uniquement si vous cochez la case d'accord, pour vous écrire au sujet des nouvelles pierres. Vous pouvez vous désinscrire à tout moment par le lien présent dans chaque lettre, en répondant à un message ou en nous écrivant.</li>
 <li><b>Emails envoyés</b> : nos réponses et vos échanges avec nous, le temps de traiter votre demande.</li>
 </ul>
 <h2>Qui reçoit ces données</h2>
-<p>Uniquement les prestataires nécessaires : SumUp (paiement), Cloudflare (hébergement du site et stockage des commandes), Resend (envoi des emails de confirmation) et La Poste – Colissimo (livraison). Vos données ne sont jamais vendues ni louées.</p>
-<h2>Cookies et mesure d'audience</h2>
-<p>Le site n'utilise aucun cookie publicitaire ni outil de mesure d'audience. Votre panier est simplement gardé dans votre navigateur (stockage local), ce qui ne nécessite pas de consentement. Les polices de caractères sont servies depuis le site lui-même, sans appel à un service tiers.</p>
+<p>Uniquement les prestataires nécessaires : SumUp (paiement), Cloudflare (hébergement du site, stockage des commandes et mesure d'audience), Brevo (envoi de la lettre d'information), Resend (envoi des emails de confirmation) et La Poste – Colissimo (livraison). Vos données ne sont jamais vendues ni louées.</p>
+<h2 id="cookies">Cookies et mesure d'audience</h2>
+<p>Le site ne dépose aucun cookie, ni publicitaire ni de mesure d'audience. Votre panier est simplement gardé dans votre navigateur (stockage local), ce qui ne nécessite pas de consentement. Les polices de caractères sont servies depuis le site lui-même, sans appel à un service tiers.</p>
+<p>Pour connaître la fréquentation du site, nous utilisons Cloudflare Web Analytics, une mesure d'audience sans cookie : rien n'est enregistré sur votre appareil, vous n'êtes pas suivi d'un site à l'autre, et nous ne voyons que des statistiques globales (pages consultées, pays, type d'appareil).</p>
 <h2>Vos droits</h2>
 <p>Vous pouvez accéder à vos données, les faire rectifier ou effacer, vous opposer à leur traitement, en demander la limitation ou la portabilité, en écrivant à <a href="mailto:{e(m.get('email', ''))}">{e(m.get('email', ''))}</a>. Vous pouvez aussi adresser une réclamation à la CNIL (cnil.fr).</p>""")
 
@@ -182,7 +183,7 @@ def commande(m):
  <div class="wrap">
   <h1>Votre commande</h1>
   <div class="checkout">
-   <form id="orderForm" class="form" novalidate>
+   <form id="orderForm" class="form" novalidate><div class="hp" aria-hidden="true"><input id="f-hp" name="gor_verif" type="text" tabindex="-1" autocomplete="off"></div>
     <h2>Livraison</h2>
     <div class="fields">
      <label>Prénom<input id="f-prenom" name="prenom" autocomplete="given-name" required></label>

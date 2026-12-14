@@ -161,3 +161,20 @@ française fait foi ».
 - JSON-LD : `OnlineStore` + `WebSite` sur l'accueil, `Product` + `BreadcrumbList` sur chaque fiche, offres avec frais de port (`maison.json` → `livraison.FR`) et retours 14 jours (`OFFER_TERMS`).
 - À faire côté Sébastien : Google Search Console (validation du domaine par DNS Cloudflare, envoi du sitemap) et fiche Google Business Profile.
 - Flux produits Google Merchant Center : `https://gemsofrod.com/google-produits.xml` (pièces disponibles, prix, photos, livraison 9 €), refait à chaque build ; à déclarer dans Merchant Center comme « flux programmé ».
+
+## Qualité, sécurité et mesure d'audience (14/12/2026)
+
+- **Photos** : `python3 tools/thumbs.py` crée une version 400 px (`-400.webp`) de chaque photo
+  produit ; `build.py` l'annonce en `srcset` (cartes, vignettes de l'accueil). À relancer après
+  l'ajout de photos. Logo et monogramme ont aussi une version légère (`logo-480.webp`, `monogramme.webp`).
+- **En-têtes** : `dist/_headers` (généré) impose le HTTPS aux navigateurs (HSTS, sans les
+  sous-domaines de la messagerie LWS), ajoute les protections de base et un cache long pour
+  `assets/` et `fonts/` (fichiers versionnés `?v=`), 7 jours pour `img/`.
+- **Anti-spam** : champ piège invisible (`gor_verif`), délai minimum de 2 s et limite par IP
+  (`isBot`, `tooMany` dans `lib/shop.js`) sur la lettre (5/h) et le paiement (20/h).
+- **Mesure d'audience** : Cloudflare Web Analytics, activé côté Cloudflare (injecté
+  automatiquement, sans cookie). Le site ne dépose aucun cookie : le bandeau
+  (`#cookieNote`, affiché une fois) informe et renvoie à `confidentialite#cookies`. Si un outil
+  avec cookies est ajouté un jour, il faudra un vrai choix Accepter / Refuser avant de le charger.
+- **Appel à l'action** : le bouton doré « Boutique » de l'en-tête est le seul bouton plein de
+  l'accueil ; les autres boutons de l'accueil restent en contour.

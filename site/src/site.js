@@ -84,14 +84,18 @@ async function api(path, body) {
   } catch (e) { return {offline: true}; }
 }
 
+const T0 = Date.now();  // anti-spam : délai depuis l'affichage de la page
+const bad = (el, on) => el && el.setAttribute('aria-invalid', on ? 'true' : 'false');
 /* lettre d'information */
 const nl = $('#nl');
 if (nl) nl.addEventListener('submit', async e => {
   e.preventDefault();
   const v = $('#nlEmail').value.trim(), msg = $('#nlMsg');
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) { msg.textContent = tr('Merci d\'indiquer une adresse email valide.'); return; }
+  const okMail = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v);
+  bad($('#nlEmail'), !okMail);
+  if (!okMail) { msg.textContent = tr('Merci d\'indiquer une adresse email valide.'); $('#nlEmail').focus(); return; }
   if (!$('#nlConsent').checked) { msg.textContent = tr('Merci de cocher la case d\'accord.'); return; }
-  const r = await api('lettre', {email: v, consent: true});
+  const r = await api('lettre', {email: v, consent: true, hp: $('#nlHp').value, t: Date.now() - T0});
   msg.textContent = r.offline ? tr('Aperçu : l\'inscription fonctionnera une fois le site en ligne.')
     : r.ok ? tr('Merci, vous êtes inscrit. À très bientôt.') : tr(r.error || 'Inscription impossible pour le moment.');
   if (r.ok) nl.reset();
@@ -135,13 +139,15 @@ if (form) {
     const msg = $('#orderMsg'), btn = $('#orderPay');
     const customer = {};
     ['prenom', 'nom', 'email', 'telephone', 'adresse', 'complement', 'code_postal', 'ville', 'pays', 'message'].forEach(k => customer[k] = $('#f-' + k).value.trim());
-    const need = ['prenom', 'nom', 'email', 'adresse', 'code_postal', 'ville'].find(k => !customer[k]);
+    const req = ['prenom', 'nom', 'email', 'adresse', 'code_postal', 'ville'];
+    req.forEach(k => bad($('#f-' + k), !customer[k] || (k === 'email' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(customer.email))));
+    const need = req.find(k => !customer[k]);
     if (need) { msg.textContent = tr('Merci de compléter tous les champs obligatoires.'); $('#f-' + need).focus(); return; }
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(customer.email)) { msg.textContent = tr('Merci d\'indiquer une adresse email valide.'); $('#f-email').focus(); return; }
     if (!$('#f-cgv').checked) { msg.textContent = tr('Merci d\'accepter les conditions générales de vente.'); return; }
     try { const {message, ...keep} = customer; localStorage.setItem('gor-client', JSON.stringify(keep)); } catch (e) {}
     btn.disabled = true; btn.textContent = tr('Préparation du paiement…'); msg.textContent = '';
-    const r = await api('checkout', {items: cart.filter(s => !sold.has(s)), customer, cgv: true, lang: LOC});
+    const r = await api('checkout', {items: cart.filter(s => !sold.has(s)), customer, cgv: true, lang: LOC, hp: $('#f-hp').value, t: Date.now() - T0});
     if (r.url) { location.href = r.url; return; }
     btn.disabled = false; btn.textContent = tr('Payer par carte');
     msg.textContent = r.offline ? tr('Aperçu : le paiement SumUp sera actif une fois le site en ligne. Votre formulaire est bien rempli.') : tr(r.error || 'Le paiement n\'a pas pu être préparé.');
@@ -291,3 +297,14 @@ if (buybar && buyMain && 'IntersectionObserver' in window) {
 
 drawCart();
 }
+
+/* bandeau d'information : aucun cookie, mesure d'audience sans cookie (affiché une fois) */
+(() => {
+  const note = document.getElementById('cookieNote');
+  if (!note) return;
+  let seen = false;
+  try { seen = !!localStorage.getItem('gor-info'); } catch (e) {}
+  if (seen) return;
+  note.hidden = false;
+  document.getElementById('cookieOk').addEventListener('click', () => { note.hidden = true; try { localStorage.setItem('gor-info', '1'); } catch (e) {} });
+})();

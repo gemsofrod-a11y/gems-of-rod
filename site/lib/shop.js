@@ -203,3 +203,19 @@ async function notify(env, order) {
 ${c.message ? `<p><b>Message du client</b><br>${esc(c.message)}</p>` : ''}
 <p>Le stock en ligne a été décompté (une pièce unique ou un article épuisé s'affiche « Vendue ») ; pensez à mettre à jour le stock SumUp et l'app Gestion.</p>`);
 }
+
+// Anti-spam des formulaires : champ piège invisible (rempli seulement par les robots) et
+// délai minimum entre l'affichage de la page et l'envoi (un humain met plus de 2 secondes).
+export const isBot = body => !!String(body.hp || '').trim() || (typeof body.t === 'number' && body.t < 2000);
+
+// Limite d'envois par adresse IP sur une heure (compteur gardé dans KV, effacé seul).
+export async function tooMany(env, request, what, max) {
+  if (!env.ORDERS) return false;
+  const ip = request.headers.get('cf-connecting-ip') || '';
+  if (!ip) return false;
+  const key = `rl:${what}:${ip}`;
+  const n = Number(await env.ORDERS.get(key)) || 0;
+  if (n >= max) return true;
+  await env.ORDERS.put(key, String(n + 1), { expirationTtl: 3600 });
+  return false;
+}
