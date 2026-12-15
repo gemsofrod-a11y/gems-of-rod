@@ -287,7 +287,7 @@ def home():
     body = intro_html() + f"""
 <section class="x-hero" id="xHero">
  <div class="x-pin">
-  <div class="x-ph" id="xHeroPh"><img src="img/maison/hero.webp" alt="Grenat à couleur changeante taillé, tenu à la brucelle en lumière naturelle" width="864" height="1147" fetchpriority="high"></div>
+  <div class="x-ph" id="xHeroPh"><picture><source media="(min-aspect-ratio: 1/1), (min-width: 700px)" srcset="img/maison/hero-jenny-large.webp" width="1280" height="800"><img src="img/maison/hero-jenny.webp" alt="Amétrine « Jenny » taillée, posée sur un velours" width="480" height="1040" fetchpriority="high"></picture></div>
   <h1 class="x-hlogo" id="xLogo"><img src="img/logo/logo.webp" srcset="img/logo/logo-480.webp 480w, img/logo/logo.webp 1000w" sizes="(max-width:760px) 80vw, 600px" alt="Gems of Rod, pierres précieuses et fines taillées à la main en France" width="1000" height="617"></h1>
   <div class="x-veil" id="xVeil"></div>
   <div class="x-row">
