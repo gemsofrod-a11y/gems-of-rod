@@ -161,7 +161,7 @@ def page(r, title, desc, body, path, current="", head_extra="", search="", home=
 <meta name="description" content="{e(desc)}">
 <link rel="canonical" href="{clean(path)}">
 <!--HREFLANG--><meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:url" content="{clean(path)}"><meta property="og:locale" content="fr_FR"><meta property="og:site_name" content="Gems of Rod">
-{'' if 'og:type' in head_extra else '<meta property="og:type" content="website">'}{'' if 'og:image' in head_extra else f'<meta property="og:image" content="{SITE}/img/maison/hero.webp">'}<meta name="twitter:card" content="summary_large_image">
+{'' if 'og:type' in head_extra else '<meta property="og:type" content="website">'}{'' if 'og:image' in head_extra else f'<meta property="og:image" content="{SITE}/img/maison/partage-jenny.jpg">'}<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="{r}img/logo/icone-32.png" sizes="32x32"><link rel="apple-touch-icon" href="{r}img/logo/icone-180.png">
 <meta name="theme-color" content="#1a050b">
 <link rel="stylesheet" href="{r}assets/site.css?v={ver('site.css')}">
@@ -388,7 +388,7 @@ def home():
  </div>
 </section>"""
     org = {"@context": "https://schema.org", "@type": "OnlineStore", "@id": f"{SITE}/#maison", "name": "Gems of Rod",
-           "url": f"{SITE}/", "logo": f"{SITE}/img/logo/logo.webp", "image": f"{SITE}/img/maison/hero.webp",
+           "url": f"{SITE}/", "logo": f"{SITE}/img/logo/logo.webp", "image": f"{SITE}/img/maison/partage-jenny.jpg",
            "description": "Atelier lapidaire en France : pierres précieuses et fines naturelles taillées à la main, bijoux et créations sur mesure.",
            "foundingDate": "2024-03", "areaServed": "FR", "knowsLanguage": "fr",
            "knowsAbout": ["taille de pierres précieuses", "lapidaire", "pierres fines", "gemmologie", "sertissage", "bijoux sur mesure"]}
@@ -402,7 +402,7 @@ def home():
     org = [org, {"@context": "https://schema.org", "@type": "WebSite", "name": "Gems of Rod", "url": f"{SITE}/",
                  "inLanguage": "fr-FR", "publisher": {"@id": f"{SITE}/#maison"}}]
     head = (f'<link rel="stylesheet" href="assets/home.css?v={ver("home.css")}">\n'
-            f'<meta property="og:image" content="{SITE}/img/maison/hero.webp">\n'
+            f'<meta property="og:image" content="{SITE}/img/maison/partage-jenny.jpg">\n'
             '<script>document.documentElement.classList.add("js")</script>\n'
             f'<script type="application/ld+json">{json.dumps(org, ensure_ascii=False)}</script>\n')
     return page(r, "Lapidaire en France, pierres taillées main | Gems of Rod",
