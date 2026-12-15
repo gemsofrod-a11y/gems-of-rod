@@ -132,13 +132,12 @@ if (box) {
   let parts = [], t0 = 0, done = false, ox = 0, oy = 0;
   /* « moins d'animations » demandé : pas de particules, seulement la photo, le logo et la phrase en fondu */
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  try { sessionStorage.setItem('gor-intro', '1'); } catch (e) {}
   const end = () => {
     if (done) return; done = true;
+    try { sessionStorage.setItem('gor-intro', '1'); } catch (e) {}
     box.classList.add('x-gone'); document.documentElement.classList.remove('x-intro-on');
     setTimeout(() => box.remove(), 900);
   };
-  ['pointerdown', 'wheel', 'keydown', 'touchmove'].forEach(ev => addEventListener(ev, end, {once: true, passive: true}));
   function layout() {
     const vw = innerWidth, vh = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2);
     cv.width = vw * dpr; cv.height = vh * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -166,8 +165,11 @@ if (box) {
     }
     layout(); addEventListener('resize', layout);
     t0 = performance.now() - (calm ? 2100 : 0); requestAnimationFrame(draw);
+    /* un toucher la passe, mais pas avant d'avoir vu la pierre se former (évite qu'un geste au chargement l'annule) */
+    setTimeout(() => ['pointerdown', 'wheel', 'keydown', 'touchmove'].forEach(ev => addEventListener(ev, end, {once: true, passive: true})), calm ? 400 : 1200);
   };
   img.onerror = end;
+  setTimeout(() => { if (!t0) end(); }, 4000);  /* photo trop lente : on n'attend pas sur un écran noir */
   img.src = ph.currentSrc || ph.src;
   function draw(now) {
     if (done) return;
