@@ -118,3 +118,76 @@ if ('IntersectionObserver' in window) {
 } else targets.forEach(show);
 frame();
 }
+
+/* Ouverture « La genèse » : des points de lumière tirés de la photo se rassemblent pour
+   former la pierre, la vraie photo apparaît, puis le logo et la phrase. Une fois par
+   visite ; un toucher, un défilement ou une touche la passent. */
+{
+const box = document.getElementById('xIntro');
+if (box) {
+  const cv = box.querySelector('.x-in-cv'), ph = box.querySelector('.x-in-ph'), logo = box.querySelector('.x-in-logo'), q = box.querySelector('.x-in-q');
+  const [x0, y0, x1, y1] = box.dataset.box.split(',').map(Number), W = +box.dataset.w, H = +box.dataset.h;
+  const g = cv.getContext('2d'), clamp = (x) => Math.min(1, Math.max(0, x));
+  const ease = t => 1 - Math.pow(1 - clamp(t), 3), io = t => { t = clamp(t); return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+  let parts = [], t0 = 0, done = false, ox = 0, oy = 0;
+  try { sessionStorage.setItem('gor-intro', '1'); } catch (e) {}
+  const end = () => {
+    if (done) return; done = true;
+    box.classList.add('x-gone'); document.documentElement.classList.remove('x-intro-on');
+    setTimeout(() => box.remove(), 900);
+  };
+  ['pointerdown', 'wheel', 'keydown', 'touchmove'].forEach(ev => addEventListener(ev, end, {once: true, passive: true}));
+  function layout() {
+    const vw = innerWidth, vh = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2);
+    cv.width = vw * dpr; cv.height = vh * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    /* pierre au centre de l'écran, un peu au-dessus du milieu ; photo à sa taille réelle */
+    const cy = vh * 0.38, sx = (x0 + x1) / 2, sy = (y0 + y1) / 2;
+    ox = vw / 2 - sx; oy = cy - sy;
+    box.style.setProperty('--y', cy + 'px');
+    box.style.setProperty('--dx', (-sx) + 'px'); box.style.setProperty('--dy', (-sy) + 'px');
+    ph.style.left = (vw / 2) + 'px';
+  }
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const cg = c.getContext('2d'); cg.drawImage(img, 0, 0, W, H);
+    let d; try { d = cg.getImageData(0, 0, W, H).data; } catch (e) { return end(); }
+    /* contour de la pierre : rectangle à pans coupés inscrit dans la boîte */
+    const cx = (x0 + x1) / 2, cyy = (y0 + y1) / 2, hw = (x1 - x0) / 2, hh = (y1 - y0) / 2, cut = Math.min(hw, hh) * .28;
+    const inside = (x, y) => { const ax = Math.abs(x - cx), ay = Math.abs(y - cyy); return ax <= hw && ay <= hh && (ax - (hw - cut)) + (ay - (hh - cut)) <= cut; };
+    const step = innerWidth < 600 ? 1.6 : 1.3;
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let y = y0; y < y1; y += step) for (let x = x0; x < x1; x += step) {
+      if (!inside(x, y)) continue;
+      const i = (Math.round(y) * W + Math.round(x)) * 4;
+      parts.push({x, y, a: rnd() * Math.PI * 2, r: 30 + rnd() * 520, col: `rgb(${d[i]},${d[i + 1]},${d[i + 2]})`, warm: rnd() < .45, dl: rnd() * .5});
+    }
+    layout(); addEventListener('resize', layout);
+    t0 = performance.now(); requestAnimationFrame(draw);
+  };
+  img.onerror = end;
+  img.src = ph.currentSrc || ph.src;
+  function draw(now) {
+    if (done) return;
+    const t = (now - t0) / 1000, vw = innerWidth, vh = innerHeight, ccx = vw / 2, ccy = vh * .38;
+    g.clearRect(0, 0, vw, vh);
+    const fadeP = ease((t - 2.3) / .8);
+    if (fadeP < 1) {
+      g.globalCompositeOperation = 'lighter';
+      for (const p of parts) {
+        const k = io((t - .3 - p.dl) / 1.7), sw = (1 - k) * 2.2 + t * .25, r = p.r * (1 - k);
+        const X = (ccx + Math.cos(p.a + sw) * r) * (1 - k) + (p.x + ox) * k, Y = (ccy + Math.sin(p.a + sw) * r * 1.3) * (1 - k) + (p.y + oy) * k;
+        g.globalAlpha = (.75 - fadeP * .75) * (.3 + .6 * k);
+        g.fillStyle = k < .7 ? (p.warm ? '#e6d3ad' : '#c7b8db') : p.col;
+        g.fillRect(X, Y, 1.5, 1.5);
+      }
+      g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    }
+    ph.style.opacity = fadeP;
+    logo.style.opacity = ease((t - 2.6) / .6); logo.style.translate = `0 ${(1 - ease((t - 2.6) / .6)) * 14}px`;
+    q.style.opacity = ease((t - 2.9) / .6); q.style.translate = `0 ${(1 - ease((t - 2.9) / .6)) * 14}px`;
+    if (t > 4.6) return end();
+    requestAnimationFrame(draw);
+  }
+}
+}

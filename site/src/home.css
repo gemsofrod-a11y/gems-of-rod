@@ -349,3 +349,15 @@ html.js .x-cfilt{display:flex}
 .x-cutc dd{margin:2px 0 8px;color:var(--ink)}
 .x-cutc .x-cutp{margin-top:auto;padding-top:12px;border-top:1px solid var(--line);color:var(--gold2);font:500 17px var(--serif)}
 @media(min-width:1800px){.x-cut{width:160px;height:160px}}
+
+/* Ouverture « La genèse » (15/12/2026) : Jenny naît de points de lumière, puis le logo.
+   La photo reste à sa taille réelle (jamais agrandie, pour rester nette). */
+html.x-intro-on,html.x-intro-on body{overflow:hidden}
+.x-intro{position:fixed;inset:0;z-index:200;background:#0b0309;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:opacity .8s ease,visibility .8s}
+.x-intro.x-gone{opacity:0;visibility:hidden}
+.x-in-ph{position:absolute;width:640px;height:480px;border:0;border-radius:0;box-shadow:none;left:50%;top:var(--y,38%);transform:translate(var(--dx,-50%),var(--dy,-50%));max-width:none;opacity:0;
+ -webkit-mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 55%,transparent 100%);mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 55%,transparent 100%)}
+.x-in-cv{position:absolute;inset:0;width:100%;height:100%}
+.x-in-logo{position:absolute;left:50%;top:calc(var(--y,38%) + 150px);width:min(240px,60vw);height:auto;transform:translateX(-50%);opacity:0}
+.x-in-q{position:absolute;left:0;right:0;top:calc(var(--y,38%) + 150px + min(240px,60vw)*.62 + 18px);text-align:center;margin:0;padding:0 24px;
+ font:italic 500 clamp(20px,5.6vw,28px)/1.3 var(--serif);color:#e8dcd4;opacity:0}

@@ -217,6 +217,26 @@ def short(p):
 
 LAZY = ' loading="lazy"'
 
+def intro_html():
+    """Ouverture « La genèse » (choisie par Sébastien le 15/12/2026) : des points de lumière
+    tirés de la photo d'une pièce se rassemblent pour la former, puis le logo et sa phrase.
+    Réglée par `accueil_ouverture` de maison.json ; rien si la pièce est vendue. Jouée une
+    fois par visite, passée d'un geste, jamais avec « réduire les animations » (home.js)."""
+    o = MAISON.get("accueil_ouverture")
+    p = BY.get(o["slug"]) if o else None
+    if not p or not p["available"] or not p.get("images"):
+        return ""
+    im = p["images"][o.get("photo", 0)]
+    box = ",".join(str(v) for v in o["pierre"])
+    return (f'<div class="x-intro" id="xIntro" aria-hidden="true" data-w="{im["w"]}" data-h="{im["h"]}" data-box="{box}">'
+            f'<img class="x-in-ph" src="{e(im["file"])}" alt="" width="{im["w"]}" height="{im["h"]}">'
+            '<canvas class="x-in-cv"></canvas>'
+            '<img class="x-in-logo" src="img/logo/logo-480.webp" alt="" width="480" height="296">'
+            f'<p class="x-in-q">{e(o["phrase"])}</p></div>'
+            "<script>try{if(sessionStorage.getItem('gor-intro')||matchMedia('(prefers-reduced-motion: reduce)').matches)"
+            "document.getElementById('xIntro').remove();else document.documentElement.classList.add('x-intro-on')}catch(e){}</script>\n")
+
+
 def home():
     """Accueil immersif (validé par Sébastien le 10/12/2026, d'après la page test « accueil animé »)."""
     r = ""
@@ -264,7 +284,7 @@ def home():
  </div>
 </section>""" if PLAY else ""
     mail = f'<a class="x-mail" href="{contact("Demande de pierre ou de bijou sur mesure")}">→ nous écrire</a>' + (f'<span class="x-cap">{e(EMAIL)}</span>' if EMAIL else "")
-    body = f"""
+    body = intro_html() + f"""
 <section class="x-hero" id="xHero">
  <div class="x-pin">
   <div class="x-ph" id="xHeroPh"><img src="img/maison/hero.webp" alt="Grenat à couleur changeante taillé, tenu à la brucelle en lumière naturelle" width="864" height="1147" fetchpriority="high"></div>

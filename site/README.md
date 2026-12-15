@@ -39,6 +39,13 @@ JavaScript. Les pièces et la vitrine se choisissent dans `data/maison.json` (`a
 slug, titre court, détail ; `accueil_vitrine` : slug, titre court) ; une pièce vendue disparaît
 d'elle-même à la reconstruction. Animations coupées si le visiteur a demandé moins de mouvement.
 
+Ouverture « La genèse » (15/12/2026) : avant l'accueil, des points de lumière tirés de la photo de
+l'amétrine « Jenny » se rassemblent en pierre, la vraie photo apparaît à sa taille réelle, puis le
+logo et la phrase (4,6 s). Réglée par `accueil_ouverture` dans `data/maison.json` (slug, numéro de
+photo, boîte de la pierre `[x0, y0, x1, y1]` en pixels de la photo, phrase à traduire dans
+`i18n/`) ; `intro_html()` dans `tools/build.py`. Une fois par visite, passée au toucher, absente si
+la pièce est vendue ou si le visiteur a demandé moins de mouvement.
+
 ## Paiement et commandes (Cloudflare Pages Functions)
 
 - `functions/api/checkout.js` : recalcule le prix depuis le catalogue (jamais celui
