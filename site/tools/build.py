@@ -233,7 +233,7 @@ def intro_html():
             '<canvas class="x-in-cv"></canvas>'
             '<img class="x-in-logo" src="img/logo/logo-480.webp" alt="" width="480" height="296">'
             f'<p class="x-in-q">{e(o["phrase"])}</p></div>'
-            "<script>try{if(sessionStorage.getItem('gor-intro')||matchMedia('(prefers-reduced-motion: reduce)').matches)"
+            "<script>try{if(sessionStorage.getItem('gor-intro'))"
             "document.getElementById('xIntro').remove();else document.documentElement.classList.add('x-intro-on')}catch(e){}</script>\n")
 
 

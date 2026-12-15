@@ -130,6 +130,8 @@ if (box) {
   const g = cv.getContext('2d'), clamp = (x) => Math.min(1, Math.max(0, x));
   const ease = t => 1 - Math.pow(1 - clamp(t), 3), io = t => { t = clamp(t); return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
   let parts = [], t0 = 0, done = false, ox = 0, oy = 0;
+  /* « moins d'animations » demandé : pas de particules, seulement la photo, le logo et la phrase en fondu */
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   try { sessionStorage.setItem('gor-intro', '1'); } catch (e) {}
   const end = () => {
     if (done) return; done = true;
@@ -163,7 +165,7 @@ if (box) {
       parts.push({x, y, a: rnd() * Math.PI * 2, r: 30 + rnd() * 520, col: `rgb(${d[i]},${d[i + 1]},${d[i + 2]})`, warm: rnd() < .45, dl: rnd() * .5});
     }
     layout(); addEventListener('resize', layout);
-    t0 = performance.now(); requestAnimationFrame(draw);
+    t0 = performance.now() - (calm ? 2100 : 0); requestAnimationFrame(draw);
   };
   img.onerror = end;
   img.src = ph.currentSrc || ph.src;
@@ -172,7 +174,7 @@ if (box) {
     const t = (now - t0) / 1000, vw = innerWidth, vh = innerHeight, ccx = vw / 2, ccy = vh * .38;
     g.clearRect(0, 0, vw, vh);
     const fadeP = ease((t - 2.3) / .8);
-    if (fadeP < 1) {
+    if (fadeP < 1 && !calm) {
       g.globalCompositeOperation = 'lighter';
       for (const p of parts) {
         const k = io((t - .3 - p.dl) / 1.7), sw = (1 - k) * 2.2 + t * .25, r = p.r * (1 - k);

@@ -44,7 +44,7 @@ l'amétrine « Jenny » se rassemblent en pierre, la vraie photo apparaît à sa
 logo et la phrase (4,6 s). Réglée par `accueil_ouverture` dans `data/maison.json` (slug, numéro de
 photo, boîte de la pierre `[x0, y0, x1, y1]` en pixels de la photo, phrase à traduire dans
 `i18n/`) ; `intro_html()` dans `tools/build.py`. Une fois par visite, passée au toucher, absente si
-la pièce est vendue ou si le visiteur a demandé moins de mouvement.
+la pièce est vendue ; version douce (sans particules) si le visiteur a demandé moins de mouvement.
 
 ## Paiement et commandes (Cloudflare Pages Functions)
 
