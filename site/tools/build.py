@@ -43,6 +43,15 @@ STOCK = {k: v for k, v in json.loads((ROOT / "data" / "stock.json").read_text())
 def qty(p): return int(STOCK.get(p["slug"], {}).get("quantite", 1)) if p["available"] else 0
 def unique(p): return p["slug"] not in STOCK
 UNIQUE = '<span class="uniq">Pièce unique</span>'
+LOT = '<span class="uniq">Vendu par lot</span>'
+
+
+def badge(p):
+    """Pastille de la carte : « Vendu par lot » pour un lot (demande de Sébastien, 15/12/2026), sinon « Pièce unique »."""
+    if not unique(p):
+        return ''
+    return LOT if p['slug'].startswith('lot-') else UNIQUE
+
 def qty_txt(n): return f"En stock : {n}" if n > 0 else "Épuisé"
 TARIFS = json.loads((ROOT / "data" / "tarifs.json").read_text())
 BY = {p["slug"]: p for p in CAT}
@@ -201,7 +210,7 @@ def card(p, r, lazy=True, prio=False):
     second = f'<img src="{r}{e(img(p, 1))}"{srcset(r, img(p, 1))} alt="" loading="lazy">' if len(p["images"]) > 1 else ""
     cols = " ".join(CARTES.get(p["slug"], {}).get("couleurs", []))
     return f"""<article class="card" data-cat="{key}" data-col="{cols}" data-price="{p['price']}" data-name="{e(p['name'])}">
-<div class="pic"><img src="{r}{e(img(p))}"{srcset(r, img(p))} alt="{e(p['name'])}"{' loading="lazy"' if lazy else ' fetchpriority="high"' if prio else ''}>{second}{UNIQUE if unique(p) else ''}</div>
+<div class="pic"><img src="{r}{e(img(p))}"{srcset(r, img(p))} alt="{e(p['name'])}"{' loading="lazy"' if lazy else ' fetchpriority="high"' if prio else ''}>{second}{badge(p)}</div>
 <div class="cb"><h3><a href="{r}produit/{p['slug']}.html">{e(p['name'])}</a></h3><p class="meta">{e(card_meta(p))}</p>
 {'' if unique(p) else f'<p class="qty" data-qty="{p["slug"]}">{qty_txt(qty(p))}</p>'}
 <div class="row"><span class="price">{eur(p['price'])}</span><button class="add ico" data-slug="{p['slug']}" aria-label="Ajouter au panier" title="Ajouter au panier">{ICON["bagplus"]}</button></div></div>
@@ -642,7 +651,7 @@ def product(p):
   <div class="prod">
    <div class="gal"><div class="galbox"><div class="slides" id="slides" tabindex="0" aria-label="Photos">{slides}</div>{nav}<button class="icon-btn zoom" id="zoomBtn" aria-label="Agrandir la photo" title="Agrandir la photo">{ICON["zoom"]}</button></div><div class="thumbs">{thumbs}</div></div>
    <div class="info">
-    <span class="tag">{e(label)}</span>{(' ' + UNIQUE) if unique(p) else ''}
+    <span class="tag">{e(label)}</span>{(' ' + badge(p)) if badge(p) else ''}
     <h1>{e(p['name'])}</h1>
     <span class="price">{eur(p['price'])}</span>
     {'' if unique(p) else f'<p class="stock" data-qty="{p["slug"]}">{qty_txt(qty(p))}</p>'}
