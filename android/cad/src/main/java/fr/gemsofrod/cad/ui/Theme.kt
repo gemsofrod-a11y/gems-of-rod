@@ -89,6 +89,12 @@ fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
 @Composable
 fun ValueSlider(label: String, value: Double, range: ClosedFloatingPointRange<Double>, unit: String, decimals: Int = 2, hint: String? = null,
                 step: Double = 0.05, onChange: (Double) -> Unit) {
+    val range0 = range; val step0 = step
+    // plage calculée à l'envers ou vide (maximum de perles sous le minimum…), pas nul : coerceIn plantait l'app (audit du 19/12/2026)
+    val lo = minOf(range0.start, range0.endInclusive).takeIf { it.isFinite() } ?: 0.0
+    val hi = maxOf(range0.start, range0.endInclusive).takeIf { it.isFinite() && it > lo } ?: (lo + 1e-6)
+    @Suppress("NAME_SHADOWING") val range = lo..hi
+    @Suppress("NAME_SHADOWING") val step = if (step0 > 0 && step0.isFinite()) step0 else 0.05
     // la valeur se touche pour être tapée au clavier (virgule ou point), ramenée dans la plage du curseur
     var typing by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {

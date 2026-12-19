@@ -106,13 +106,13 @@ class EngineBridge(private val engine: Engine) {
     @JavascriptInterface fun onMove(json: String) = engine.post { JSONObject(json).let { o ->
         fun vec(k: String) = o.optJSONArray(k)?.let { a -> listOf(a.getDouble(0), a.getDouble(1), a.getDouble(2)) }
         engine.moves.tryEmit(Move(o.getString("path"), vec("value") ?: listOf(0.0, 0.0, 0.0), vec("rot"), o.optBoolean("final"), o.optJSONObject("neck"))) } }
-    @JavascriptInterface fun onReport(json: String) = engine.post { engine.reports.tryEmit(parseReport(JSONObject(json))) }
-    @JavascriptInterface fun onFile(json: String) = engine.post {
+    @JavascriptInterface fun onReport(json: String) = engine.post("rapport") { engine.reports.tryEmit(parseReport(JSONObject(json))) }
+    @JavascriptInterface fun onFile(json: String) = engine.post("export") {
         val o = JSONObject(json); val bytes = android.util.Base64.decode(o.getString("data"), android.util.Base64.DEFAULT)
         if (o.optString("kind") == "frame") { engine.frames.tryEmit(VideoFrame(o.getInt("index"), o.getInt("total"), o.getInt("w"), o.getInt("h"), bytes)); return@post }
         engine.files.tryEmit(if (o.getString("kind") in listOf("stl", "mesh")) EngineFile.Mesh(bytes, o.optString("format", "stl"), o.optInt("triangles"), o.optDouble("volume"), o.optInt("pieces", 1), GemCut.list(o.optJSONArray("gemCuts"))) else EngineFile.Png(bytes, o.optString("purpose")))
     }
-    @JavascriptInterface fun onViews(json: String) = engine.post {
+    @JavascriptInterface fun onViews(json: String) = engine.post("vues") {
         val a = JSONArray(json)
         engine.views.tryEmit((0 until a.length()).map { i -> a.getJSONObject(i).let { v ->
             val dims = v.getJSONArray("dims").let { d -> (0 until d.length()).map { k -> d.getJSONObject(k).let { x ->
@@ -203,7 +203,20 @@ class Engine(context: Context) {
         loadUrl("https://appassets.androidplatform.net/assets/engine/index.html")
     }
 
-    fun post(block: () -> Unit) { main.post(block) }
+    /**
+     * Les messages du moteur sont lus sur le fil principal : une valeur inattendue (poids non calculable envoyé en null,
+     * champ manquant) levait une JSONException qui fermait toute l'app (audit du 19/12/2026). Elle est maintenant
+     * attrapée et signalée comme une erreur du moteur ; l'atelier reste ouvert.
+     */
+    fun post(what: String = "", block: () -> Unit) {
+        main.post {
+            try { block() } catch (e: Exception) {
+                android.util.Log.e("StudioCAO", "message du moteur illisible ($what)", e)
+                // « rapport » / « export » en tête : l'écran concerné arrête d'attendre (voir App.kt, engine.errors)
+                errors.tryEmit((if (what.isEmpty()) "" else "$what : ") + tr("réponse illisible ({0})", e.message ?: e.javaClass.simpleName))
+            }
+        }
+    }
 
     private fun js(code: String) {
         if (!ready.value) { pending += code; return }

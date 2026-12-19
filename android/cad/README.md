@@ -249,6 +249,9 @@ cd android/cad/engine
 npm ci            # dépendances du moteur
 npm test          # contrôle de fabrication sur tout le catalogue
 npm run build     # moteur → src/main/assets/engine (à commiter)
+node scripts/fuzz.mjs 800 1          # banc d'essai au hasard : 800 bijoux, graine 1 (plantage, flottant, STL, pierre qui coupe, lenteur)
+node scripts/replay.mjs cas.tsv      # rejoue des cas « étiquette<TAB>cfg JSON » sortis du banc d'essai
+node scripts/repro.mjs '<cfg JSON>'  # un seul cas, en détail ; pieces.mjs : morceaux du STL et écarts
 NODE_PATH=$(npm root -g) npm run thumbs   # vignettes (Playwright + Chromium)
 node scripts/thumbs.mjs motifs,plateaux     # seulement certains catalogues
 node scripts/fonts.mjs                      # polices de gravure (src/fonts.json)

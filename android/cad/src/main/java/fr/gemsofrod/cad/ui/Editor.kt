@@ -526,7 +526,9 @@ fun gemCutText(c: fr.gemsofrod.cad.GemCut) =
 private fun LinkChip(s: EngineState, modifier: Modifier) {
     val cut = s.gemCuts.firstOrNull()
     val bad = s.floating.isNotEmpty() || cut != null
-    Row(modifier.clip(RoundedCornerShape(50)).background(C.panel.copy(alpha = 0.92f)).border(1.dp, if (bad) Color(0xFF7A2A24) else Color(0xFF2E5B45), RoundedCornerShape(50)).padding(horizontal = 11.dp, vertical = 6.dp),
+    // message d'alerte en entier sur 3 lignes au plus (captures du 19/12/2026 : « …déplacez la pierre » était coupé à 2 lignes)
+    val shape = RoundedCornerShape(if (cut != null || s.floating.isNotEmpty()) 14.dp else 50.dp)
+    Row(modifier.clip(shape).background(C.panel.copy(alpha = 0.92f)).border(1.dp, if (bad) Color(0xFF7A2A24) else Color(0xFF2E5B45), shape).padding(horizontal = 11.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Icon(if (bad) Icons.Filled.Warning else Icons.Filled.Link, null, tint = if (bad) C.err else C.ok, modifier = Modifier.size(15.dp))
         Text(
@@ -534,7 +536,7 @@ private fun LinkChip(s: EngineState, modifier: Modifier) {
                 // pierre qui coupe le métal (en rouge) : le fichier de fonte serait entamé
                 cut != null -> "  " + gemCutText(cut) + if (s.gemCuts.size > 1) " " + tr("(+{0})", s.gemCuts.size - 1) else ""
                 s.parts > 1 -> tr("  {0} pièces · toutes reliées", s.parts); else -> tr("  {0} pièce", s.parts) },
-            color = if (bad) C.err else C.ok, fontSize = 11.5.sp, maxLines = 2,
+            color = if (bad) C.err else C.ok, fontSize = 11.5.sp, lineHeight = 14.sp, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         )
     }
 }
