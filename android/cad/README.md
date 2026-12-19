@@ -156,6 +156,12 @@ projets restent dans le téléphone (`filesDir/projets`).
   `manchette` (emplacements `manchette-*` sans trou, 1 à 3 bandes qui enserrent le rebord à distance constante de la
   peau). Écran : onglet « Chaînes » de l'étape Bijoux (`ChainsPanel` dans `ui/Ear.kt`). Captures : `oreille-chaines`,
   `oreille-cascade`, `oreille-manchette`.
+  Oreille libre (19/12/2026) : trous percés n'importe où (« + Percer ici », ids `p1`, `p2`…, position `J.p` en mm,
+  ramenée sur l'oreille), outil Déplacer (cibles `earJ:`, `earE:`, `earC:` dans `bridge.js` : flèches X/Y qui suivent la
+  peau, anneau de rotation), création libre élément par élément (`FREE_KINDS` : pierre, bille, perle, motif, barrette,
+  pampille), chaînes tendues entre deux points touchés comme sur le collier libre (bijou, élément `{hole, el}` ou autre
+  chaîne `{chain, t}`), avec des éléments posés le long (`items[]` : perle, pierre sertie, pampille, breloque).
+  Captures : `oreille-percer`, `oreille-creation`, `oreille-chaines-libres`, `oreille-deplacer` (817 oreilles testées).
 - `geom.js` — briques communes (balayage du corps, tubes bouchés, murets, lofts) ; tout
   maillage fermé est remis à l'endroit (`orient`) avant la fusion.
 - `bridge.js` — API appelée par l'app (`window.cad.load / report / exportStl / render / views`)

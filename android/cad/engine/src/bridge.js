@@ -322,6 +322,41 @@ function placeGizmo() {
     axes = 'XY'; ringAxes = '';
     const tag = k < 0 ? 'focal' : `item:${k + 1}`;
     origin = () => { const b = new THREE.Box3(); ring.parts.filter(p => (p.tag === tag || p.tag.startsWith(tag + ':')) && !p.tag.startsWith(tag + ':b')).forEach(p => b.expandByObject(p.mesh)); return !b.isEmpty() ? new THREE.Vector3(b.getCenter(new THREE.Vector3()).x, b.max.y, b.max.z + 2) : new THREE.Vector3(); };
+  } else if (t.startsWith('earJ:') || t.startsWith('earE:')) {
+    // oreille (19/12/2026) : un bijou, ou un élément d'une création libre, glisse sur la peau — flèches X/Y dans le plan de
+    // l'oreille (le moteur le repose toujours sur la peau), anneau bleu = le tourner. Un trou percé où l'on veut se déplace
+    // avec son bijou (J.p) ; un trou de la planche garde sa place, le bijou s'en écarte (J.off).
+    const [, at, el] = t.split(':'), sx = ring.mirror ? -1 : 1;
+    const J = () => (cfg.ear?.holes || []).find(j => j.at === at) || {};
+    const put = o => { const e = { ...(cfg.ear || {}) }; e.holes = (e.holes || []).map(j => j.at === at ? { ...j, ...o } : j); cfg.ear = e; };
+    neckPiece = J;
+    const front = tag => () => { const b = boxOf(tag); if (!b) return new THREE.Vector3(); const c = b.getCenter(new THREE.Vector3()); return c.setZ(b.max.z + 1); };
+    if (el === undefined) {
+      const key = /^p\d+$/.test(at) ? 'p' : 'off';
+      get = () => { const v = J()[key] || [0, 0]; return [(+v[0] || 0) * sx, +v[1] || 0, 0]; };
+      set = val => put({ [key]: [+(val[0] * sx).toFixed(2), +(+val[1]).toFixed(2)] });
+      getR = () => [0, 0, (+J().rot || 0) * sx]; setR = val => put({ rot: +(val[2] * sx).toFixed(1) });
+      origin = front(`trou:${at}`);
+    } else {
+      const i = +el, ang = () => (+J().rot || 0) * Math.PI / 180, eOf = () => (J().els || [])[i] || {};
+      const putE = o => put({ els: (J().els || []).map((e, k) => k === i ? { ...e, ...o } : e) });
+      get = () => { const e = eOf(), c = Math.cos(ang()), s = Math.sin(ang()), x = +e.x || 0, y = +e.y || 0; return [(x * c - y * s) * sx, x * s + y * c, 0]; };
+      set = val => { const c = Math.cos(ang()), s = Math.sin(ang()), X = val[0] * sx, Y = val[1]; putE({ x: +(X * c + Y * s).toFixed(2), y: +(-X * s + Y * c).toFixed(2) }); };
+      getR = () => [0, 0, (+eOf().rot || 0) * sx]; setR = val => putE({ rot: +(val[2] * sx).toFixed(1) });
+      origin = front(`trou:${at}:e${i}`);
+    }
+    axes = 'XY'; ringAxes = 'Z';
+  } else if (t.startsWith('earC:')) {
+    // oreille : élément accroché sur une chaîne — flèche X = le glisser le long de la chaîne, flèche Y = sa chaîne d'accroche
+    const [ci, ki] = t.slice(5).split(':').map(Number);
+    const C = () => (cfg.ear?.chains || [])[ci] || {}, It = () => (C().items || [])[ki] || {};
+    const put = o => { const e = { ...(cfg.ear || {}) }; e.chains = (e.chains || []).map((c, k) => k === ci ? { ...c, items: (c.items || []).map((x, j) => j === ki ? { ...x, ...o } : x) } : c); cfg.ear = e; };
+    neckPiece = C;
+    const L = () => Math.max(1, ring.chainLen ? ring.chainLen(ci) : 20), hangs = ['pampille', 'breloque'].includes(It().kind);
+    get = () => [(It().t ?? 0.5) * L(), -(+It().len || 0), 0];
+    set = val => put({ t: +Math.max(0.03, Math.min(0.97, val[0] / L())).toFixed(3), ...(hangs ? { len: Math.max(0, Math.min(60, +(-val[1]).toFixed(1))) } : {}) });
+    axes = hangs ? 'XY' : 'X'; ringAxes = '';
+    origin = () => { const b = boxOf(`chaine:${ci}:k${ki}`); if (!b) return new THREE.Vector3(); const c = b.getCenter(new THREE.Vector3()); return c.setZ(b.max.z + 1); };
   } else if (t.startsWith('prong')) {                // une griffe seule : sa pointe se déplace, son pied reste sur le rail
     const i = +t.slice(5), prong = () => ({ ...((cfg.head || {}).prong || {}) });
     get = () => (prong()[i]?.off || [0, 0, 0]);
