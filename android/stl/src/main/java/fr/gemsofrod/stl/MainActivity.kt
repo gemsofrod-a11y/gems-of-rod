@@ -18,6 +18,7 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.FileProvider
 import androidx.webkit.WebViewAssetLoader
@@ -92,6 +93,16 @@ class MainActivity : ComponentActivity() {
             root.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
         }
 
+        // Retour : la page referme d'abord son panneau ou la mesure, puis l'app se ferme.
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (!pageReady) { finish(); return }
+                web.evaluateJavascript("window.stl && window.stl.back()") { handled ->
+                    if (handled != "true") finish()
+                }
+            }
+        })
+
         web.loadUrl("https://appassets.androidplatform.net/assets/viewer/index.html")
         handle(intent)
     }
@@ -129,7 +140,7 @@ class MainActivity : ComponentActivity() {
     private fun send(uri: Uri, name: String) {
         current = uri
         serial++
-        val url = "https://appassets.androidplatform.net/file/$serial.stl"
+        val url = "https://appassets.androidplatform.net/file/$serial"
         web.evaluateJavascript("window.stl.openUrl(${JSONObject.quote(url)}, ${JSONObject.quote(name)})", null)
     }
 
@@ -151,7 +162,7 @@ class MainActivity : ComponentActivity() {
             }
         } catch (_: Exception) {
         }
-        return uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() } ?: "modèle.stl"
+        return uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() } ?: "modèle"
     }
 
     internal fun pickFile() {

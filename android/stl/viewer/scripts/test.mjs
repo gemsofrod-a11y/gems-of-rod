@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
+import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
+import { zipSync, strToU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { measure, grams, MATERIALS } from '../src/measure.js';
 
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg} : ${a} au lieu de ${b}`);
@@ -72,8 +74,41 @@ for (const [kind, data] of [['binaire', ab(binarySTL(R.pos))], ['texte', ab(Buff
   near(mm.volume, m.volume, 1e-3, `STL ${kind} relu`); assert.ok(mm.watertight, `STL ${kind} fermé`);
 }
 
+// OBJ (sommets indexés, faces en quadrilatères) relu comme la visionneuse le fait.
+function toOBJ(pos) {
+  let s = '# anneau\no anneau\n';
+  for (let i = 0; i < pos.length; i += 3) s += `v ${pos[i]} ${pos[i + 1]} ${pos[i + 2]}\n`;
+  for (let t = 0; t < pos.length / 9; t++) s += `f ${t * 3 + 1} ${t * 3 + 2} ${t * 3 + 3}\n`;
+  return s;
+}
+{
+  const g = new OBJLoader().parse(toOBJ(R.pos)).children[0].geometry;
+  const mm = measure(g.getAttribute('position').array);
+  near(mm.volume, m.volume, 1e-3, 'OBJ relu'); assert.ok(mm.watertight, 'OBJ fermé');
+}
+// 3MF : archive ZIP avec le maillage indexé (relu dans le navigateur : le lecteur a besoin du DOM).
+function to3MF(pos) {
+  const ids = new Map(), verts = [], tris = [];
+  for (let v = 0; v < pos.length / 3; v++) {
+    const k = [pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]].join(' ');
+    if (!ids.has(k)) { ids.set(k, ids.size); verts.push(k.split(' ')); }
+    tris.push(ids.get(k));
+  }
+  let x = '<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><resources><object id="1" type="model"><mesh><vertices>';
+  x += verts.map(([a, b, c]) => `<vertex x="${a}" y="${b}" z="${c}"/>`).join('') + '</vertices><triangles>';
+  for (let t = 0; t < tris.length; t += 3) x += `<triangle v1="${tris[t]}" v2="${tris[t + 1]}" v3="${tris[t + 2]}"/>`;
+  x += '</triangles></mesh></object></resources><build><item objectid="1"/></build></model>';
+  return zipSync({
+    '[Content_Types].xml': strToU8('<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>'),
+    '_rels/.rels': strToU8('<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>'),
+    '3D/3dmodel.model': strToU8(x),
+  });
+}
+
 // Fichiers d'exemple pour essayer la visionneuse (non versionnés).
 mkdirSync('samples', { recursive: true });
 writeFileSync('samples/anneau.stl', binarySTL(R.pos));
 writeFileSync('samples/cube-10mm.stl', asciiSTL(cube(10)));
+writeFileSync('samples/anneau.obj', toOBJ(R.pos));
+writeFileSync('samples/anneau.3mf', to3MF(R.pos));
 console.log(`OK — anneau Ø17 : ${m.volume.toFixed(1)} mm³, ${grams(m.volume, 15.5).toFixed(2)} g en or jaune 18 ct`);

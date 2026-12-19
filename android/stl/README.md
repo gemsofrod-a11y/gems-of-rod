@@ -9,7 +9,8 @@ https://github.com/gemsofrod-a11y/gems-of-rod/releases/download/stl-latest/gems-
 
 ## Ce qu'elle fait
 
-- Ouvre un STL binaire ou texte : bouton « Ouvrir », ou depuis Gmail, Fichiers,
+- Ouvre un STL binaire ou texte, un OBJ ou un 3MF (exports de Studio CAO compris),
+  reconnus à leur contenu même sans la bonne extension : bouton « Ouvrir », ou depuis Gmail, Fichiers,
   Drive… par « Ouvrir avec » / « Partager » → Visionneuse STL.
 - 3D au doigt : un doigt tourne, deux doigts zooment et déplacent ; vues 3D,
   Face, Dessus, Côté ; maillage en fil de fer.
@@ -21,6 +22,7 @@ https://github.com/gemsofrod-a11y/gems-of-rod/releases/download/stl-latest/gems-
 - Unité du fichier (mm par défaut, ou cm / pouce : un STL ne dit pas la sienne).
 - Mesurer : toucher deux points du modèle donne leur distance en mm.
 - Capture : partage une image du modèle tel qu'il est affiché.
+- Bouton retour d'Android : referme d'abord le panneau d'infos ou la mesure.
 
 Aucune permission, aucun accès réseau : le fichier est lu en flux au moment de
 l'ouverture et n'est copié nulle part.
@@ -32,7 +34,7 @@ l'ouverture et n'est copié nulle part.
   `npm install && npm run build`, puis committer
   `src/main/assets/viewer/viewer.js` (le workflow vérifie qu'il est à jour).
   `npm test` contrôle les mesures (cube, anneau, modèle ouvert, STL binaire et
-  texte) et écrit des fichiers d'essai dans `viewer/samples/` (non versionnés).
+  texte, OBJ) et écrit des fichiers d'essai dans `viewer/samples/` (non versionnés).
 - `src/main/java/fr/gemsofrod/stl/MainActivity.kt` — la WebView, « Ouvrir
   avec », le sélecteur de fichiers et le partage de capture.
 - `.github/workflows/stl-apk.yml` — contrôle, compile et publie l'APK

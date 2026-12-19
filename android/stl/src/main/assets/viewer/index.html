@@ -11,8 +11,9 @@
   body { background: radial-gradient(ellipse at 50% 40%, #2a2d33 0%, var(--bg) 70%); }
   .serif { font-family: "Noto Serif", Georgia, "Times New Roman", serif; }
   header { position: fixed; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 14px 10px; z-index: 3; background: linear-gradient(var(--bg), rgba(21,23,27,0)); }
-  header .t { flex: 1; min-width: 0; }
-  header .brand { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--gold); }
+  header .t { flex: 1; min-width: 96px; }
+  #weightChip { padding: 8px 12px; font-size: 14px; white-space: nowrap; }
+  header .brand { white-space: nowrap; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
   #name { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   button { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 8px 14px; cursor: pointer; }
   button.gold { background: var(--gold); border-color: var(--gold); color: #1a1508; font-weight: 600; }
@@ -25,11 +26,11 @@
   #empty p { margin: 0; color: var(--muted); max-width: 320px; }
   #empty .gem { width: 74px; height: 74px; }
   #empty button { padding: 13px 26px; font-size: 16px; }
-  nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; display: none; gap: 8px; padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); overflow-x: auto; background: linear-gradient(rgba(21,23,27,0), var(--bg) 45%); }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; display: none; flex-direction: column; align-items: center; gap: 8px; padding: 10px 10px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(rgba(21,23,27,0), var(--bg) 45%); }
   body.loaded nav { display: flex; }
   nav button { flex: 0 0 auto; font-size: 13px; padding: 7px 11px; }
-  nav .sep { flex: 0 0 1px; background: var(--line); margin: 4px 2px; }
-  #dist { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(70px + env(safe-area-inset-bottom)); z-index: 3; background: #1d3550; border: 1px solid #2f7dd8; color: #d9e9fb; padding: 6px 14px; border-radius: 16px; font-size: 14px; display: none; white-space: nowrap; }
+  nav .bar { display: flex; gap: 8px; justify-content: center; flex-wrap: nowrap; }
+  #dist { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(118px + env(safe-area-inset-bottom)); z-index: 3; background: #1d3550; border: 1px solid #2f7dd8; color: #d9e9fb; padding: 6px 14px; border-radius: 16px; font-size: 14px; display: none; white-space: nowrap; }
   body.measuring #dist { display: block; }
   #weightChip { display: none; }
   body.loaded #weightChip { display: inline-block; }
@@ -71,26 +72,30 @@
 <div id="empty">
   <svg class="gem" viewBox="24 32 60 50"><path fill="#C9A45C" d="M40,38 L68,38 L78,50 L54,76 L30,50 Z"/><path fill="#E3C88E" d="M40,38 L48,50 L30,50 Z M68,38 L78,50 L60,50 Z M48,50 L54,38 L60,50 Z"/><path fill="#A8843F" d="M48,50 L60,50 L54,76 Z"/></svg>
   <h1 class="serif">Visionneuse STL</h1>
-  <p>Ouvrez un fichier STL pour le voir en 3D, le mesurer et estimer son poids en or, argent ou platine.</p>
-  <button id="open2" class="gold">Ouvrir un fichier STL</button>
+  <p>Ouvrez un fichier STL, OBJ ou 3MF pour le voir en 3D, le mesurer et estimer son poids en or, argent ou platine.</p>
+  <button id="open2" class="gold">Ouvrir un fichier 3D</button>
   <p style="font-size:13px">Depuis Gmail ou Fichiers : touchez le fichier puis « Ouvrir avec » → Visionneuse STL.</p>
 </div>
 
 <nav>
-  <button data-view="iso" class="sel">3D</button>
-  <button data-view="face">Face</button>
-  <button data-view="dessus">Dessus</button>
-  <button data-view="cote">Côté</button>
-  <span class="sep"></span>
-  <button id="measure">Mesurer</button>
-  <button id="wire">Maillage</button>
-  <button id="shot">Capture</button>
-  <button id="infoBtn" class="gold">Infos</button>
+  <div class="bar">
+    <button data-view="iso" class="sel">3D</button>
+    <button data-view="face">Face</button>
+    <button data-view="dessus">Dessus</button>
+    <button data-view="cote">Côté</button>
+  </div>
+  <div class="bar">
+    <button id="measure">Mesurer</button>
+    <button id="wire">Maillage</button>
+    <button id="shot">Capture</button>
+    <button id="infoBtn" class="gold">Infos</button>
+  </div>
 </nav>
 <div id="dist"></div>
 
 <section id="panel">
   <div class="head"><h2 class="serif">Informations</h2><button id="closePanel">Fermer</button></div>
+  <div class="note" id="panelName" style="margin:0 0 4px;word-break:break-all"></div>
   <div class="lab" id="weightLabel">Poids estimé</div>
   <div class="big serif" id="weight">—</div>
   <div class="row"><span>Matière</span><span><select id="metal"></select></span></div>
@@ -103,12 +108,12 @@
   <div class="hint" id="unitHint"></div>
   <div class="lab">Poids dans chaque matière</div>
   <table id="all"></table>
-  <p class="note">Poids calculé d'après le volume du modèle et la densité de la matière, hors carottes de coulée et pierres. Un STL ne précise pas son unité : millimètre par défaut.</p>
+  <p class="note">Poids calculé d'après le volume du modèle et la densité de la matière, hors carottes de coulée et pierres. Un STL ou un OBJ ne précise pas son unité : millimètre par défaut.</p>
 </section>
 
 <div id="busy"><div></div></div>
 <div id="toast"></div>
-<input type="file" id="file" accept=".stl,model/stl,application/sla,application/octet-stream" hidden>
+<input type="file" id="file" accept=".stl,.obj,.3mf,model/stl,model/obj,model/3mf,application/sla,application/octet-stream" hidden>
 <script src="viewer.js"></script>
 </body>
 </html>

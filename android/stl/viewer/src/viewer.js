@@ -6,6 +6,9 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
+import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
+import { ThreeMFLoader } from 'three/examples/jsm/loaders/3MFLoader.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { measure, MATERIALS, UNITS, grams } from './measure.js';
@@ -66,18 +69,50 @@ function toast(msg, ms = 3200) {
 }
 function busy(on) { $('busy').classList.toggle('on', on); }
 
+// Format reconnu au contenu (un fichier reçu par Gmail n'a pas toujours la bonne extension).
+function formatOf(buffer, name) {
+  const b = new Uint8Array(buffer, 0, Math.min(buffer.byteLength, 512));
+  if (b[0] === 0x50 && b[1] === 0x4b) return '3mf';                          // archive ZIP
+  const ext = (name || '').toLowerCase().split('.').pop();
+  if (ext === 'obj') return 'obj';
+  if (ext === 'stl') return 'stl';
+  const head = new TextDecoder().decode(b);
+  if (/^\s*solid/.test(head)) return 'stl';
+  if (/^(#.*\n|\s)*(v|o|g|mtllib)\s/m.test(head) && !/[\x00-\x08]/.test(head)) return 'obj';
+  return 'stl';
+}
+// Tous les objets du fichier en un seul maillage de triangles (positions seules, repère du monde).
+function flatten(group) {
+  group.updateMatrixWorld(true);
+  const parts = [];
+  group.traverse((o) => {
+    if (!o.isMesh || !o.geometry.getAttribute('position')) return;
+    let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    g = new THREE.BufferGeometry().setAttribute('position', g.getAttribute('position'));
+    g.applyMatrix4(o.matrixWorld); parts.push(g);
+  });
+  return parts.length ? mergeGeometries(parts) : null;
+}
+function parse(buffer, name) {
+  const fmt = formatOf(buffer, name);
+  if (fmt === 'obj') return { geo: flatten(new OBJLoader().parse(new TextDecoder().decode(buffer))), zUp: false, fmt };
+  if (fmt === '3mf') return { geo: flatten(new ThreeMFLoader().parse(buffer)), zUp: false, fmt };
+  return { geo: new STLLoader().parse(buffer), zUp: true, fmt };
+}
+
 function show(buffer, name) {
-  let geo;
-  try { geo = new STLLoader().parse(buffer); } catch (e) { geo = null; }
+  let geo, zUp = true, fmt = 'stl';
+  try { ({ geo, zUp, fmt } = parse(buffer, name)); } catch (e) { geo = null; }
   const pos = geo && geo.getAttribute('position');
-  if (!pos || pos.count < 3) { busy(false); toast('Ce fichier ne contient pas de modèle STL lisible.'); return; }
+  if (!pos || pos.count < 3) { busy(false); toast('Ce fichier ne contient pas de modèle 3D lisible (STL, OBJ ou 3MF).'); return; }
   clearMeasure();
   if (mesh) { scene.remove(mesh); mesh.geometry.dispose(); }
   if (wire) { scene.remove(wire); wire.geometry.dispose(); wire = null; }
   info = measure(pos.array);
-  fileName = name || 'modèle.stl';
-  // Le STL est en Z vers le haut, three.js en Y : on redresse le modèle.
-  geo.rotateX(-Math.PI / 2);
+  fileName = name || `modèle.${fmt}`;
+  // Le STL est en Z vers le haut, three.js en Y : on redresse le modèle. L'OBJ est déjà
+  // en Y vers le haut ; le 3MF est redressé par son lecteur.
+  if (zUp) geo.rotateX(-Math.PI / 2);
   geo.computeBoundingBox();
   const c = geo.boundingBox.getCenter(new THREE.Vector3());
   geo.translate(-c.x, -c.y, -c.z);
@@ -92,7 +127,7 @@ function show(buffer, name) {
   view('iso');
   $('empty').classList.add('off');
   document.body.classList.add('loaded');
-  $('name').textContent = fileName;
+  $('name').textContent = fileName; $('panelName').textContent = fileName;
   renderInfo();
   busy(false);
 }
@@ -106,7 +141,13 @@ async function openUrl(url, name) {
     show(await r.arrayBuffer(), name);
   } catch (e) { busy(false); toast("Impossible de lire ce fichier."); }
 }
-window.stl = { openUrl, openBuffer };
+/** Bouton retour d'Android : vrai si la page a refermé quelque chose (panneau, mesure). */
+function back() {
+  if (document.body.classList.contains('panel')) { document.body.classList.remove('panel'); return true; }
+  if (measuring) { $('measure').click(); return true; }
+  return false;
+}
+window.stl = { openUrl, openBuffer, back };
 
 function pick() {
   if (window.Android && window.Android.pickFile) { window.Android.pickFile(); return; }
@@ -228,7 +269,7 @@ $('shot').onclick = () => {
   renderer.render(scene, camera);
   scene.background = null; dirty = true;
   const data = canvas.toDataURL('image/png');
-  const name = fileName.replace(/\.stl$/i, '') + '.png';
+  const name = fileName.replace(/\.(stl|obj|3mf)$/i, '') + '.png';
   if (window.Android && window.Android.shareImage) window.Android.shareImage(data.split(',')[1], name);
   else { const a = document.createElement('a'); a.href = data; a.download = name; a.click(); }
 };
