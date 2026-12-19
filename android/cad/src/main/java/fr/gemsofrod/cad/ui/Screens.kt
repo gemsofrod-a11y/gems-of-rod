@@ -387,6 +387,7 @@ fun ReportScreen(project: Project, catalog: Catalog, report: Report?, error: Str
                 Check(report.topT >= 1.2, tr("Épaisseur du corps sous la tête"), tr("{0} mm (minimum conseillé 1,20)", fmt(report.topT)))
                 Check(report.prongD >= 0.7, tr("Diamètre des griffes"), tr("{0} mm (minimum conseillé 0,70)", fmt(report.prongD)))
                 report.gemGap?.let { g -> Check(report.gemCollisions == 0, tr("Écart entre pierres"), if (report.gemCollisions == 0) tr("{0} mm au plus serré", fmt(g)) else tr("{0} paire(s) de pierres se touchent ({1} mm)", report.gemCollisions, fmt(g))) }
+                if (report.stones.isNotEmpty()) Check(report.gemCuts.isEmpty(), tr("Pierres et métal"), if (report.gemCuts.isEmpty()) tr("Aucune pierre ne coupe le métal") else report.gemCuts.joinToString("\n") { gemCutText(it) })
                 if (report.seats && report.stones.isNotEmpty()) Check(report.pieces <= 1, tr("Sièges et trous sous les pierres"), if (report.pieces <= 1) tr("Creusés dans le métal (poids et fichier d’impression)") else tr("Le métal se coupe en {0} morceaux une fois les sièges creusés : à revoir", report.pieces))
             }
             if (!Pro.active) LockedPricing(onPro) else Card(tr("Chiffrage indicatif")) {
@@ -532,7 +533,7 @@ fun RenderScreen(project: Project, catalog: Catalog, image: ByteArray?, ambiance
 // ---------------- Export ----------------
 
 @Composable
-fun ExportScreen(project: Project, busy: Boolean, last: String?, shrink: Boolean, sprue: Boolean, onShrink: (Boolean) -> Unit, onSprue: (Boolean) -> Unit, seats: Boolean, onSeats: (Boolean) -> Unit,
+fun ExportScreen(project: Project, busy: Boolean, last: String?, cuts: List<fr.gemsofrod.cad.GemCut>, floating: List<String>, shrink: Boolean, sprue: Boolean, onShrink: (Boolean) -> Unit, onSprue: (Boolean) -> Unit, seats: Boolean, onSeats: (Boolean) -> Unit,
                  onBack: () -> Unit, onMesh: (String) -> Unit, onPdf: () -> Unit, onViews: () -> Unit, locked: Boolean = false) {
     Column(Modifier.fillMaxSize().background(C.bg)) {
         TopBar(tr("Exporter"), project.name, onBack)
@@ -546,6 +547,13 @@ fun ExportScreen(project: Project, busy: Boolean, last: String?, shrink: Boolean
             Text(tr("Voir les vues cotées à l’écran"), color = C.gold2, fontSize = 13.sp, modifier = Modifier.clickable(onClick = onViews).padding(vertical = 6.dp))
             Label(tr("Impression 3D (cire ou résine)"))
             Text(tr("Métal seul, fusionné en un seul solide étanche, en millimètres."), color = C.text2, fontSize = 13.sp)
+            // fichier pour la fonte : signalé avant d'exporter si une pierre coupe le métal ou si une pièce flotte
+            if (cuts.isNotEmpty() || floating.isNotEmpty()) Column(Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.err.copy(alpha = 0.12f)).border(1.dp, C.err.copy(alpha = 0.5f), RoundedCornerShape(12.dp)).padding(12.dp)) {
+                Text(tr("Fichier pas encore propre pour la fonte"), color = C.err, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                cuts.forEach { Text("• " + gemCutText(it), color = C.text, fontSize = 12.5.sp, modifier = Modifier.padding(top = 4.dp)) }
+                if (floating.isNotEmpty()) Text("• " + tr("Pièces flottantes : {0}", floating.joinToString { trName(it) }), color = C.text, fontSize = 12.5.sp, modifier = Modifier.padding(top = 4.dp))
+                Text(tr("Corrigez dans l’atelier (en rouge sur la bague) avant d’envoyer le fichier au fondeur."), color = C.text2, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+            }
             Toggle(tr("Sièges et trous de dégagement sous les pierres"), seats, tr("Le métal est creusé au rondiste de chaque pierre, puis percé dessous (lumière, nettoyage) — compté aussi dans le poids"), onSeats)
             Toggle(tr("Compensation du retrait de fonte"), shrink, tr("+1,5 % sur toutes les cotes (à confirmer avec le fondeur selon l’alliage)"), onShrink)
             Toggle(tr("Ajouter une tige de coulée"), sprue, tr("Sous le corps, Ø 2,5 mm × 8 mm"), onSprue)
@@ -555,7 +563,7 @@ fun ExportScreen(project: Project, busy: Boolean, last: String?, shrink: Boolean
             GoldButton(tr("3MF — imprimantes résine récentes"), enabled = !busy) { onMesh("3mf") }
             Gap(8)
             GoldButton(tr("OBJ — logiciels de modélisation"), enabled = !busy) { onMesh("obj") }
-            if (last != null) Text(last, color = if (last.contains("impossible")) C.err else C.ok, fontSize = 12.5.sp, modifier = Modifier.padding(top = 10.dp))
+            if (last != null) Text(last, color = if (last.contains("impossible") || last.contains("\n")) C.err else C.ok, fontSize = 12.5.sp, modifier = Modifier.padding(top = 10.dp))
             Gap(24)
         }
     }

@@ -214,7 +214,9 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
                     val label = f.format.uppercase()
                     runCatching { if (f.format == "3mf") Exports.objTo3mf(f.bytes, mm?.project?.name ?: tr("Bague")) else f.bytes }
                         .onSuccess { bytes ->
-                            exportMsg = tr("{0} prêt : {1} triangles · {2} cm³", label, f.triangles, fmtFr(f.volume / 1000, 3)); pending = bytes to tr("Fichier {0}", label)
+                            exportMsg = tr("{0} prêt : {1} triangles · {2} cm³", label, f.triangles, fmtFr(f.volume / 1000, 3)) +
+                                (if (f.pieces > 1) "\n" + tr("Attention : le métal est en {0} morceaux", f.pieces) else "") +
+                                f.cuts.joinToString("") { "\n" + tr("Attention : {0}", fr.gemsofrod.cad.ui.gemCutText(it)) }; pending = bytes to tr("Fichier {0}", label)
                             if (mm != null) when (f.format) { "3mf" -> save3mf; "obj" -> saveObj; else -> saveStl }.launch(Exports.safeName(mm.project, f.format))
                         }
                         .onFailure { exportMsg = tr("Export {0} impossible : {1}", label, it.message) }
@@ -371,7 +373,7 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
                     render?.let { val f = Exports.file(ctx, Exports.safeName(m.project, "png")); f.writeBytes(it); Exports.share(ctx, f, "image/png", m.project.name) }
                 }
                 screen == "vues" -> ViewsScreen(m.project, views, onBack = { screen = "atelier" }) { if (!Pro.active) needPro(tr("Les plans PDF")) {} else views?.let { Exports.share(ctx, Exports.sheetPdf(ctx, m.project, catalog, it, neck = state.necklace, ear = state.ear), "application/pdf", m.project.name) } }
-                screen == "export" -> ExportScreen(m.project, exportBusy, exportMsg, shrink, sprue, { shrink = it }, { sprue = it }, m.ring.bool("seats", true), { m.edit(m.ring.with("seats", it)) }, onBack = { screen = "atelier" },
+                screen == "export" -> ExportScreen(m.project, exportBusy, exportMsg, state.gemCuts, state.floating, shrink, sprue, { shrink = it }, { sprue = it }, m.ring.bool("seats", true), { m.edit(m.ring.with("seats", it)) }, onBack = { screen = "atelier" },
                     locked = !Pro.active,
                     onMesh = { format -> if (!Pro.active) needPro(tr("L’export {0} pour l’impression 3D", format.uppercase())) {} else { exportBusy = true; exportMsg = null; engine.load(m.ring, 3, org.json.JSONObject().put("tool", "choisir")); engine.exportMesh(format, shrink, sprue); store.save(m.project.copy(ready = true)); m.project = m.project.copy(ready = true) } },
                     onPdf = { if (!Pro.active) needPro(tr("Les plans PDF")) {} else { exportBusy = true; exportMsg = null; pdfWanted = true; engine.load(m.ring, 3, org.json.JSONObject().put("tool", "choisir")); engine.views() } }, onViews = { open("vues") })
@@ -385,7 +387,7 @@ private fun toast(ctx: Context, msg: String) = Toast.makeText(ctx, msg, Toast.LE
 private fun fmtFr(v: Double, d: Int = 2) = String.format(fr.gemsofrod.cad.I18n.locale, "%.${d}f", v)
 
 // ---- Scènes de démonstration (captures d'écran de la CI : adb shell am start … --es demo <nom>) ----
-private fun demoScreen(d: String) = when (d) { "projets" -> "projets"; "dessin-feuille", "dessin-formes", "dessin-points" -> "dessin"; "rapport", "rendu", "vues", "export", "pro", "tarifs" -> d; "gratuit-pro" -> "pro"; "gratuit-rapport" -> "rapport"; "gratuit-rendu" -> "rendu"; "dessin-metal-rendu" -> "rendu"; "gratuit-export" -> "export"; "gratuit-projets" -> "projets"; "collier-rapport" -> "rapport"; "collier-rendu" -> "rendu"; "oreille-rapport" -> "rapport"; "oreille-rendu" -> "rendu"; else -> "atelier" }
+private fun demoScreen(d: String) = when (d) { "projets" -> "projets"; "dessin-feuille", "dessin-formes", "dessin-points" -> "dessin"; "rapport", "rendu", "vues", "export", "pro", "tarifs" -> d; "gratuit-pro" -> "pro"; "gratuit-rapport" -> "rapport"; "gratuit-rendu" -> "rendu"; "dessin-metal-rendu" -> "rendu"; "gratuit-export" -> "export"; "gratuit-projets" -> "projets"; "collier-rapport" -> "rapport"; "collier-rendu" -> "rendu"; "oreille-rapport" -> "rapport"; "oreille-rendu" -> "rendu"; "metal-coupe-export" -> "export"; else -> "atelier" }
 private fun demoProject(d: String): Project {
     val t = Ring.TEMPLATES.associate { it.first to it.third }
     val ring = when (d) {
@@ -458,6 +460,10 @@ private fun demoProject(d: String): Project {
         "libre-composition" -> Ring.free().with("metal", "rose").with("shankStyle", "droit").with("topW", 2.0).withElements(listOf(
             Ring.element("lotus", 0.0, tr("Lotus")), Ring.element("ginkgo", 0.55, tr("Ginkgo")).put("rot", -10), Ring.element("ginkgo", -0.55, tr("Ginkgo 2")).put("rot", 190),
             Ring.element("libellule", 1.05, tr("Libellule")).put("rot", 20), Ring.element("quatre-feuilles", -1.05, tr("Trèfle"))))
+        // cas signalé par Sébastien (19/12/2026) : marquise en chaton ajouté posée trop bas, la pierre tranche le corps —
+        // alerte en rouge dans l'atelier et avant l'export (« Fichier pas encore propre pour la fonte »)
+        "metal-coupe", "metal-coupe-export" -> Ring.free().with("shankStyle", "effile").withSides(listOf(Ring.side(0.0, 10.0, tr("Chaton 2")).put("cut", "marquise").put("off", org.json.JSONArray(listOf(0, -2, 0)))))
+            .withElements(listOf(Ring.element("fleur", 0.75, tr("Fleur")), Ring.element("feuille", -0.75, tr("Feuille")).put("rot", 200)))
         // cas signalé par Sébastien : marquise rubis en chaton ajouté, une griffe manquait d'un côté
         "marquise" -> Ring.free().with("shankStyle", "droit").withSides(listOf(Ring.side(0.0, 5.0, tr("Chaton 2")).put("gem", "rubis").put("cut", "marquise").put("prongs", 4)))
         // métal choisi partie par partie, feuille retournée en miroir
@@ -529,7 +535,7 @@ private fun demoProject(d: String): Project {
     }
     val name = when { d.startsWith("oreille") -> tr("Oreille constellation"); d.startsWith("collier-libre") || d == "collier-deplacer" || d == "collier-pont" -> tr("Collier Bohème"); d.startsWith("collier") -> tr("Collier Chapelet"); d.startsWith("chevaliere") || d.startsWith("gravure") || d == "epaisseurs" || d == "image-gravee" || d == "pave-plateau" -> tr("Chevalière Monogramme"); d.startsWith("libre") -> tr("Jardin d’or"); d == "marquise" || d == "metaux" -> tr("Création libre"); else -> tr("Halo Céleste") }
     return Project(name = name, client = if (d.startsWith("chevaliere") || d.startsWith("gravure")) tr("M. R.") else tr("Mme L."), ring = ring, stage = when (d) {
-        "chaton", "couronne", "interactions", "selection", "chevaliere-plateau", "tulipe" -> 1; "corps", "courbure", "libre", "libre-catalogue", "libre-motif", "chaton-ajoute", "chaton-railbas", "marquise", "metaux", "chevaliere-corps", "epaisseurs", "pendentif", "belieres", "tresse", "dessin", "dessin-metal", "dessin-metal-rendu", "boucle", "cadre-coeur", "collier-festons", "collier-libre", "collier-deplacer", "collier-pont", "oreille-bijoux", "oreille-industriel", "oreille-anneaux", "oreille-libre", "oreille-chaines", "oreille-cascade", "oreille-manchette", "oreille-creation", "oreille-chaines-libres", "oreille-deplacer" -> 2; "collier", "collier-perles", "collier-nombre", "oreille", "oreille-percer" -> 1; else -> 3 })
+        "chaton", "couronne", "interactions", "selection", "chevaliere-plateau", "tulipe" -> 1; "corps", "courbure", "libre", "libre-catalogue", "libre-motif", "chaton-ajoute", "chaton-railbas", "marquise", "metaux", "chevaliere-corps", "epaisseurs", "pendentif", "belieres", "tresse", "dessin", "dessin-metal", "dessin-metal-rendu", "boucle", "cadre-coeur", "collier-festons", "collier-libre", "collier-deplacer", "collier-pont", "oreille-bijoux", "oreille-industriel", "oreille-anneaux", "oreille-libre", "oreille-chaines", "oreille-cascade", "oreille-manchette", "oreille-creation", "oreille-chaines-libres", "oreille-deplacer", "metal-coupe" -> 2; "collier", "collier-perles", "collier-nombre", "oreille", "oreille-percer" -> 1; else -> 3 })
 }
 private fun demoSetup(m: EditorModel, d: String) {
     when (d) {

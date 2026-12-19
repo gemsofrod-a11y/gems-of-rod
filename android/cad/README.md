@@ -129,6 +129,10 @@ projets restent dans le téléphone (`filesDir/projets`).
   ponts de chaîne entre deux points (`type: 'pont'`, `a`/`b`, courbure `drop`, pièces posées dessus par `on`/`t`,
   points choisis en touchant le buste : `anchorAt`) et collier libre (`mode: 'libre'`). Maillons, boucles et anneaux en `InstancedMesh`. Accroches contrôlées pièce par pièce
   (`assembly()`), poids et nomenclature de montage (`report()`). Tests : `scripts/test-necklace.mjs`.
+- `fab.js` — sièges sous les pierres (19/12/2026 : forme exacte de la pierre sous le rondiste, trou de dégagement limité au
+  chaton de la pierre et gardé seulement s'il ne détache rien) et alerte « pierre qui coupe le métal » (`gemIntrusions` +
+  `confirmCuts` : pierre qui tranche une autre pièce ou n'y laisse pas 0,3 mm de métal), affichée dans l'atelier, le
+  rapport et l'export. Captures : `metal-coupe`, `metal-coupe-export`.
 - `ear.js` + `piercing.js` — oreille composée (13/12/2026, demande de Sébastien : « un support oreille avec plusieurs
   trous ») : oreille de présentation modélisée en 3D (face avant, face arrière, épaisseur réelle 2,6 à 5,6 mm, rebord
   arrondi en demi-jonc ; `earAt(x, y)` → avant, arrière, distance au bord, sur une grille de 0,2 mm), 16 trous de la

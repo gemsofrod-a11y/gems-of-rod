@@ -8,7 +8,7 @@ import Module from 'manifold-3d';
 import { buildRing, makeView, checkLinks, DEFAULT, METALS, geometryOf, prongPlan, rotQ } from './ring.js';
 import { setCSG } from './motifs.js';
 import { isEngraving, free } from './engrave.js';
-import { gemSeats, gemGaps, seatCutters, thicknessOf, thicknessColor } from './fab.js';
+import { gemSeats, gemGaps, cutSeats, gemIntrusions, confirmCuts, intrusionExempt, thicknessOf, thicknessColor } from './fab.js';
 import { gemById } from './gems.js';
 import { cutById } from './cuts.js';
 
@@ -80,10 +80,12 @@ function rebuild({ check = true } = {}) {
     // pierres qui se touchent ou se chevauchent (moins de 0,08 mm) : en rouge, comme une pièce flottante
     const seats = gemSeats(ring.parts), gaps = gemGaps(seats);
     gaps.pairs.forEach(([i, j]) => { seats[i].part.mesh.material = v.mats.float; seats[j].part.mesh.material = v.mats.float; });
+    let cuts = []; try { cuts = gemCutsOf(L); } catch (e) { /* contrôle indisponible : rien signalé */ }
+    cuts.forEach(f => { f.part.mesh.material = v.mats.float; });
     const thick = view.thickness && manifold ? thicknessOverlay() : null;
     dirty = true;
     send('onState', { ...state, checking: false, total: L.total, floating: [...new Set(L.floating.map(p => p.name))], floatingCount: L.floating.length,
-      gemGap: gaps.min, gemCollisions: gaps.pairs.length, thickness: thick });
+      gemGap: gaps.min, gemCollisions: gaps.pairs.length, gemCuts: cutsJson(cuts), thickness: thick });
   }, 450); }
 }
 // ---------- Réactivité (01/12/2026) ----------
@@ -407,6 +409,15 @@ function thicknessOverlay() {
     return { min: sorted[Math.floor(sorted.length * 0.005)] ?? null, thinShare: sorted.length ? thin / sorted.length : 0, limit: min };
   } catch (e) { return null; }
 }
+// Pierres qui coupent le métal d'une autre pièce (19/12/2026, retour de Sébastien : STL « pas fermé » sous la pierre) :
+// repérées sur les maillages, puis confirmées par la fusion quand la pierre traverse (corps vraiment tranché ?).
+function gemCutsOf(L) {
+  const P = ring.parts.filter(p => p.kind !== 'calque');
+  let found = gemIntrusions(P, p => L.W[P.indexOf(p)], 0.3, intrusionExempt(cfg));
+  if (manifold && found.some(f => f.left === 0)) found = confirmCuts(manifold, found, ps => metalSolid({ only: ps }));
+  return found;
+}
+const cutsJson = list => list.map(f => ({ gem: f.gem, into: f.into, left: +f.left.toFixed(2) }));
 function metalSolid({ shrink = 0, sprue = false, only = null, seats = false } = {}) {
   const { Manifold, Mesh } = manifold, list = [];
   const add = geo => {
@@ -420,7 +431,8 @@ function metalSolid({ shrink = 0, sprue = false, only = null, seats = false } = 
   }
   // chaque solide intermédiaire est libéré (mémoire WASM) ; l'appelant libère le résultat
   let u = Manifold.union(list); free(...list);
-  if (seats) { const c = seatCutters(manifold, gemSeats(ring.parts)); if (c) { const v = u.subtract(c); free(u, c); u = v; } }   // sièges et trous de dégagement sous les pierres
+  // sièges sous les pierres ; le trou de dégagement d'une pierre de chaton ne creuse que son chaton (jamais le corps)
+  if (seats) { const src = only || ring.parts.filter(q => !(ring.necklace || ring.ear) || q.cast); u = cutSeats(manifold, u, gemSeats(ring.parts), pred => { const ps = src.filter(q => q.kind === 'metal' && pred(q.tag)); return ps.length ? metalSolid({ only: ps }) : null; }); }
   if (shrink) { const v = u.scale([1 + shrink, 1 + shrink, 1 + shrink]); free(u); u = v; }
   return u;
 }
@@ -550,7 +562,8 @@ window.cad = {
       const grams = metals.reduce((a, b) => a + b.grams, 0);
       const stones = {}; ring.parts.filter(p => p.kind === 'gem').forEach(p => { const k = p.name; stones[k] = (stones[k] || 0) + 1; });
       const gg = gemGaps(gemSeats(ring.parts)); let pieces = 1; try { const parts = u.decompose(); pieces = parts.length; free(...parts); } catch (e) { /* ancienne version */ }
-      send('onReport', { gemGap: gg.min, gemCollisions: gg.pairs.length, pieces, seats: cfg.seats !== false, volume: vol, grams, density: m.density, metal: metals.length > 1 ? metals.map(x => x.label).join(' + ') : (METALS[keys[0]] || m).label, metals, watertight: true, triangles: u.numTri(),
+      let cuts = []; try { cuts = ring.ear ? [] : gemCutsOf(L.W ? L : checkLinks(ring.parts)); } catch (e) { /* contrôle indisponible */ }
+      send('onReport', { gemGap: gg.min, gemCollisions: gg.pairs.length, gemCuts: cutsJson(cuts), pieces, seats: cfg.seats !== false, volume: vol, grams, density: m.density, metal: metals.length > 1 ? metals.map(x => x.label).join(' + ') : (METALS[keys[0]] || m).label, metals, watertight: true, triangles: u.numTri(),
         parts: L.total, floating: [...new Set(L.floating.map(p => p.name))], stones: ring.stones, topT: cfg.topT + (cfg.thick || 0), prongD: 2 * ((cfg.head?.prongR || 0.36) + (cfg.thick || 0) / 2), ...(ring.ear ? { ear: ring.report() } : {}) });
       free(u);
     } catch (e) { send('onError', 'rapport : ' + e); }
@@ -570,8 +583,12 @@ window.cad = {
       if (ring.necklace && !ring.parts.some(p => p.cast)) { send('onError', 'export : ce collier n’a pas de pièce à couler (chaînes, clous et perles s’achètent montés) — ajoutez un cabochon serti ou une breloque'); return; }
       const o = JSON.parse(json || '{}'), u = metalSolid({ shrink: o.shrink ? 0.015 : 0, sprue: !!o.sprue, seats: cfg.seats !== false }), format = o.format || 'stl';
       // STL binaire, ou OBJ (texte) : l'app en fait aussi le 3MF (archive zip) attendu par les imprimantes résine récentes
-      if (format === 'stl') send('onFile', { kind: 'stl', format, data: b64(solidToStl(u)), triangles: u.numTri(), volume: u.volume() });
-      else send('onFile', { kind: 'mesh', format, data: b64(solidToObj(u)), triangles: u.numTri(), volume: u.volume() });
+      // fichier de fonte : morceaux du métal et pierres qui le coupent, rappelés à l'export (jamais un fichier « propre » en silence)
+      let pieces = 1; try { const ps = u.decompose(); pieces = ps.filter(x => x.volume() > 0.01).length; free(...ps); } catch (e) { /* ancienne version */ }
+      let cuts = []; try { if (!ring.necklace && !ring.ear) cuts = gemCutsOf(checkLinks(ring.parts)); } catch (e) { /* contrôle indisponible */ }
+      const extra = { pieces, gemCuts: cutsJson(cuts) };
+      if (format === 'stl') send('onFile', { kind: 'stl', format, data: b64(solidToStl(u)), triangles: u.numTri(), volume: u.volume(), ...extra });
+      else send('onFile', { kind: 'mesh', format, data: b64(solidToObj(u)), triangles: u.numTri(), volume: u.volume(), ...extra });
       free(u);
     }
     catch (e) { send('onError', 'export : ' + e); }

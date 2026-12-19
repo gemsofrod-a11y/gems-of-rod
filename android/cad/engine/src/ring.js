@@ -401,7 +401,16 @@ export function buildRing(cfg0, mats) {
       const zS = bendS * Math.sin(th) * (1 + Math.cos(th)) / 1.299;
       const p = { a, b, dx: G.off.x * w, dy: G.off.y * w, z: G.off.z * w + zS, r: G.rin + b };
       if (style === 'vague') p.z += 0.9 * Math.sin(6 * th) * (1 - smooth(1 - at / 0.6));
-      if (style === 'cathedrale') p.r += smooth(1 - at / 0.75) * (G.railY - G.rin - b);
+      if (style === 'cathedrale') {
+        p.r += smooth(1 - at / 0.75) * (G.railY - G.rin - b);
+        // sous la pierre, l'arche reste à 0,3 mm sous le pavillon (19/12/2026) : avant, elle passait à travers la colette
+        // et le siège tranchait le corps dans le fichier de fonte ; creux arrondi sous la colette, pas en V
+        const hw = Math.min(G.S.w, G.S.L) / 2, sa = Math.sin(at), e = 0.9, den = Math.cos(at) - G.pd * (Math.sqrt(sa * sa + e * e) - e) / hw, Yc = G.headY - G.pd - 0.3 - G.off.y * w;
+        if (den > 1e-3) {                                 // minimum adouci (1,2 mm) : pas de cassure là où la limite prend le relais
+          const cap = Yc / den - b, k = 1.2, m = Math.min(p.r, cap);
+          p.r = Math.max(G.rin + b, m - k * Math.log(Math.exp(-(p.r - m) / k) + Math.exp(-(cap - m) / k)));
+        }
+      }
       if (style === 'fendu') { const k = 1 - smooth(at / 1.25); p.r += smooth(1 - at / 0.6) * (G.railY - G.rin - b); p.z += sgn * k * G.outline.reduce((m, q) => Math.max(m, Math.abs(q.z)), 0) * 0.82; }
       if (style === 'torsade') { const A = 0.5, ph = 7 * th; p.z += sgn * A * Math.cos(ph); p.r += sgn * A * 0.7 * Math.sin(ph); }
       if (style === 'double') p.z += sgn * Math.min(1.3, G.lowR * 0.9);
@@ -606,7 +615,7 @@ export function buildRing(cfg0, mats) {
     };
     switch (drawn && B.type === 'v' ? 'anneau' : (B.type || 'anneau')) {
       case 'double': {                                   // anneau de jonction à plat + bélière en travers, soudés
-        const rj = Math.max(1.1, R * 0.55), cj = A.z - rj * 0.55;
+        const rj = Math.max(1.1, R * 0.55), cj = A.z - rj + Math.min(rj * 0.45, rb * 1.2);   // soudé au cadre sans entrer dans la pierre
         bail(new THREE.Mesh(new THREE.TorusGeometry(rj, rb * 0.85, 14, 40).rotateX(Math.PI / 2).translate(0, A.y - G.off.y, cj - G.off.z), metal), 'Anneau de jonction');
         bail(torusX(R, rb, cj - rj - R + rb * 0.6));
         break;
@@ -632,7 +641,8 @@ export function buildRing(cfg0, mats) {
         const zArm = A.z + Math.min(2.2, 0.9 + R * 0.35), apex = new THREE.Vector3(G.off.x, A.y, A.z - gap - 0.4);
         for (const sgn of [-1, 1]) {
           const cand = ring0.filter(p => Math.sign(p.x - G.off.x) === sgn); if (!cand.length) continue;
-          const foot = cand.reduce((b, p) => Math.abs(p.z - zArm) < Math.abs(b.z - zArm) ? p : b, cand[0]);
+          let foot = cand.reduce((b, p) => Math.abs(p.z - zArm) < Math.abs(b.z - zArm) ? p : b, cand[0]);
+          if (G.bezel) { const d = foot.clone().sub(new THREE.Vector3(G.off.x, A.y, G.off.z)), n = d.length() || 1; foot = foot.clone().addScaledVector(d, (G.e * 0.5 + Math.max(0.4, rb * 0.75) * 0.6) / n); }   // serti clos : bras sur la paroi, pas sur la pierre
           bail(rod(L(foot), L(apex), Math.max(0.4, rb * 0.75), metal), 'Bras de la bélière');
         }
         bail(torusX(R, rb, apex.z - R + rb * 0.4));

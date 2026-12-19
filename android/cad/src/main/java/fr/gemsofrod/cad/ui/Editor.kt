@@ -517,14 +517,23 @@ private fun Stepper(stage: Int, names: List<String>, onStage: (Int) -> Unit) {
     }
 }
 
+/** « Chaton 2 coupe le corps » / « ne laisse que 0,12 mm de métal sous elle » + quoi faire. */
+fun gemCutText(c: fr.gemsofrod.cad.GemCut) =
+    if (c.left <= 0.0) tr("{0} coupe le métal de « {1} » : remontez ou déplacez la pierre", c.gem, c.into)
+    else tr("{0} ne laisse que {1} mm de métal dans « {2} » : remontez ou déplacez la pierre", c.gem, fmt(c.left), c.into)
+
 @Composable
 private fun LinkChip(s: EngineState, modifier: Modifier) {
-    val bad = s.floating.isNotEmpty()
+    val cut = s.gemCuts.firstOrNull()
+    val bad = s.floating.isNotEmpty() || cut != null
     Row(modifier.clip(RoundedCornerShape(50)).background(C.panel.copy(alpha = 0.92f)).border(1.dp, if (bad) Color(0xFF7A2A24) else Color(0xFF2E5B45), RoundedCornerShape(50)).padding(horizontal = 11.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Icon(if (bad) Icons.Filled.Warning else Icons.Filled.Link, null, tint = if (bad) C.err else C.ok, modifier = Modifier.size(15.dp))
         Text(
-            when { s.checking -> tr("  Contrôle des liaisons…"); bad -> "  ${s.floating.size} ${if (s.floating.size > 1) tr("pièces flottantes") else tr("pièce flottante")} : ${s.floating.joinToString(", ") { trName(it) }}"; s.parts > 1 -> tr("  {0} pièces · toutes reliées", s.parts); else -> tr("  {0} pièce", s.parts) },
+            when { s.checking -> tr("  Contrôle des liaisons…"); s.floating.isNotEmpty() -> "  ${s.floating.size} ${if (s.floating.size > 1) tr("pièces flottantes") else tr("pièce flottante")} : ${s.floating.joinToString(", ") { trName(it) }}"
+                // pierre qui coupe le métal (en rouge) : le fichier de fonte serait entamé
+                cut != null -> "  " + gemCutText(cut) + if (s.gemCuts.size > 1) " " + tr("(+{0})", s.gemCuts.size - 1) else ""
+                s.parts > 1 -> tr("  {0} pièces · toutes reliées", s.parts); else -> tr("  {0} pièce", s.parts) },
             color = if (bad) C.err else C.ok, fontSize = 11.5.sp, maxLines = 2,
         )
     }
