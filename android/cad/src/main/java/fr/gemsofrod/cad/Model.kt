@@ -174,6 +174,17 @@ object RingSizes {
     fun usLabel(fr: Double): String { val u = us(fr); return if (u % 1.0 == 0.0) u.toInt().toString() else u.toString().replace('.', ',') }
 }
 
+/**
+ * Écrit un fichier d'un seul coup (audit du 19/12/2026) : le texte part d'abord dans un fichier temporaire, qui remplace
+ * l'ancien seulement une fois complet. Avant, une app fermée pendant l'écriture laissait un projet tronqué, illisible,
+ * qui disparaissait de la liste sans prévenir (et la bibliothèque entière était effacée au prochain ajout).
+ */
+fun writeAtomically(f: File, text: String) {
+    val tmp = File(f.parentFile, f.name + ".tmp")
+    tmp.writeText(text)
+    if (!tmp.renameTo(f)) { f.delete(); if (!tmp.renameTo(f)) { f.writeText(text); tmp.delete() } }
+}
+
 /** Projet enregistré sur le téléphone (filesDir/projets/<id>.json + vignette <id>.png). */
 data class Project(
     val id: String = UUID.randomUUID().toString(),
@@ -201,7 +212,7 @@ class ProjectStore(private val dir: File) {
     fun list(): List<Project> = dir.listFiles { f -> f.extension == "json" }.orEmpty()
         .mapNotNull { f -> runCatching { Project.fromJson(JSONObject(f.readText())) }.getOrNull() }
         .sortedByDescending { it.updatedAt }
-    fun save(p: Project) { File(dir, "${p.id}.json").writeText(p.toJson().toString()) }
+    fun save(p: Project) { writeAtomically(File(dir, "${p.id}.json"), p.toJson().toString()) }
     fun delete(p: Project) { File(dir, "${p.id}.json").delete(); thumb(p).delete() }
     fun thumb(p: Project) = File(dir, "${p.id}.png")
 }

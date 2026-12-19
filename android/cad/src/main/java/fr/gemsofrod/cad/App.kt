@@ -30,6 +30,9 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
 import fr.gemsofrod.cad.ui.C
+import fr.gemsofrod.cad.ui.earChains
+import fr.gemsofrod.cad.ui.withEarChain
+import fr.gemsofrod.cad.ui.withEarChains
 import fr.gemsofrod.cad.ui.EditorModel
 import fr.gemsofrod.cad.ui.EditorOverlay
 import fr.gemsofrod.cad.ui.DrawScreen
@@ -211,7 +214,9 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
                     val label = f.format.uppercase()
                     runCatching { if (f.format == "3mf") Exports.objTo3mf(f.bytes, mm?.project?.name ?: tr("Bague")) else f.bytes }
                         .onSuccess { bytes ->
-                            exportMsg = tr("{0} prêt : {1} triangles · {2} cm³", label, f.triangles, fmtFr(f.volume / 1000, 3)); pending = bytes to tr("Fichier {0}", label)
+                            exportMsg = tr("{0} prêt : {1} triangles · {2} cm³", label, f.triangles, fmtFr(f.volume / 1000, 3)) +
+                                (if (f.pieces > 1) "\n" + tr("Attention : le métal est en {0} morceaux", f.pieces) else "") +
+                                f.cuts.joinToString("") { "\n" + tr("Attention : {0}", fr.gemsofrod.cad.ui.gemCutText(it)) }; pending = bytes to tr("Fichier {0}", label)
                             if (mm != null) when (f.format) { "3mf" -> save3mf; "obj" -> saveObj; else -> saveStl }.launch(Exports.safeName(mm.project, f.format))
                         }
                         .onFailure { exportMsg = tr("Export {0} impossible : {1}", label, it.message) }
@@ -282,12 +287,28 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
                     // oreille : « ear:<gem|cut>:<trou>.<chemin dans le bijou> » (pierre ou taille d'un bijou, ou d'un élément de création libre)
                     val kind = picker!!.removePrefix("ear:").substringBefore(':'); val path = picker!!.substringAfter("ear:").substringAfter(':')
                     val at = path.substringBefore('.'); val keys = path.substringAfter('.').split('.')
+                    val listKind = if (kind == "motif") "breloque" else kind
+                    if (at == fr.gemsofrod.cad.ui.CHAINS) {
+                        // chaîne posée : « ear:<bead|gem|cut|motif>:#chaines.<n°>.<clé> » ou « …<n°>.items.<k>.<clé> » (élément sur la chaîne)
+                        val i = keys.first().toInt(); val sub = keys.drop(1)
+                        fun nodeC(o: org.json.JSONObject?): Any? = sub.dropLast(1).fold(o as Any?) { c, k -> when (c) { is org.json.JSONObject -> c.opt(k); is org.json.JSONArray -> k.toIntOrNull()?.let { c.opt(it) }; else -> null } }
+                        val chain = m.ring.earChains().getOrNull(i)
+                        val cur = (nodeC(chain) as? org.json.JSONObject)?.optString(sub.last(), "") ?: ""
+                        val done: (String) -> Unit = { id ->
+                            val c = org.json.JSONObject(chain?.toString() ?: "{}"); (nodeC(c) as? org.json.JSONObject)?.put(sub.last(), id)
+                            m.edit(m.ring.withEarChains(m.ring.earChains().mapIndexed { k, x -> if (k == i) c else x })); picker = null }
+                        if (kind == "bead") fr.gemsofrod.cad.ui.BeadPickerScreen(catalog, cur, onBack = { picker = null }, onPick = done)
+                        else PickerScreen(listKind, catalog, cur, onBack = { picker = null }, onPick = done)
+                    } else {
                     val jewel = m.ring.earHoles().firstOrNull { it.optString("at") == at }
                     fun node(o: org.json.JSONObject?): Any? = keys.dropLast(1).fold(o as Any?) { c, k -> when (c) { is org.json.JSONObject -> c.opt(k); is org.json.JSONArray -> k.toIntOrNull()?.let { c.opt(it) }; else -> null } }
                     val cur = (node(jewel) as? org.json.JSONObject)?.optString(keys.last(), "") ?: ""
-                    PickerScreen(kind, catalog, cur, onBack = { picker = null }) { id ->
+                    val put: (String) -> Unit = { id ->
                         val j = org.json.JSONObject(jewel?.toString() ?: "{}"); (node(j) as? org.json.JSONObject)?.put(keys.last(), id)
                         m.edit(m.ring.withEarHoles(m.ring.earHoles().map { if (it.optString("at") == at) j else it })); picker = null
+                    }
+                    if (kind == "bead") fr.gemsofrod.cad.ui.BeadPickerScreen(catalog, cur, onBack = { picker = null }, onPick = put)
+                    else PickerScreen(listKind, catalog, cur, onBack = { picker = null }, onPick = put)
                     }
                 }
                 (picker == "motif" || picker == "pierre") && m != null -> PickerScreen(picker!!, catalog, "", onBack = { picker = null }) { id -> addMotif(m, catalog, id); picker = null }
@@ -352,7 +373,7 @@ fun StudioCaoApp(engine: Engine, store: ProjectStore, catalog: Catalog, demo: St
                     render?.let { val f = Exports.file(ctx, Exports.safeName(m.project, "png")); f.writeBytes(it); Exports.share(ctx, f, "image/png", m.project.name) }
                 }
                 screen == "vues" -> ViewsScreen(m.project, views, onBack = { screen = "atelier" }) { if (!Pro.active) needPro(tr("Les plans PDF")) {} else views?.let { Exports.share(ctx, Exports.sheetPdf(ctx, m.project, catalog, it, neck = state.necklace, ear = state.ear), "application/pdf", m.project.name) } }
-                screen == "export" -> ExportScreen(m.project, exportBusy, exportMsg, shrink, sprue, { shrink = it }, { sprue = it }, m.ring.bool("seats", true), { m.edit(m.ring.with("seats", it)) }, onBack = { screen = "atelier" },
+                screen == "export" -> ExportScreen(m.project, exportBusy, exportMsg, state.gemCuts, state.floating, shrink, sprue, { shrink = it }, { sprue = it }, m.ring.bool("seats", true), { m.edit(m.ring.with("seats", it)) }, onBack = { screen = "atelier" },
                     locked = !Pro.active,
                     onMesh = { format -> if (!Pro.active) needPro(tr("L’export {0} pour l’impression 3D", format.uppercase())) {} else { exportBusy = true; exportMsg = null; engine.load(m.ring, 3, org.json.JSONObject().put("tool", "choisir")); engine.exportMesh(format, shrink, sprue); store.save(m.project.copy(ready = true)); m.project = m.project.copy(ready = true) } },
                     onPdf = { if (!Pro.active) needPro(tr("Les plans PDF")) {} else { exportBusy = true; exportMsg = null; pdfWanted = true; engine.load(m.ring, 3, org.json.JSONObject().put("tool", "choisir")); engine.views() } }, onViews = { open("vues") })
@@ -366,7 +387,7 @@ private fun toast(ctx: Context, msg: String) = Toast.makeText(ctx, msg, Toast.LE
 private fun fmtFr(v: Double, d: Int = 2) = String.format(fr.gemsofrod.cad.I18n.locale, "%.${d}f", v)
 
 // ---- Scènes de démonstration (captures d'écran de la CI : adb shell am start … --es demo <nom>) ----
-private fun demoScreen(d: String) = when (d) { "projets" -> "projets"; "dessin-feuille", "dessin-formes", "dessin-points" -> "dessin"; "rapport", "rendu", "vues", "export", "pro", "tarifs" -> d; "gratuit-pro" -> "pro"; "gratuit-rapport" -> "rapport"; "gratuit-rendu" -> "rendu"; "dessin-metal-rendu" -> "rendu"; "gratuit-export" -> "export"; "gratuit-projets" -> "projets"; "collier-rapport" -> "rapport"; "collier-rendu" -> "rendu"; "oreille-rapport" -> "rapport"; "oreille-rendu" -> "rendu"; else -> "atelier" }
+private fun demoScreen(d: String) = when (d) { "projets" -> "projets"; "dessin-feuille", "dessin-formes", "dessin-points" -> "dessin"; "rapport", "rendu", "vues", "export", "pro", "tarifs" -> d; "gratuit-pro" -> "pro"; "gratuit-rapport" -> "rapport"; "gratuit-rendu" -> "rendu"; "dessin-metal-rendu" -> "rendu"; "gratuit-export" -> "export"; "gratuit-projets" -> "projets"; "collier-rapport" -> "rapport"; "collier-rendu" -> "rendu"; "oreille-rapport" -> "rapport"; "oreille-rendu" -> "rendu"; "metal-coupe-export" -> "export"; else -> "atelier" }
 private fun demoProject(d: String): Project {
     val t = Ring.TEMPLATES.associate { it.first to it.third }
     val ring = when (d) {
@@ -439,6 +460,10 @@ private fun demoProject(d: String): Project {
         "libre-composition" -> Ring.free().with("metal", "rose").with("shankStyle", "droit").with("topW", 2.0).withElements(listOf(
             Ring.element("lotus", 0.0, tr("Lotus")), Ring.element("ginkgo", 0.55, tr("Ginkgo")).put("rot", -10), Ring.element("ginkgo", -0.55, tr("Ginkgo 2")).put("rot", 190),
             Ring.element("libellule", 1.05, tr("Libellule")).put("rot", 20), Ring.element("quatre-feuilles", -1.05, tr("Trèfle"))))
+        // cas signalé par Sébastien (19/12/2026) : marquise en chaton ajouté posée trop bas, la pierre tranche le corps —
+        // alerte en rouge dans l'atelier et avant l'export (« Fichier pas encore propre pour la fonte »)
+        "metal-coupe", "metal-coupe-export" -> Ring.free().with("shankStyle", "effile").withSides(listOf(Ring.side(0.0, 10.0, tr("Chaton 2")).put("cut", "marquise").put("off", org.json.JSONArray(listOf(0, -2, 0)))))
+            .withElements(listOf(Ring.element("fleur", 0.75, tr("Fleur")), Ring.element("feuille", -0.75, tr("Feuille")).put("rot", 200)))
         // cas signalé par Sébastien : marquise rubis en chaton ajouté, une griffe manquait d'un côté
         "marquise" -> Ring.free().with("shankStyle", "droit").withSides(listOf(Ring.side(0.0, 5.0, tr("Chaton 2")).put("gem", "rubis").put("cut", "marquise").put("prongs", 4)))
         // métal choisi partie par partie, feuille retournée en miroir
@@ -485,11 +510,32 @@ private fun demoProject(d: String): Project {
             {"kind":"pierre","gem":"saphir","cut":"poire","size":3,"x":0,"y":0,"rot":0},{"kind":"bille","size":1.4,"x":-2.5,"y":-3,"rot":0},
             {"kind":"pierre","gem":"diamant","cut":"rond","size":1.8,"x":-4,"y":-6,"rot":0},{"kind":"bille","size":1.2,"x":2,"y":-4,"rot":0}]}""")))
         "oreille-dessous" -> Ring.ear().withEar("see", true)
+        // oreille libre (19/12/2026) : trous percés où l'on veut, bijou composé élément par élément, chaînes tendues comme le collier libre
+        "oreille-percer", "oreille-creation", "oreille-chaines-libres", "oreille-deplacer" -> Ring.ear().withEarHoles(listOf(
+            org.json.JSONObject("""{"at":"p1","p":[3,14],"type":"puce","gem":"saphir","cut":"rond","size":2.4,"set":"clos","back":"papillon"}"""),
+            org.json.JSONObject("""{"at":"p2","p":[-2,-6],"type":"libre","back":"disque","rot":0,"els":[
+            {"kind":"pierre","gem":"emeraude","cut":"poire","size":3.2,"x":0,"y":0,"rot":0},{"kind":"perle","bead":"perle","size":2.4,"x":3.2,"y":1.5,"rot":0},
+            {"kind":"motif","motif":"feuille","size":4,"x":-3.4,"y":1.2,"rot":30},{"kind":"barrette","len":6,"size":1.1,"n":3,"gem":"diamant","x":0,"y":-3.8,"rot":90},
+            {"kind":"bille","size":1.4,"x":2.6,"y":-2.4,"rot":0},{"kind":"pampille","size":1.6,"len":8,"x":-2.4,"y":-2.8,"rot":0}]}"""),
+            org.json.JSONObject("""{"at":"lobe1","type":"puce","gem":"diamant","cut":"rond","size":3,"set":"griffes","back":"papillon"}""")))
+            .withEarChains(if (d == "oreille-percer") emptyList() else listOf(
+                org.json.JSONObject("""{"a":{"hole":"lobe1"},"b":{"hole":"p1"},"chain":"fine","drop":5,"items":[{"kind":"perle","t":0.3,"gem":"perle","size":2.4},{"kind":"station","t":0.55,"gem":"saphir","size":2},{"kind":"pampille","t":0.75,"len":6,"end":"goutte","endGem":"rubis"}]}"""),
+                org.json.JSONObject("""{"a":{"chain":0,"t":0.45},"chain":"fine","len":12,"end":"etoile","items":[{"kind":"breloque","t":1,"motif":"lune","size":3}]}""")))
+        // chaînes, pendant multi-chaînes et manchette (14/12/2026) : bijoux reliés par des chaînes posées une à une
+        "oreille-chaines", "oreille-cascade", "oreille-manchette" -> Ring.ear().withEarHoles(listOf(
+            org.json.JSONObject("""{"at":"lobe1","type":"cascade","size":3,"gem":"diamant","cut":"rond","style":"barre","n":5,"len":12,"step":6,"pattern":"v","spread":4,"chain":"fine","end":"goutte","endGem":"saphir","endSize":3,"beads":1}"""),
+            org.json.JSONObject("""{"at":"lobe2","type":"puce","gem":"diamant","cut":"rond","size":2.6,"set":"griffes","back":"papillon"}"""),
+            org.json.JSONObject("""{"at":"helix","type":"puce","gem":"saphir","cut":"rond","size":2.2,"set":"clos","back":"papillon"}"""),
+            org.json.JSONObject("""{"at":"manchette-milieu","type":"manchette","bands":2,"wire":1.1,"style":"pave","gem":"diamant","size":1.3,"off":[0,0],"rot":0}""")))
+            .withEarChains(listOf(
+                org.json.JSONObject("""{"a":{"hole":"lobe2"},"b":{"hole":"helix"},"chain":"fine","drop":6,"strands":2,"gap":3,"beads":2,"beadGem":"perle"}"""),
+                org.json.JSONObject("""{"a":{"hole":"manchette-milieu"},"b":{"hole":"lobe2"},"chain":"forcat","drop":4}"""),
+                org.json.JSONObject("""{"a":{"hole":"helix"},"chain":"fine","len":18,"end":"etoile"}""")))
         else -> Ring.default()
     }
     val name = when { d.startsWith("oreille") -> tr("Oreille constellation"); d.startsWith("collier-libre") || d == "collier-deplacer" || d == "collier-pont" -> tr("Collier Bohème"); d.startsWith("collier") -> tr("Collier Chapelet"); d.startsWith("chevaliere") || d.startsWith("gravure") || d == "epaisseurs" || d == "image-gravee" || d == "pave-plateau" -> tr("Chevalière Monogramme"); d.startsWith("libre") -> tr("Jardin d’or"); d == "marquise" || d == "metaux" -> tr("Création libre"); else -> tr("Halo Céleste") }
     return Project(name = name, client = if (d.startsWith("chevaliere") || d.startsWith("gravure")) tr("M. R.") else tr("Mme L."), ring = ring, stage = when (d) {
-        "chaton", "couronne", "interactions", "selection", "chevaliere-plateau", "tulipe" -> 1; "corps", "courbure", "libre", "libre-catalogue", "libre-motif", "chaton-ajoute", "chaton-railbas", "marquise", "metaux", "chevaliere-corps", "epaisseurs", "pendentif", "belieres", "tresse", "dessin", "dessin-metal", "dessin-metal-rendu", "boucle", "cadre-coeur", "collier-festons", "collier-libre", "collier-deplacer", "collier-pont", "oreille-bijoux", "oreille-industriel", "oreille-anneaux", "oreille-libre" -> 2; "collier", "collier-perles", "collier-nombre", "oreille" -> 1; else -> 3 })
+        "chaton", "couronne", "interactions", "selection", "chevaliere-plateau", "tulipe" -> 1; "corps", "courbure", "libre", "libre-catalogue", "libre-motif", "chaton-ajoute", "chaton-railbas", "marquise", "metaux", "chevaliere-corps", "epaisseurs", "pendentif", "belieres", "tresse", "dessin", "dessin-metal", "dessin-metal-rendu", "boucle", "cadre-coeur", "collier-festons", "collier-libre", "collier-deplacer", "collier-pont", "oreille-bijoux", "oreille-industriel", "oreille-anneaux", "oreille-libre", "oreille-chaines", "oreille-cascade", "oreille-manchette", "oreille-creation", "oreille-chaines-libres", "oreille-deplacer", "metal-coupe" -> 2; "collier", "collier-perles", "collier-nombre", "oreille", "oreille-percer" -> 1; else -> 3 })
 }
 private fun demoSetup(m: EditorModel, d: String) {
     when (d) {
@@ -513,6 +559,13 @@ private fun demoSetup(m: EditorModel, d: String) {
         "oreille-industriel" -> m.selectEarHole("industriel")   // barre industrielle : traverse deux fois le cartilage du rebord
         "oreille-anneaux" -> m.selectEarHole("helix-bas")
         "oreille-libre" -> m.selectEarHole("conque")
+        "oreille-chaines" -> m.selectEarChain(0)          // onglet Chaînes : la chaîne lobe → hélix dépliée (2 brins, perles)
+        "oreille-cascade" -> m.selectEarHole("lobe1")     // pendant multi-chaînes : longueurs en V, gouttes serties au bout
+        "oreille-manchette" -> m.selectEarHole("manchette-milieu")   // manchette : enserre le rebord sans trou
+        "oreille-percer" -> { m.selectEarHole(""); m.earPierce = true }   // mode « Percer ici » : toucher l'oreille perce un trou
+        "oreille-creation" -> m.selectEarHole("p2")       // bijou composé : pierre, perle, motif, barrette, bille, pampille
+        "oreille-chaines-libres" -> m.selectEarChain(0)   // chaîne lobe → trou percé, éléments posés le long
+        "oreille-deplacer" -> { m.selectEarHole("p2"); m.tool = "deplacer"; m.selectTags = listOf("trou:p2:e0"); m.moveTarget = "earE:p2:0" }   // flèches X/Y + anneau sur la pierre
         "collier-pont" -> m.selectNeckItem(0)   // le pont sélectionné : sa courbure et ce qui y est accroché
         "gravure-corps" -> { m.pick("elem:1", tr("Martelé")); m.tool = "deplacer" }
         "gravure-partout" -> { m.pick("elem:1", tr("Nid d’abeille")); m.tool = "deplacer" }

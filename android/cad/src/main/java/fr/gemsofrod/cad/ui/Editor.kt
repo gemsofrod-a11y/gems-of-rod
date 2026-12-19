@@ -119,14 +119,44 @@ class EditorModel(start: Project) {
     var earHole by mutableStateOf("")
     /** Choisit le bijou du trou `at` : surligné, réglages ouverts à l'étape Bijoux. */
     fun selectEarHole(at: String) {
-        earHole = at; selTag = ""; prong = null; moveTarget = null
+        earHole = at; earChain = -1; selTag = ""; prong = null; moveTarget = null
         selectTags = if (at.isEmpty()) emptyList() else listOf("trou:$at"); selectName = ""
+    }
+    /** Oreille : chaîne posée (cfg.ear.chains) dont les réglages sont ouverts, -1 : aucune (liste des chaînes). */
+    var earChain by mutableIntStateOf(-1)
+    /** Ouvre l'onglet « Chaînes » de l'étape Bijoux, chaîne `i` dépliée et surlignée (-1 : aucune). */
+    fun selectEarChain(i: Int) {
+        earHole = CHAINS; earChain = i; selTag = ""; prong = null; moveTarget = null
+        selectTags = if (i >= 0) listOf("chaine:$i") else emptyList(); selectName = ""
     }
     /**
      * Oreille : toucher un bijou ouvre ses réglages (étape Bijoux) ; toucher un trou libre (point gris) y pose un bijou ;
      * toucher la peau près d'un trou percé choisit ce trou.
      */
     private fun pickEar(tag: String, anchor: org.json.JSONObject?) {
+        if (earChainPick > 0) { onEarChainPoint(anchor); return }
+        // « Percer ici » : un trou à soi là où l'on touche la peau, avec une puce pour commencer
+        if (earPierce) {
+            val pt = anchor?.optJSONArray("pt") ?: return
+            val cat = earCatalog ?: return
+            val holes = ring.earHoles(); val id = nextCustomHole(holes)
+            edit(ring.withEarHoles(holes + cat.first(id).put("p", org.json.JSONArray(listOf(pt.getDouble(0), pt.getDouble(1))))))
+            earPierce = false; selectEarHole(id); stage = 2; return
+        }
+        if (tool == "deplacer") {
+            // outil Déplacer : un bijou entier, un élément d'une création libre ou un élément posé sur une chaîne
+            val el = Regex("^trou:([^:]+):e(\\d+)").find(tag); val item = Regex("^chaine:(\\d+):k(\\d+)").find(tag); val jw = Regex("^trou:([^:]+)").find(tag)
+            when {
+                el != null -> { val (at, i) = el.destructured; earHole = at; selectTags = listOf("trou:$at:e$i"); selectName = tr("Élément {0}", i.toInt() + 1); moveTarget = "earE:$at:$i" }
+                item != null -> { val (c, k) = item.destructured; earHole = CHAINS; earChain = c.toInt(); selectTags = listOf("chaine:$c:k$k"); selectName = tr("Chaîne {0}", c.toInt() + 1); moveTarget = "earC:$c:$k" }
+                jw != null -> { val at = jw.groupValues[1]; earHole = at; selectTags = listOf("trou:$at"); selectName = earCatalog?.hole(at)?.label ?: at; moveTarget = "earJ:$at" }
+                else -> { selectTags = emptyList(); selectName = ""; moveTarget = null }
+            }
+            return
+        }
+        if (tag.startsWith("chaine:")) {
+            tag.removePrefix("chaine:").substringBefore(':').toIntOrNull()?.let { selectEarChain(it); if (tool == "choisir") stage = 2; return }
+        }
         val holes = ring.earHoles(); val used = holes.map { it.optString("at") }
         val at = when {
             tag.startsWith("trou:") -> tag.removePrefix("trou:").substringBefore(':')
@@ -142,6 +172,45 @@ class EditorModel(start: Project) {
     }
     /** Catalogue des trous (pour poser un bijou en touchant un trou libre), donné par l'écran. */
     var earCatalog: EarCatalog? = null
+    /** Oreille : le prochain toucher sur la peau perce un trou à cet endroit (« Percer ici »). */
+    var earPierce by mutableStateOf(false)
+    /**
+     * Oreille : chaîne tendue en touchant deux points (comme le pont du collier libre) — 1 = on attend le premier point,
+     * 2 = le second ; earChainFor = chaîne qu'on retend (-1 : une nouvelle). Un point = un bijou, un élément d'une création
+     * libre ou un point d'une autre chaîne ; un second toucher sur la peau nue fait une chaîne qui pend jusque-là.
+     */
+    var earChainPick by mutableIntStateOf(0)
+    private var earChainA: org.json.JSONObject? = null
+    private var earChainAPt: org.json.JSONArray? = null
+    var earChainFor by mutableIntStateOf(-1)
+    fun startEarChain(forChain: Int = -1) { earChainPick = 1; earChainA = null; earChainAPt = null; earChainFor = forChain; earPierce = false; tool = "choisir" }
+    fun cancelEarChain() { earChainPick = 0; earChainA = null; earChainAPt = null; earChainFor = -1 }
+    private fun earEnd(a: org.json.JSONObject?): org.json.JSONObject? = when {
+        a == null -> null
+        a.has("chain") -> org.json.JSONObject().put("chain", a.getInt("chain")).put("t", a.optDouble("t", 0.5))
+        a.has("hole") && a.has("el") -> org.json.JSONObject().put("hole", a.getString("hole")).put("el", a.getInt("el"))
+        a.has("hole") && ring.earHoles().any { it.optString("at") == a.getString("hole") } -> org.json.JSONObject().put("hole", a.getString("hole"))
+        else -> null
+    }
+    private fun onEarChainPoint(anchor: org.json.JSONObject?) {
+        val e = earEnd(anchor)
+        if (earChainPick == 1) { if (e == null) return; earChainA = e; earChainAPt = anchor?.optJSONArray("pt"); earChainPick = 2; return }
+        val a = earChainA ?: return; val chains = ring.earChains()
+        // une chaîne ne s'accroche qu'à une chaîne déjà posée avant elle
+        val idx = if (earChainFor in chains.indices) earChainFor else chains.size
+        if (e != null && e.has("chain") && e.getInt("chain") >= idx) return
+        val c = if (earChainFor in chains.indices) org.json.JSONObject(chains[earChainFor].toString()) else
+            org.json.JSONObject().put("chain", "fine").put("drop", 5.0).put("items", org.json.JSONArray())
+        c.put("a", a)
+        if (e != null && e.toString() != a.toString()) c.put("b", e)
+        else {                                           // peau nue : la chaîne pend depuis le premier point jusqu'au toucher
+            val p0 = earChainAPt; val p1 = anchor?.optJSONArray("pt"); c.remove("b")
+            c.put("len", if (p0 != null && p1 != null) Math.round(Math.max(5.0, Math.hypot(p0.getDouble(0) - p1.getDouble(0), p0.getDouble(1) - p1.getDouble(1)))).toDouble() else 20.0)
+            if (!c.has("end")) c.put("end", "perle").put("endBead", "perle").put("endSize", 3.0)
+        }
+        edit(ring.withEarChains(if (earChainFor in chains.indices) chains.mapIndexed { k, x -> if (k == earChainFor) c else x } else chains + c))
+        cancelEarChain(); selectEarChain(idx); stage = 2
+    }
     /** Élément de collier en cours de réglage (cfg.necklace.items), -1 : aucun. */
     var neckItem by mutableIntStateOf(-1)
     /**
@@ -172,7 +241,13 @@ class EditorModel(start: Project) {
         cancelPont()
     }
     /** Pièce de collier renvoyée telle quelle par le moteur à la fin d'un geste aux flèches. */
-    fun setNeckPiece(target: String, o: org.json.JSONObject) { edit(ring.neckSet(neckPath(target), o)) }
+    fun setNeckPiece(target: String, o: org.json.JSONObject) {
+        when {
+            target.startsWith("earC:") -> { val i = target.removePrefix("earC:").substringBefore(':').toInt(); edit(ring.withEarChains(ring.earChains().mapIndexed { k, c -> if (k == i) o else c })) }
+            target.startsWith("ear") -> { val at = o.optString("at"); edit(ring.withEarHoles(ring.earHoles().map { if (it.optString("at") == at) o else it })) }
+            else -> edit(ring.neckSet(neckPath(target), o))
+        }
+    }
 
     val canUndo get() = index > 0
     val canRedo get() = index < history.size - 1
@@ -442,15 +517,26 @@ private fun Stepper(stage: Int, names: List<String>, onStage: (Int) -> Unit) {
     }
 }
 
+/** « Chaton 2 coupe le corps » / « ne laisse que 0,12 mm de métal sous elle » + quoi faire. */
+fun gemCutText(c: fr.gemsofrod.cad.GemCut) =
+    if (c.left <= 0.0) tr("{0} coupe le métal de « {1} » : remontez ou déplacez la pierre", c.gem, c.into)
+    else tr("{0} ne laisse que {1} mm de métal dans « {2} » : remontez ou déplacez la pierre", c.gem, fmt(c.left), c.into)
+
 @Composable
 private fun LinkChip(s: EngineState, modifier: Modifier) {
-    val bad = s.floating.isNotEmpty()
-    Row(modifier.clip(RoundedCornerShape(50)).background(C.panel.copy(alpha = 0.92f)).border(1.dp, if (bad) Color(0xFF7A2A24) else Color(0xFF2E5B45), RoundedCornerShape(50)).padding(horizontal = 11.dp, vertical = 6.dp),
+    val cut = s.gemCuts.firstOrNull()
+    val bad = s.floating.isNotEmpty() || cut != null
+    // message d'alerte en entier sur 3 lignes au plus (captures du 19/12/2026 : « …déplacez la pierre » était coupé à 2 lignes)
+    val shape = RoundedCornerShape(if (cut != null || s.floating.isNotEmpty()) 14.dp else 50.dp)
+    Row(modifier.clip(shape).background(C.panel.copy(alpha = 0.92f)).border(1.dp, if (bad) Color(0xFF7A2A24) else Color(0xFF2E5B45), shape).padding(horizontal = 11.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Icon(if (bad) Icons.Filled.Warning else Icons.Filled.Link, null, tint = if (bad) C.err else C.ok, modifier = Modifier.size(15.dp))
         Text(
-            when { s.checking -> tr("  Contrôle des liaisons…"); bad -> "  ${s.floating.size} ${if (s.floating.size > 1) tr("pièces flottantes") else tr("pièce flottante")} : ${s.floating.joinToString(", ") { trName(it) }}"; s.parts > 1 -> tr("  {0} pièces · toutes reliées", s.parts); else -> tr("  {0} pièce", s.parts) },
-            color = if (bad) C.err else C.ok, fontSize = 11.5.sp, maxLines = 2,
+            when { s.checking -> tr("  Contrôle des liaisons…"); s.floating.isNotEmpty() -> "  ${s.floating.size} ${if (s.floating.size > 1) tr("pièces flottantes") else tr("pièce flottante")} : ${s.floating.joinToString(", ") { trName(it) }}"
+                // pierre qui coupe le métal (en rouge) : le fichier de fonte serait entamé
+                cut != null -> "  " + gemCutText(cut) + if (s.gemCuts.size > 1) " " + tr("(+{0})", s.gemCuts.size - 1) else ""
+                s.parts > 1 -> tr("  {0} pièces · toutes reliées", s.parts); else -> tr("  {0} pièce", s.parts) },
+            color = if (bad) C.err else C.ok, fontSize = 11.5.sp, lineHeight = 14.sp, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         )
     }
 }
@@ -460,7 +546,7 @@ private fun ToolRail(tool: String, modifier: Modifier, necklace: Boolean = false
     Column(modifier.clip(RoundedCornerShape(14.dp)).background(C.panel.copy(alpha = 0.85f)).border(1.dp, C.line, RoundedCornerShape(14.dp)).padding(5.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         // collier : assemblage articulé posé sur le buste — on choisit et on déplace (pièce centrale, éléments), sans étirer ni courber
         // oreille : chaque bijou se règle à ses curseurs, de part et d’autre de la peau ; on choisit le bijou à régler
-        TOOLS.filter { if (ear) it.first == "choisir" else !necklace || it.first == "choisir" || it.first == "deplacer" }.forEach { (id, label, icon) ->
+        TOOLS.filter { if (ear) it.first == "choisir" || it.first == "deplacer" else !necklace || it.first == "choisir" || it.first == "deplacer" }.forEach { (id, label, icon) ->
             val on = id == tool
             Column(Modifier.width(52.dp).clip(RoundedCornerShape(10.dp)).background(if (on) C.gold.copy(alpha = 0.15f) else Color.Transparent).clickable { onTool(id) }.padding(vertical = 5.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
@@ -647,6 +733,7 @@ private fun Stepper2(text: String, modifier: Modifier, onStep: (Int) -> Unit) {
 @Composable
 private fun MovePanel(m: EditorModel, cat: Catalog, onPicker: (String) -> Unit) {
     if (m.ring.jewel == "collier") { NeckMovePanel(m); return }
+    if (m.ring.jewel == "oreille") { EarMovePanel(m); return }
     val target = m.moveTarget
     SelBar(m, if (target == null) tr("Touchez un élément : motif, chaton, pierre, griffe…") else tr("Glissez une flèche pour déplacer, un anneau pour tourner"))
     if (target == null) return

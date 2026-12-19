@@ -129,6 +129,10 @@ projets restent dans le téléphone (`filesDir/projets`).
   ponts de chaîne entre deux points (`type: 'pont'`, `a`/`b`, courbure `drop`, pièces posées dessus par `on`/`t`,
   points choisis en touchant le buste : `anchorAt`) et collier libre (`mode: 'libre'`). Maillons, boucles et anneaux en `InstancedMesh`. Accroches contrôlées pièce par pièce
   (`assembly()`), poids et nomenclature de montage (`report()`). Tests : `scripts/test-necklace.mjs`.
+- `fab.js` — sièges sous les pierres (19/12/2026 : forme exacte de la pierre sous le rondiste, trou de dégagement limité au
+  chaton de la pierre et gardé seulement s'il ne détache rien) et alerte « pierre qui coupe le métal » (`gemIntrusions` +
+  `confirmCuts` : pierre qui tranche une autre pièce ou n'y laisse pas 0,3 mm de métal), affichée dans l'atelier, le
+  rapport et l'export. Captures : `metal-coupe`, `metal-coupe-export`.
 - `ear.js` + `piercing.js` — oreille composée (13/12/2026, demande de Sébastien : « un support oreille avec plusieurs
   trous ») : oreille de présentation modélisée en 3D (face avant, face arrière, épaisseur réelle 2,6 à 5,6 mm, rebord
   arrondi en demi-jonc ; `earAt(x, y)` → avant, arrière, distance au bord, sur une grille de 0,2 mm), 16 trous de la
@@ -146,7 +150,22 @@ projets restent dans le téléphone (`filesDir/projets`).
   pour voir tiges et fermoirs. L'oreille n'est ni pesée ni exportée (`userData.bust`). Contrôles (`assembly()`) : décor
   enfoncé, fermoir dans la peau, tige trop courte, anneau qui traverse l'oreille, barre qui touche la peau, bijou en
   plusieurs morceaux, deux bijoux qui se touchent. Tests : `scripts/test-ear.mjs` (523 oreilles : chaque bijou dans
-  chaque trou × chaque fermoir, oreille complète droite/gauche, décalages extrêmes, anneaux trop petits).
+  chaque trou × chaque fermoir, oreille complète droite/gauche, décalages extrêmes, anneaux trop petits ; 735 depuis
+  les chaînes).
+  Chaînes (14/12/2026) : `cfg.ear.chains[]` posées une à une, d'un bijou à un autre (`a`, `b`, creux `drop`, 1 à 3
+  brins) ou qui pendent (`len`, pièce au bout `end`), perles enfilées ; maillons fins `EAR_SPEC`, tracé posé sur la peau
+  (`drapePath`/`hangPath` + `layOn`), anneau d'accroche sous chaque bijou (`hookUnder`). Articulées : contrôlées par leur
+  tracé (« Chaîne dans la peau », « Accrochée à un trou sans bijou »), jamais coulées (exclues du STL et de `checkLinks`).
+  Bijoux `cascade` (pendant multi-chaînes : barrette, gland, éventail ; longueurs dégradées, en V, égales) et
+  `manchette` (emplacements `manchette-*` sans trou, 1 à 3 bandes qui enserrent le rebord à distance constante de la
+  peau). Écran : onglet « Chaînes » de l'étape Bijoux (`ChainsPanel` dans `ui/Ear.kt`). Captures : `oreille-chaines`,
+  `oreille-cascade`, `oreille-manchette`.
+  Oreille libre (19/12/2026) : trous percés n'importe où (« + Percer ici », ids `p1`, `p2`…, position `J.p` en mm,
+  ramenée sur l'oreille), outil Déplacer (cibles `earJ:`, `earE:`, `earC:` dans `bridge.js` : flèches X/Y qui suivent la
+  peau, anneau de rotation), création libre élément par élément (`FREE_KINDS` : pierre, bille, perle, motif, barrette,
+  pampille), chaînes tendues entre deux points touchés comme sur le collier libre (bijou, élément `{hole, el}` ou autre
+  chaîne `{chain, t}`), avec des éléments posés le long (`items[]` : perle, pierre sertie, pampille, breloque).
+  Captures : `oreille-percer`, `oreille-creation`, `oreille-chaines-libres`, `oreille-deplacer` (817 oreilles testées).
 - `geom.js` — briques communes (balayage du corps, tubes bouchés, murets, lofts) ; tout
   maillage fermé est remis à l'endroit (`orient`) avant la fusion.
 - `bridge.js` — API appelée par l'app (`window.cad.load / report / exportStl / render / views`)
@@ -230,6 +249,9 @@ cd android/cad/engine
 npm ci            # dépendances du moteur
 npm test          # contrôle de fabrication sur tout le catalogue
 npm run build     # moteur → src/main/assets/engine (à commiter)
+node scripts/fuzz.mjs 800 1          # banc d'essai au hasard : 800 bijoux, graine 1 (plantage, flottant, STL, pierre qui coupe, lenteur)
+node scripts/replay.mjs cas.tsv      # rejoue des cas « étiquette<TAB>cfg JSON » sortis du banc d'essai
+node scripts/repro.mjs '<cfg JSON>'  # un seul cas, en détail ; pieces.mjs : morceaux du STL et écarts
 NODE_PATH=$(npm root -g) npm run thumbs   # vignettes (Playwright + Chromium)
 node scripts/thumbs.mjs motifs,plateaux     # seulement certains catalogues
 node scripts/fonts.mjs                      # polices de gravure (src/fonts.json)
