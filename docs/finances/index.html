@@ -1,0 +1,2416 @@
+<!doctype html><!--pwa-->
+<html lang="fr"><!--pwa-->
+<head><!--pwa-->
+<meta charset="utf-8"><!--pwa-->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><!--pwa-->
+<meta name="theme-color" content="#0d3a2c"><!--pwa-->
+<link rel="manifest" href="manifest.webmanifest"><!--pwa-->
+<link rel="icon" href="icon.svg" type="image/svg+xml"><!--pwa-->
+<link rel="apple-touch-icon" href="icon.svg"><!--pwa-->
+<title>Budget Clair</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+/* Mise en page : une colonne de téléphone (max 600 px) entre une barre de titre collante et un dock
+   d'onglets en bas. L'accueil raconte le mois : un bloc « Reste à vivre » vert profond, puis des
+   cartes courtes qui renvoient chacune vers l'onglet détaillé. */
+:root {
+  --bg: #edf1ee;
+  --surface: #ffffff;
+  --surface-2: #f4f7f5;
+  --ink: #14211c;
+  --ink-2: #354740;
+  --muted: #64746d;
+  --line: #d9e2dd;
+  --accent: #0b6b4d;
+  --accent-ink: #ffffff;
+  --accent-soft: #dcefe6;
+  --hero: #0d3a2c;
+  --hero-ink: #eef7f2;
+  --hero-muted: #a9c9bb;
+  --ess: #2f6db3;
+  --uti: #c1870f;
+  --sup: #c2405c;
+  --good: #1b8756;
+  --warn: #b0741a;
+  --crit: #c0392b;
+  --good-bg: #e2f3ea;
+  --warn-bg: #fbf0dc;
+  --crit-bg: #fbe5e2;
+  --info-bg: #e6eef8;
+  --info: #2f5f9b;
+  --display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --body: "Figtree", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --r: 16px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b120f; --surface: #141d19; --surface-2: #19241f; --ink: #e5ede9; --ink-2: #c4d2cb; --muted: #8c9d95; --line: #25332d;
+    --accent: #45c493; --accent-ink: #062a1c; --accent-soft: #163428; --hero: #10392b; --hero-ink: #eef7f2; --hero-muted: #9fc3b3;
+    --ess: #71a4e6; --uti: #e2b04b; --sup: #e87892; --good: #4cc48a; --warn: #e2a64a; --crit: #f06c60;
+    --good-bg: #13301f; --warn-bg: #33270f; --crit-bg: #3a1a17; --info-bg: #172638; --info: #8db5ea;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0b120f; --surface: #141d19; --surface-2: #19241f; --ink: #e5ede9; --ink-2: #c4d2cb; --muted: #8c9d95; --line: #25332d;
+  --accent: #45c493; --accent-ink: #062a1c; --accent-soft: #163428; --hero: #10392b; --hero-ink: #eef7f2; --hero-muted: #9fc3b3;
+  --ess: #71a4e6; --uti: #e2b04b; --sup: #e87892; --good: #4cc48a; --warn: #e2a64a; --crit: #f06c60;
+  --good-bg: #13301f; --warn-bg: #33270f; --crit-bg: #3a1a17; --info-bg: #172638; --info: #8db5ea;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--body); }
+[hidden] { display: none !important; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.num, .v, .amt { font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+h1, h2, h3 { margin: 0; font-family: var(--display); text-wrap: balance; letter-spacing: -0.01em; }
+h2 { font-size: 20px; font-weight: 700; }
+h3 { font-size: 16px; font-weight: 700; }
+p { margin: 0; }
+.eyebrow { font-size: 11.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+/* Cadre */
+.app { max-width: 600px; margin: 0 auto; padding-inline: 16px; padding-block: 0 calc(84px + env(safe-area-inset-bottom, 0px)); }
+.topbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 12px; background: var(--bg); }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand h1 { font-size: 21px; font-weight: 700; white-space: nowrap; }
+.logo { width: 30px; height: 30px; border-radius: 9px; background: var(--hero); display: grid; place-items: center; flex: none; }
+.logo svg { width: 18px; height: 18px; }
+.bar-actions { display: flex; gap: 8px; align-items: center; flex: none; }
+.bar-actions .btn { white-space: nowrap; }
+@media (max-width: 400px) { .lock span { display: none; } }
+.lock { font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.lock svg { width: 13px; height: 13px; }
+#view { display: flex; flex-direction: column; gap: 14px; }
+
+/* Boutons */
+.btn { appearance: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 8px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 600; font-size: 14px; cursor: pointer; text-decoration: none; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.soft { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+.btn.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+.btn.small { min-height: 32px; padding: 5px 10px; font-size: 13px; border-radius: 10px; }
+.btn.danger { color: var(--crit); }
+.link { white-space: nowrap; flex: none; appearance: none; background: none; border: 0; padding: 0; color: var(--accent); font-weight: 600; font-size: 14px; cursor: pointer; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+#file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+/* Cartes */
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.card-head > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.plain { padding-inline: 2px; display: flex; flex-direction: column; gap: 4px; }
+
+/* Bandeau d'état et exemple */
+.banner { border-radius: 12px; padding: 10px 12px; font-size: 13.5px; background: var(--info-bg); color: var(--ink); display: flex; gap: 10px; align-items: flex-start; }
+.banner.warn { background: var(--warn-bg); }
+.banner.crit { background: var(--crit-bg); }
+.banner .x { margin-left: auto; flex: none; appearance: none; border: 0; background: none; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; padding: 0 2px; }
+.banner > div { min-width: 0; overflow-wrap: anywhere; }
+.notices { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.notices:empty { display: none; }
+
+/* Accueil : bloc du mois */
+.months { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.months::-webkit-scrollbar { display: none; }
+.chip-btn { appearance: none; flex: none; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.chip-btn[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.hero { background: var(--hero); color: var(--hero-ink); border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.hero .eyebrow { color: var(--hero-muted); }
+.hero-big { font-family: var(--display); font-size: 46px; line-height: 1; font-weight: 700; letter-spacing: -0.02em; }
+.hero-sub { color: var(--hero-muted); font-size: 13.5px; }
+.hero-split { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.hero-split > div { background: color-mix(in srgb, var(--hero-ink) 8%, transparent); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hero-split .v { font-family: var(--display); font-size: 22px; font-weight: 700; }
+.hero-split .l { font-size: 12.5px; color: var(--hero-muted); }
+.meter { height: 8px; border-radius: 99px; background: color-mix(in srgb, var(--hero-ink) 16%, transparent); overflow: hidden; }
+.meter > span { display: block; height: 100%; border-radius: 99px; background: var(--hero-ink); }
+.meter.over > span { background: #ff8a7a; }
+.parts { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--hero-muted); }
+.parts div { display: flex; justify-content: space-between; gap: 10px; }
+.parts b { color: var(--hero-ink); font-weight: 600; }
+.tag { display: inline-block; white-space: nowrap; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; margin-left: 6px; background: color-mix(in srgb, var(--hero-ink) 14%, transparent); color: var(--hero-ink); vertical-align: 1px; }
+
+/* Listes */
+.list { display: flex; flex-direction: column; }
+.li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding-block: 11px; border-top: 1px solid var(--line); align-items: baseline; }
+.li:first-child { border-top: 0; padding-top: 2px; }
+.li .t { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+.li .amt { font-weight: 700; text-align: right; white-space: nowrap; }
+.li .s { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); display: flex; gap: 6px 8px; flex-wrap: wrap; align-items: center; }
+.li.tap { cursor: pointer; }
+.li .bar { grid-column: 1 / -1; height: 5px; border-radius: 99px; background: var(--surface-2); overflow: hidden; margin-top: 4px; }
+.li .bar > span { display: block; height: 100%; border-radius: 99px; }
+.pos { color: var(--good); }
+.neg { color: var(--crit); }
+.chev { color: var(--muted); font-size: 12px; }
+.sub-list { background: var(--surface-2); border-radius: 12px; padding: 4px 12px; margin-block: 4px 8px; grid-column: 1 / -1; }
+
+/* Pastilles */
+.chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--surface-2); color: var(--ink-2); white-space: nowrap; }
+.chip.good { background: var(--good-bg); color: var(--good); }
+.chip.warn { background: var(--warn-bg); color: var(--warn); }
+.chip.crit { background: var(--crit-bg); color: var(--crit); }
+.chip.info { background: var(--info-bg); color: var(--info); }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+.split { display: flex; height: 12px; border-radius: 99px; overflow: hidden; gap: 2px; background: var(--surface-2); }
+.split span { display: block; height: 100%; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--ink-2); }
+.legend span { display: inline-flex; gap: 6px; align-items: center; }
+
+/* Alertes et conseils */
+.alert { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; font-size: 14px; }
+.ic { width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; font-weight: 800; font-size: 13px; flex: none; }
+.ic.crit { background: var(--crit-bg); color: var(--crit); }
+.ic.warn { background: var(--warn-bg); color: var(--warn); }
+.ic.good { background: var(--good-bg); color: var(--good); }
+.ic.info { background: var(--info-bg); color: var(--info); }
+.advice { border-top: 1px solid var(--line); padding-top: 12px; display: grid; grid-template-columns: auto 1fr; gap: 10px; }
+.advice:first-child { border-top: 0; padding-top: 0; }
+.advice .head { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.advice p { font-size: 14px; color: var(--ink-2); margin-top: 4px; }
+.advice details summary { font-size: 13px; color: var(--accent); font-weight: 600; cursor: pointer; margin-top: 4px; list-style: none; }
+.advice details summary::-webkit-details-marker { display: none; }
+.advice > div { min-width: 0; }
+.total { font-family: var(--display); font-size: 26px; font-weight: 700; color: var(--good); white-space: nowrap; }
+
+/* Segments */
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 3px; }
+.seg button { appearance: none; border: 0; background: none; border-radius: 9px; padding: 8px 6px; font-weight: 600; font-size: 13.5px; color: var(--ink-2); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 18%, transparent); }
+.seg.small button { padding: 5px 6px; font-size: 12.5px; }
+.lvl { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+.lvl button { appearance: none; border: 0; background: var(--surface); color: var(--ink-2); font-size: 12px; font-weight: 600; padding: 5px 9px; cursor: pointer; }
+.lvl button + button { border-left: 1px solid var(--line); }
+.lvl button[aria-pressed="true"][data-l="ess"] { background: var(--ess); color: #fff; }
+.lvl button[aria-pressed="true"][data-l="uti"] { background: var(--uti); color: #fff; }
+.lvl button[aria-pressed="true"][data-l="sup"] { background: var(--sup); color: #fff; }
+
+/* Formulaires */
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--muted); min-width: 0; }
+.field input, .field select, .input, select.input { width: 100%; min-width: 0; min-height: 40px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font-size: 15px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; }
+.check input { margin-top: 3px; accent-color: var(--accent); }
+.toolbar { display: flex; gap: 8px; flex-wrap: wrap; }
+.toolbar .input { flex: 1 1 160px; width: auto; }
+.pf { border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.pf-top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.pf-top .t { font-weight: 700; overflow-wrap: anywhere; min-width: 0; }
+.pf details summary { font-size: 13px; color: var(--accent); font-weight: 600; cursor: pointer; }
+.pf details[open] summary { margin-bottom: 10px; }
+
+/* Budgets */
+.track { height: 8px; background: var(--surface-2); border-radius: 99px; overflow: hidden; }
+.track > span { display: block; height: 100%; border-radius: 99px; }
+.bud { display: flex; flex-direction: column; gap: 6px; padding-block: 10px; border-top: 1px solid var(--line); }
+.bud:first-child { border-top: 0; padding-top: 0; }
+.bud-top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.bud-bot { display: flex; justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+.bud-in { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.bud-in input { width: 84px; min-height: 34px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--ink); text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Graphique */
+.chart { position: relative; width: 100%; }
+.chart svg { display: block; width: 100%; height: auto; }
+.chart text { fill: var(--muted); font-size: 11px; font-family: var(--body); }
+.tip { position: absolute; transform: translate(-50%, -100%); background: var(--ink); color: var(--bg); font-size: 12px; padding: 6px 8px; border-radius: 8px; pointer-events: none; white-space: nowrap; }
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { padding: 6px 8px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--muted); font-weight: 600; }
+details > summary { cursor: pointer; }
+summary.card-head { list-style: none; }
+summary.card-head::-webkit-details-marker { display: none; }
+details.card[open] .chev { transform: rotate(180deg); }
+
+/* Accueil vide */
+.welcome { display: flex; flex-direction: column; gap: 16px; padding-block: 8px; }
+.welcome .hero-big { font-size: 34px; }
+.steps { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.steps li { display: grid; grid-template-columns: 28px 1fr; gap: 10px; font-size: 14px; color: var(--hero-muted); }
+.steps b { color: var(--hero-ink); }
+.steps .n { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--hero-ink) 14%, transparent); color: var(--hero-ink); font-weight: 700; font-size: 13px; }
+.hero .btn { border-color: transparent; }
+.hero .btn.light { background: var(--hero-ink); color: var(--hero); }
+.hero .btn.outline { background: transparent; color: var(--hero-ink); border-color: color-mix(in srgb, var(--hero-ink) 40%, transparent); }
+
+/* Dock d'onglets */
+.dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); }
+.dock-in { max-width: 600px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, 1fr); }
+.tab { appearance: none; border: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 9px 2px 8px; font-size: 11px; font-weight: 600; color: var(--muted); cursor: pointer; position: relative; white-space: nowrap; }
+.tab svg { width: 22px; height: 22px; }
+.tab[aria-selected="true"] { color: var(--accent); }
+.badge { position: absolute; top: 5px; left: calc(50% + 6px); min-width: 17px; height: 17px; border-radius: 99px; background: var(--crit); color: #fff; font-size: 10.5px; font-weight: 700; display: grid; place-items: center; padding: 0 4px; }
+
+footer.note { font-size: 12px; color: var(--muted); padding-block: 8px; display: flex; flex-direction: column; gap: 6px; }
+@media (prefers-reduced-motion: no-preference) { .hero, .card { animation: rise .25s ease-out both; } @keyframes rise { from { transform: translateY(4px); } to { transform: none; } } }
+</style>
+</head><!--pwa-->
+<body><!--pwa-->
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#eef7f2" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l5-5 4 3 7-8"/><path d="M15 7h5v5"/></svg></span>
+      <h1>Budget Clair</h1>
+    </div>
+    <div class="bar-actions">
+      <span class="lock" title="Vos relevés restent sur ce téléphone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>100 % local</span></span>
+      <label class="btn soft small" for="file">+ Relevé</label>
+    </div>
+  </header>
+  <input id="file" type="file" accept=".csv,.txt,.pdf,.xlsx,.xlsm,.json,application/json,text/csv,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" aria-label="Choisir un relevé">
+
+  <div class="notices">
+    <div id="status" class="banner" role="status" hidden></div>
+    <details class="card" id="mapping" hidden>
+      <summary><b>Colonnes du fichier</b> <span class="small muted">· corriger si besoin</span></summary>
+      <div class="grid2" id="map-grid" style="margin-top:12px"></div>
+      <div class="row" style="margin-top:12px">
+        <label class="check"><input type="checkbox" id="invert"> Les dépenses sont en positif dans mon fichier</label>
+        <button class="btn primary small" id="apply-map" type="button">Appliquer</button>
+      </div>
+    </details>
+  </div>
+
+  <main id="view"></main>
+</div>
+
+<nav class="dock" aria-label="Sections">
+  <div class="dock-in" role="tablist">
+    <button class="tab" role="tab" data-tab="accueil" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>Accueil</button>
+    <button class="tab" role="tab" data-tab="mouvements" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16"/><path d="M3 8l4-4 4 4"/><path d="M17 20V4"/><path d="M13 16l4 4 4-4"/></svg>Mouvements</button>
+    <button class="tab" role="tab" data-tab="budgets" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 13l4-3"/><path d="M9 3h6"/></svg>Budgets<span class="badge" id="budget-badge" hidden></span></button>
+    <button class="tab" role="tab" data-tab="conseils" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/></svg>Conseils</button>
+    <button class="tab" role="tab" data-tab="profil" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18"/><path d="M16 15h2"/><path d="M7 6V4h10v2"/></svg>Mon budget</button>
+  </div>
+</nav>
+
+<script>
+"use strict";
+/* ============================== Référentiel ============================== */
+const LEVELS = {
+  ess: { label: "Essentiel", desc: "besoins de base" },
+  uti: { label: "Utile", desc: "confort raisonnable" },
+  sup: { label: "Superflu", desc: "envies à surveiller" }
+};
+
+// Les règles s'appliquent au libellé normalisé : MAJUSCULES, sans accents, ponctuation remplacée par des espaces.
+const CATS = [
+  { id: "pret", name: "Prêt reçu", kind: "internal", onlyPositive: true, re: /\b(LOAN|PERSONAL LOAN|PRET PERSONNEL|DEBLOCAGE (DU )?PRET|DEBLOCAGE CREDIT)\b/ },
+  { id: "interne", name: "Virements entre mes comptes", kind: "internal", re: /\b(TOP ?UP|RECHARGE (REVOLUT|LYDIA)|VIR(EMENT)? (INTERNE|DE COMPTE A COMPTE|ENTRE MES COMPTES)|MOVE TO POCKET|FROM POCKET|EXCHANGE(D)? TO|CHANGE DE DEVISE)\b/ },
+  { id: "interets", name: "Intérêts d'épargne", kind: "income", onlyPositive: true, re: /\b(INTERETS? (NETS? |BRUTS? )?(VERSES?|CREDITEURS?|ACQUIS)|INTEREST (PAID|EARNED)|INTERETS? (DU |DE )?LIVRET)\b/ },
+  { id: "epargne", name: "Épargne", kind: "savings", re: /\b(LIVRET|LDDS|LDD|LEP|PEL|CEL|EPARGNE|ASSURANCE VIE|PEA|TO SAVINGS|FROM SAVINGS|SAVINGS VAULT|VAULT|COFFRE|TRADE REPUBLIC|BOURSE DIRECT|DEGIRO|YOMONI|NALO|LINXEA|POCKET|POCKETS|COMPTE D EPARGNE|REVOLUT FRANCE SUCCURSALE|DIGITAL ASSETS|ROBO PORTFOLIO|CRYPTO|BITPANDA|COINBASE|BINANCE|KRAKEN|KUCOIN|ETORO|AVATRADE)\b/ },
+  { id: "revenus", name: "Revenus", kind: "income", onlyPositive: true, re: /\b(SALAIRE|PAIE|PAYE|REMUNERATION|CAF|ALLOCATION|POLE EMPLOI|FRANCE TRAVAIL|CPAM|AMELI|CARSAT|RETRAITE|PENSION|AGIRC|PRIME|INDEMNITE|DGFIP REMB|REMBOURSEMENT IMPOT)\b/ },
+  { id: "credit", name: "Remboursement de crédit", level: "ess", onlyNegative: true, re: /\b(LOAN PAYMENT|LOAN REPAYMENT|REPAYMENT|CREDIT CONSO|COFIDIS|CETELEM|SOFINCO|FLOA|ONEY|YOUNITED|FRANFINANCE|KLARNA|ALMA|PAIEMENT EN 4X|PAIEMENT EN 3X)\b/ },
+  { id: "logement", name: "Logement", level: "ess", re: /\b(LOYER|FONCIA|NEXITY|CITYA|SYNDIC|ORPI|CENTURY 21|LAFORET|HABITAT|OPH|HLM|ECHEANCE PRET|PRET IMMO|CREDIT IMMO|REMBOURSEMENT PRET)\b/ },
+  { id: "energie", name: "Énergie & eau", level: "ess", re: /\b(EDF|ENGIE|TOTAL ?ENERGIES (ELEC|GAZ|CLIENTS|ELECTRICITE)|EKWATEUR|ENI GAS|OHM ENERGIE|MINT ENERGIE|PLANETE OUI|ENERCOOP|VATTENFALL|GRDF|VEOLIA|SUEZ|SAUR|EAU DE)\b/ },
+  { id: "impots", name: "Impôts & taxes", level: "ess", re: /\b(IMPOT|IMPOTS|DGFIP|TRESOR PUBLIC|FINANCES PUBLIQUES|TAXE|ANTAI|AMENDE|URSSAF)\b/ },
+  { id: "assurances", name: "Assurances & mutuelle", level: "ess", re: /\b(ASSURANCE|ASSURANCES|MAIF|MACIF|MATMUT|AXA|ALLIANZ|GMF|MMA|GROUPAMA|MAAF|MUTUELLE|OCIANE|HARMONIE|MGEN|ALAN|LUKO|GENERALI|APRIL|SWISSLIFE|LEOCARE|DIRECT ASSURANCE|OLIVIER ASSURANCE|AG2R|MALAKOFF)\b/ },
+  { id: "sante", name: "Santé", level: "ess", re: /\b(PHARMA|PHARMACIE|DOCTOLIB|MEDECIN|DOCTEUR|DR|DENTISTE|DENTAIRE|KINE|OSTEO|OPTIC|OPTIQUE|OPTICIEN|KRYS|AFFLELOU|LABO|LABORATOIRE|HOPITAL|CLINIQUE|RADIOLOGIE|ORTHO|APOTHEKE)\b/ },
+  { id: "education", name: "Enfants & éducation", level: "ess", re: /\b(ECOLE|CANTINE|CRECHE|NOUNOU|PAJEMPLOI|PERISCOLAIRE|UNIVERSITE|COLLEGE|LYCEE|CENTRE DE LOISIRS)\b/ },
+  { id: "livraison", name: "Livraison de repas", level: "sup", re: /\b(UBER ?EATS|DELIVEROO|JUST ?EAT|FRICHTI|GLOVO|STUART FOOD|LIEFERANDO|TAKEAWAY|WOLT)\b/ },
+  { id: "restaurants", name: "Restaurants & cafés", level: "sup", re: /\b(RESTAU|RESTAURANT|BRASSERIE|BISTRO|BISTROT|CAFE|BAR|PIZZA|PIZZERIA|SUSHI|BURGER|MCDO|MC DONALD|MCDONALD|MCDONALDS|BURGER KING|KFC|QUICK|SUBWAY|STARBUCKS|FIVE GUYS|TACOS|O TACOS|DOMINOS|KEBAB|CREPERIE|FLUNCH|BUFFALO GRILL|HIPPOPOTAMUS|COURTEPAILLE|DEL ARTE|BRIOCHE DOREE|COLUMBUS|PAUL|POKE|TRAITEUR|IMBISS|DONER|DOENER|GASTSTATTE|BURGERME|NEWREST|NEW REST|SELECTA|SODEXO|GRILL|FRISCHGRILL|TRATTORIA|PUB|EISCAFE|GASTRO|THAI|STREET FOOD|KEBABH)\b/ },
+  { id: "courses", name: "Courses alimentaires", level: "ess", re: /\b(CARREFOUR|LECLERC|AUCHAN|INTERMARCHE|LIDL|ALDI|MONOPRIX|FRANPRIX|CASINO|SUPER U|HYPER U|U EXPRESS|SYSTEME U|NETTO|LEADER PRICE|GRAND FRAIS|PICARD|BIOCOOP|NATURALIA|CORA|MATCH|SPAR|G20|PROXI|COLRUYT|LA VIE CLAIRE|BOULANGERIE|BOULANGER PATISSIER|BOUCHERIE|PRIMEUR|FROMAGERIE|MARCHE|EPICERIE|AMAZON FRESH|REWE|EDEKA|PENNY|KAUFLAND|NORMA|NETTO MARKEN|DM DROGERIE|ROSSMANN|MARIE BLACHERE|BIO C BON|SUPERMARCHE|SUPERMARKT|INTERSPAR|GLOBUS|BACKEREI|BAECKEREI|BACKHAUS|MIGROS|COOP|DELHAIZE|NAHKAUF|MAGASIN U|KAFFEKAPSLEN|TOO GOOD TO GO|LINDT|ASIA MARKT|CREMERIE|HUITRES)\b/ },
+  { id: "transport", name: "Transport & voiture", level: "ess", re: /\b(SNCF|OUIGO|TGV|TER|RATP|NAVIGO|TCL|TISSEO|RTM|TAN|STAR|BLABLACAR|UBER|BOLT|HEETCH|G7|TAXI|FREE NOW|TOTAL|TOTALENERGIES|ESSO|SHELL|BP|AVIA|STATION|CARBURANT|PEAGE|AUTOROUTE|VINCI|SANEF|APRR|PARKING|INDIGO|SAEMES|LIME|DOTT|TIER|NORAUTO|FEU VERT|SPEEDY|MIDAS|CONTROLE TECHNIQUE|GARAGE|TANKSTELLE|ARAL|JET|AGIP|Q8|OMV|DEUTSCHE BAHN|DB BAHN|FLIXBUS|PARKHAUS|ENI|GULF|ORLEN|EASYPARK|AUTO BILAN|LAVAGE AUTO|CFL|TRANSPORTS BORDEAUX|BACS DE GIRONDE|AEROPORT|STATIONNEMENT)\b/ },
+  { id: "telecom", name: "Téléphone & internet", level: "ess", re: /\b(ORANGE(?! BLEUE)|SOSH|SFR|RED BY SFR|BOUYGUES|B YOU|FREE MOBILE|FREE TELECOM|FREEBOX|LA POSTE MOBILE|PRIXTEL|CORIOLIS|SYMA|NRJ MOBILE|LEBARA|LYCAMOBILE|O2)\b/ },
+  { id: "jeuxvideo", name: "Jeux vidéo & achats in-app", level: "sup", re: /\b(TIKTOK|STEAM|STEAM MACHINE|STEAMPOWERED|XBOX|MICROSOFT XBOX|PLAYSTATION|PSN|NINTENDO|EPIC GAMES|ROBLOX|SUPERCELL|GOOGLE PLAY|RIOT|RIOT GAMES|BLIZZARD|UBISOFT|EA COM|ELECTRONIC ARTS|INSTANT GAMING|G2A|ENEBA|KING COM|MOONACTIVE|BYTEDANCE)\b/ },
+  { id: "abonnements", name: "Abonnements numériques", level: "sup", re: /\b(NETFLIX|SPOTIFY|DEEZER|DISNEY|DISNEY PLUS|PRIME VIDEO|AMAZON PRIME|CANAL|CANALPLUS|MYCANAL|APPLE COM BILL|APPLE COM|ITUNES|YOUTUBE|YOUTUBE PREMIUM|HBO|MAX COM|PARAMOUNT|CRUNCHYROLL|DAZN|BEIN|MOLOTOV|OCS|AUDIBLE|KINDLE|ICLOUD|DROPBOX|CHATGPT|OPENAI|MICROSOFT|PATREON|TIDAL|QOBUZ|ADOBE|NORDVPN|TINDER|MEETIC|BUMBLE|ANTHROPIC|CLAUDE AI|PADDLE|CANVA)\b/ },
+  { id: "sport", name: "Sport & bien-être", level: "uti", re: /\b(BASIC FIT|FITNESS PARK|KEEP COOL|ON AIR|NEONESS|L ORANGE BLEUE|SALLE DE SPORT|PISCINE|CLUB|YOGA|COIFFEUR|COIFFURE|BARBIER|INSTITUT|SPA|PLANITY|BARBER)\b/ },
+  { id: "maison", name: "Maison & bricolage", level: "uti", re: /\b(IKEA|LEROY MERLIN|CASTORAMA|BRICO|BRICOMARCHE|BRICORAMA|MR BRICOLAGE|CONFORAMA|BUT|MAISONS DU MONDE|DARTY|BOULANGER|BHV|TRUFFAUT|JARDILAND)\b/ },
+  { id: "animaux", name: "Animaux", level: "uti", re: /\b(VETERINAIRE|VETO|ANIMALERIE|ZOOPLUS|MAXI ZOO|MEDOR)\b/ },
+  { id: "jeux", name: "Jeux d'argent", level: "sup", re: /\b(FDJ|FRANCAISE DES JEUX|PMU|BETCLIC|WINAMAX|UNIBET|PARIONS|ZEBET|PARIONSSPORT|CASINO BARRIERE|POKERSTARS)\b/ },
+  { id: "tabac", name: "Tabac", level: "sup", re: /\b(TABAC|BUREAU DE TABAC|CIGARETTE|VAPE|VAPOTEUSE|CIGARETTE ELECTRONIQUE|LE PETIT VAPOTEUR|VAPOS|VAPO|VAPOTE|VAPOSHOP|TABAK|DAMPF|VAPOSTORE|SWEETECIG|OHVAPOTEUR|SHISHA|TOBACCO|LEGMOD47|VAPOREXMACHINA)\b/ },
+  { id: "loisirs", name: "Loisirs & sorties", level: "sup", re: /\b(CINEMA|UGC|PATHE|GAUMONT|MK2|CGR|KINEPOLIS|TICKETMASTER|FNAC SPECTACLES|BILLETREDUC|DIGITICK|SHOTGUN|THEATRE|CONCERT|MUSEE|BOWLING|ESCAPE|KARTING|LASER|DISNEYLAND|PARC ASTERIX|DISCOTHEQUE|CLUBBING|WEEZEVENT|TICKETINGCINE|CENTRE NAUTIQUE|AIRSOFT)\b/ },
+  { id: "voyages", name: "Voyages & vacances", level: "sup", re: /\b(AIRBNB|BOOKING|HOTEL|IBIS|ACCOR|NOVOTEL|EXPEDIA|RYANAIR|EASYJET|AIR FRANCE|TRANSAVIA|VOLOTEA|VUELING|LASTMINUTE|OPODO|ABRITEL|CLUB MED|PIERRE ET VACANCES|CAMPING)\b/ },
+  { id: "shopping", name: "Shopping & achats en ligne", level: "sup", re: /\b(AMAZON|AMZN|CDISCOUNT|FNAC|ZARA|H M|PRIMARK|KIABI|UNIQLO|DECATHLON|ACTION|GIFI|SEPHORA|NOCIBE|MARIONNAUD|YVES ROCHER|ZALANDO|SHEIN|TEMU|ALIEXPRESS|VINTED|LEBONCOIN|ETSY|EBAY|WISH|APPLE STORE|LA REDOUTE|CELIO|JULES|BERSHKA|PULL BEAR|MANGO|GALERIES LAFAYETTE|PRINTEMPS|NIKE|ADIDAS|FOOT LOCKER|COURIR|MICROMANIA|CULTURA|LA HALLE|BOUYGUES STORE|MEDIAMARKT|MEDIA MARKT|SATURN|DEICHMANN|KIK|THALIA|HEMA|WOOLWORTH|ARMAND THIERY|SPORT 2000|DISTRICENTER|ALIPAY|AROMA ZONE|RELAY|HAPPYCASH|CASH CONVERTERS)\b/ },
+  { id: "frais", name: "Frais bancaires", level: "sup", re: /\b(FRAIS|COMMISSION|COMMISSIONS|COTISATION CARTE|COTIS CARTE|AGIOS|INTERETS DEBITEURS|FRAIS TENUE|INCIDENT|OPPOSITION|REJET PRLV|FEE|FEES)\b/ },
+  { id: "especes", name: "Retraits d'espèces", level: "uti", re: /\b(RETRAIT|RETRAIT DAB|DAB|ATM|CASH WITHDRAWAL|WITHDRAWAL)\b/ },
+  { id: "dons", name: "Dons & cadeaux", level: "uti", re: /\b(DON|DONS|FONDATION|CROIX ROUGE|RESTOS DU COEUR|UNICEF|MEDECINS SANS FRONTIERES|SECOURS|HELLOASSO|CADEAU|LEETCHI|SAPEURS POMPIERS)\b/ },
+  { id: "virements", name: "Virements à des proches", level: "uti", onlyNegative: true, re: /^(VIR|VIREMENT|VIR SEPA|VIREMENT SEPA|VIR INST|TRANSFER|TO|PAIEMENT LYDIA|LYDIA|PAYPAL|PAYLIB|WERO)\b/ },
+  { id: "foyer", name: "Charges du foyer (électricité, nourriture…)", level: "ess", onlyNegative: true, re: null },
+  { id: "pro", name: "Activité pro (hors budget perso)", kind: "pro", re: null },
+  { id: "autre", name: "À classer", level: "uti", re: null },
+  { id: "entrees", name: "Autres entrées d'argent", kind: "income", re: null }
+];
+const CAT = Object.fromEntries(CATS.map(c => [c.id, c]));
+const STREAMING = /\b(NETFLIX|DISNEY|PRIME VIDEO|AMAZON PRIME|CANAL|MYCANAL|HBO|MAX COM|PARAMOUNT|CRUNCHYROLL|DAZN|BEIN|MOLOTOV|OCS|APPLE TV|SPOTIFY|DEEZER|YOUTUBE|TIDAL|QOBUZ)\b/;
+const MUSIC = /\b(SPOTIFY|DEEZER|TIDAL|QOBUZ|YOUTUBE MUSIC|APPLE MUSIC)\b/;
+
+// Catégories fournies par certaines banques (Boursorama, N26, Revolut…) : utilisées quand le libellé ne suffit pas.
+const BANK_CAT_MAP = [
+  [/aliment|supermarch|groceries|courses/, "courses"],
+  [/restau|bar|cafe|fast|food|eating/, "restaurants"],
+  [/carbur|transport|voiture|auto|parking|peage|travel/, "transport"],
+  [/loyer|logement|housing|rent|immobil/, "logement"],
+  [/energie|electric|gaz|eau|utilities/, "energie"],
+  [/sante|pharma|medec|health/, "sante"],
+  [/assuranc|insurance|mutuel/, "assurances"],
+  [/telecom|telephon|internet|mobile/, "telecom"],
+  [/abonnement|multimedia|streaming|subscription|media/, "abonnements"],
+  [/loisir|sortie|spectacle|culture|entertainment|leisure/, "loisirs"],
+  [/voyage|hotel|vacance|holiday/, "voyages"],
+  [/shopping|vetement|habillement|achats|clothing|high tech/, "shopping"],
+  [/frais bancaire|bank fee|commission/, "frais"],
+  [/retrait|cash|especes|atm/, "especes"],
+  [/impot|taxe|tax/, "impots"],
+  [/epargne|savings|placement/, "epargne"],
+  [/salaire|revenu|income|salary/, "revenus"],
+  [/sport|bien-etre|beaute|coiff/, "sport"],
+  [/maison|bricolage|ameublement|home/, "maison"],
+  [/animaux|pets/, "animaux"],
+  [/enfant|scolar|education/, "education"],
+  [/tabac/, "tabac"],
+  [/jeux d.argent|paris|gambling/, "jeux"]
+];
+
+/* ============================== Utilitaires ============================== */
+const $ = s => document.querySelector(s);
+// Montants toujours au centime près, comme sur le relevé : rien n'est arrondi à l'affichage.
+const eur = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const eur2 = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const pct = v => (isFinite(v) ? Math.round(v * 100) : 0) + " %";
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
+const low = s => norm(s).toLowerCase();
+const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+const monthLabel = k => { const [y, m] = k.split("-"); return MONTHS[+m - 1] + " " + y.slice(2); };
+const dayFmt = d => d.toLocaleDateString("fr-FR", { day: "2-digit", month: "short" });
+const median = a => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("budgetclair." + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem("budgetclair." + k, JSON.stringify(v)); } catch (e) { /* stockage indisponible : l'appli marche quand même */ } },
+  clear() { try { Object.keys(localStorage).filter(k => k.startsWith("budgetclair.")).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+};
+
+/* ============================== Lecture CSV ============================== */
+function decode(buf) {
+  let bytes = new Uint8Array(buf);
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(bytes).replace(/^﻿/, ""); }
+  catch (e) { return new TextDecoder("windows-1252").decode(bytes); }
+}
+
+function parseCSV(text, delim) {
+  const rows = []; let row = [], cell = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+      else cell += c;
+    } else if (c === '"') q = true;
+    else if (c === delim) { row.push(cell); cell = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      row.push(cell); rows.push(row); row = []; cell = "";
+    } else cell += c;
+  }
+  if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
+  return rows.map(r => r.map(x => x.trim())).filter(r => r.some(x => x !== ""));
+}
+
+function detectDelimiter(text) {
+  const sample = text.split(/\r?\n/).slice(0, 30).join("\n");
+  let best = ";", bestScore = -1;
+  for (const d of [";", ",", "\t", "|"]) {
+    const rows = parseCSV(sample, d);
+    const counts = rows.map(r => r.length).filter(n => n > 1);
+    if (!counts.length) continue;
+    const freq = {}; counts.forEach(n => freq[n] = (freq[n] || 0) + 1);
+    const [mode, hits] = Object.entries(freq).sort((a, b) => b[1] - a[1])[0];
+    const score = hits * Math.min(+mode, 12);
+    if (score > bestScore) { bestScore = score; best = d; }
+  }
+  return best;
+}
+
+function parseAmount(v) {
+  if (v == null) return NaN;
+  let s = String(v).replace(/[\s  ]/g, "").replace(/\u2212/g, "-").replace(/€|EUR|eur|\$|£/g, "");
+  if (!s) return NaN;
+  let neg = false;
+  if (/^\(.*\)$/.test(s)) { neg = true; s = s.slice(1, -1); }
+  if (/-$/.test(s)) { neg = true; s = s.slice(0, -1); }
+  if (/^\+/.test(s)) s = s.slice(1);
+  const lc = s.lastIndexOf(","), ld = s.lastIndexOf(".");
+  if (lc > -1 && ld > -1) s = lc > ld ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
+  else if (lc > -1) s = s.replace(",", ".");
+  if (!/^-?\d+(\.\d+)?$/.test(s)) return NaN;
+  const n = parseFloat(s);
+  return neg ? -Math.abs(n) : n;
+}
+
+function parseDate(v) {
+  const s = String(v || "").trim();
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return mk(+m[1], +m[2], +m[3]);
+  m = s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/);
+  if (m) { let y = +m[3]; if (y < 100) y += 2000; return mk(y, +m[2], +m[1]); }
+  const L = leadingDate(s);
+  if (L && L.y) return mk(L.y, L.m, L.d);
+  return null;
+  function mk(y, mo, d) {
+    if (mo < 1 || mo > 12 || d < 1 || d > 31 || y < 1990 || y > 2100) return null;
+    return new Date(y, mo - 1, d, 12);
+  }
+}
+
+const FIELDS = [
+  { key: "date", label: "Date", need: true },
+  { key: "label", label: "Libellé", need: true },
+  { key: "detail", label: "Libellé complémentaire" },
+  { key: "amount", label: "Montant (signé)" },
+  { key: "debit", label: "Débit" },
+  { key: "credit", label: "Crédit" },
+  { key: "bankcat", label: "Catégorie de la banque" },
+  { key: "type", label: "Type d'opération" },
+  { key: "state", label: "État" },
+  { key: "product", label: "Compte (courant / épargne)" },
+  { key: "fee", label: "Frais" }
+];
+const HEAD_RULES = {
+  date: [/date (d )?op|date operation|started date|booking date|transaction date|date comptable|date de l operation|dateop/, /^date$|^date |date$/],
+  label: [/^libelle$|^libelle operation|label|description|payee|beneficiaire|intitule|marchand|merchant|counterparty|^nom|wording|libelle/],
+  detail: [/payment reference|reference|comment|memo|complementaire|detail|motif/],
+  amount: [/montant|amount|somme|^valeur$|value eur|amount eur/],
+  debit: [/debit|sortie|withdrawn|paid out/],
+  credit: [/credit|entree|paid in|deposit/],
+  bankcat: [/categor/],
+  type: [/^type$|type d|nature|transaction type|operation type/],
+  state: [/^state$|^statut$|^etat$|status/],
+  product: [/^product$|^produit$/],
+  fee: [/^frais$|^fee$|^fees$|^commission$/]
+};
+const HEAD_EXCLUDE = /balance|solde|valeur date|date valeur|dateval|value date|fee|frais|currency|devise|account|compte|parent/;
+
+function findHeaderRow(rows) {
+  let best = -1, bestScore = 1;
+  for (let i = 0; i < Math.min(rows.length, 25); i++) {
+    const cells = rows[i].map(low);
+    let score = 0;
+    for (const k of ["date", "label", "amount", "debit", "credit"]) if (cells.some(c => HEAD_RULES[k].some(r => r.test(c)))) score++;
+    if (cells.some(c => parseDate(c) || !isNaN(parseAmount(c)))) score -= 2;
+    if (score > bestScore) { bestScore = score; best = i; }
+  }
+  return best;
+}
+
+function guessMapping(rows, headerIdx) {
+  const header = headerIdx >= 0 ? rows[headerIdx].map(low) : [];
+  const data = rows.slice(headerIdx + 1);
+  const ncol = Math.max(...rows.map(r => r.length));
+  const map = {}; const used = new Set();
+  const take = (k, allowExcluded) => {
+    for (const r of HEAD_RULES[k]) {
+      for (let c = 0; c < header.length; c++) {
+        if (used.has(c) && k !== "bankcat") continue;
+        const h = header[c];
+        if (!allowExcluded && HEAD_EXCLUDE.test(h) && !(k === "date" && /op/.test(h))) continue;
+        if (r.test(h)) { map[k] = c; used.add(c); return; }
+      }
+    }
+  };
+  if (header.length) {
+    take("date"); take("amount"); take("debit"); take("credit"); take("bankcat"); take("type"); take("state"); take("product"); take("fee", true); take("label"); take("detail");
+    if (map.bankcat == null) take("bankcat", true);
+  }
+  // Complément par les données si l'en-tête ne suffit pas
+  const stats = [];
+  for (let c = 0; c < ncol; c++) {
+    const vals = data.slice(0, 200).map(r => r[c] || "").filter(Boolean);
+    const n = vals.length || 1;
+    stats.push({
+      c, filled: vals.length / Math.max(1, Math.min(200, data.length)),
+      date: vals.filter(v => parseDate(v)).length / n,
+      num: vals.filter(v => !isNaN(parseAmount(v))).length / n,
+      neg: vals.filter(v => parseAmount(v) < 0).length / n,
+      len: vals.reduce((a, v) => a + v.length, 0) / n
+    });
+  }
+  const free = s => !Object.values(map).includes(s.c);
+  if (map.date == null) { const s = stats.filter(free).filter(s => s.date > .8).sort((a, b) => b.date - a.date)[0]; if (s) map.date = s.c; }
+  if (map.amount == null && map.debit == null) {
+    const s = stats.filter(free).filter(s => s.num > .8 && s.neg > 0).sort((a, b) => b.filled - a.filled)[0];
+    if (s) map.amount = s.c;
+  }
+  if (map.label == null) { const s = stats.filter(free).filter(s => s.date < .5 && s.num < .5).sort((a, b) => b.len - a.len)[0]; if (s) map.label = s.c; }
+  return map;
+}
+
+// Les relevés PDF Revolut ajoutent sous chaque opération des lignes de détail (« À : … », « De : … »,
+// « Carte : 4165******9167 », « Référence : … »). Le libellé garde le nom du commerçant ou du
+// bénéficiaire, comme dans l'export Excel ; le détail est gardé à part, sans numéro de carte ni IBAN.
+const DETAIL_SPLIT = /\s(?:À|A|De|Carte|Référence|Reference|Réf|From|Card) : /;
+function splitLabel(raw) {
+  const s = String(raw || "").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+  const m = DETAIL_SPLIT.exec(s);
+  if (!m || m.index < 2) return { label: s, detail: "" };
+  const detail = s.slice(m.index)
+    .replace(/\s?Carte : \S+/g, "")
+    .replace(/\b[A-Z]{2}\d{2}[A-Z0-9]{10,30}\b/g, "")
+    .replace(/\s(À|A|De|Référence|Reference|Réf|From) : -?(?=\s|$)/g, "")
+    .replace(/[\s,]+$/, "").trim();
+  return { label: s.slice(0, m.index).trim(), detail };
+}
+function buildTransactions(rows, headerIdx, map, invert) {
+  const out = [], plans = []; let skipped = 0;
+  for (const r of rows.slice(headerIdx + 1)) {
+    const date = parseDate(r[map.date]);
+    const pm = /abonnement\s+(standard|plus|premium|metal|ultra)\b/i.exec(r[map.label] || "");
+    let amt = NaN;
+    if (map.amount != null) amt = parseAmount(r[map.amount]);
+    if (isNaN(amt) && (map.debit != null || map.credit != null)) {
+      const d = map.debit != null ? parseAmount(r[map.debit]) : NaN;
+      const c = map.credit != null ? parseAmount(r[map.credit]) : NaN;
+      if (!isNaN(d) && d !== 0) amt = -Math.abs(d);
+      else if (!isNaN(c) && c !== 0) amt = Math.abs(c);
+    }
+    if (map.state != null) {
+      const st = low(r[map.state]);
+      if (/revert|renvoy|declin|failed|annul|refus|pending|en attente|en cours/.test(st)) { skipped++; continue; }
+    }
+    // Frais facturés à part (colonne « Frais » de Revolut) : une opération de frais bancaires distincte.
+    // Le forfait Metal ou Premium arrive ainsi, sur une ligne à 0 € dont seuls les frais sont remplis.
+    const fee = map.fee != null ? parseAmount(r[map.fee]) : NaN, hasFee = !isNaN(fee) && fee !== 0;
+    if (pm && date && !isNaN(amt)) plans.push({ plan: pm[1].toLowerCase(), date: date.getTime(), amount: Math.abs(amt) || (hasFee ? Math.abs(fee) : 0) });
+    if (!date || isNaN(amt) || (amt === 0 && !hasFee)) { skipped++; continue; }
+    if (invert) amt = -amt;
+    const sp = splitLabel(r[map.label]);
+    const label = [sp.label, map.detail != null ? r[map.detail] : ""].filter(Boolean).join(" · ") || "(sans libellé)";
+    const acct = map.product != null && /savings|epargne|épargne|livret|coffre|vault|d[ée]p[ôo]t|deposit/i.test(r[map.product] || "") ? "epargne" : "";
+    if (hasFee) out.push({ date: date.getTime(), amount: -Math.round(Math.abs(fee) * 100) / 100, label: amt === 0 ? label : "Frais · " + label, type: "", bankcat: "", src: state.fileSrc || "", acct, forceCat: "frais" });
+    if (amt === 0) continue;
+    out.push({
+      date: date.getTime(), amount: Math.round(amt * 100) / 100, label, detail: sp.detail, src: state.fileSrc || "",
+      type: map.type != null ? (r[map.type] || "") : "",
+      bankcat: map.bankcat != null ? (r[map.bankcat] || "") : "",
+      acct
+    });
+  }
+  out.sort((a, b) => b.date - a.date);
+  return { tx: out, skipped, plans };
+}
+
+/* ============================== Lecture PDF ============================== */
+// pdf.js est téléchargé une seule fois depuis cdnjs, puis gardé en cache pour le hors-ligne.
+// Le PDF lui-même est lu dans la page : son contenu ne part nulle part.
+const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+let pdfReady = null;
+function loadScript(src) {
+  return new Promise((ok, ko) => {
+    const el = document.createElement("script");
+    el.src = src; el.crossOrigin = "anonymous"; el.onload = ok; el.onerror = () => ko(new Error("script"));
+    document.head.appendChild(el);
+  });
+}
+function loadPdfJs() {
+  // Le « worker » est chargé comme un script ordinaire : pdf.js l'exécute alors dans la page,
+  // ce qui évite un Worker d'une autre origine (refusé par les navigateurs) et marche hors-ligne.
+  if (!pdfReady) pdfReady = loadScript(PDFJS + "pdf.worker.min.js")
+    .then(() => loadScript(PDFJS + "pdf.min.js"))
+    .then(() => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + "pdf.worker.min.js"; return window.pdfjsLib; })
+    .catch(e => { pdfReady = null; throw e; });
+  return pdfReady;
+}
+
+const AMT_RE = /^[-+−]?\s?(?:€|EUR|\$|£)?\s?\d{1,3}(?:[\s  .]\d{3})*[,.]\d{2}\s?(?:€|EUR)?\s?[-+]?$|^[-+−]?\s?(?:€|EUR|\$|£)?\s?\d+[,.]\d{2}\s?(?:€|EUR)?$/;
+const AMT_TAIL = /^(.*\S)\s+([-+−]?(?:€|\$|£)?\d{1,3}(?:[\s  .]\d{3})*,\d{2}|[-+−]?(?:€|\$|£)?\d+[.,]\d{2})\s?(?:€|EUR)?$/;
+const SHORT_DATE = /^\d{1,2}[\/.\-]\d{1,2}(?:[\/.\-]\d{2,4})?$/;
+const MONTH_NAMES = { JAN: 1, JANV: 1, JANVIER: 1, JANUARY: 1, FEV: 2, FEVR: 2, FEVRIER: 2, FEB: 2, FEBRUARY: 2, MAR: 3, MARS: 3, MARCH: 3, AVR: 4, AVRIL: 4, APR: 4, APRIL: 4, MAI: 5, MAY: 5, JUIN: 6, JUN: 6, JUNE: 6, JUIL: 7, JUILLET: 7, JUL: 7, JULY: 7, AOU: 8, AOUT: 8, AUG: 8, AUGUST: 8, SEP: 9, SEPT: 9, SEPTEMBRE: 9, SEPTEMBER: 9, OCT: 10, OCTOBRE: 10, OCTOBER: 10, NOV: 11, NOVEMBRE: 11, NOVEMBER: 11, DEC: 12, DECEMBRE: 12, DECEMBER: 12 };
+const PDF_SKIP = /^(SOLDE|ANCIEN SOLDE|NOUVEAU SOLDE|TOTAL|TOTAUX|SOUS TOTAL|REPORT|BALANCE|OPENING|CLOSING|MONTANT|DATE)\b/;
+
+// Date en tête de ligne : « 03/08 », « 03/08/2026 », « 3 août 2026 », « 3 Aug 2026 ».
+function leadingDate(text) {
+  let m = text.match(/^(\d{1,2})[\/.\-](\d{1,2})(?:[\/.\-](\d{2,4}))?(?=\s|$)/);
+  if (m) return { d: +m[1], m: +m[2], y: m[3] ? (+m[3] < 100 ? +m[3] + 2000 : +m[3]) : null, len: m[0].length };
+  m = text.match(/^(\d{1,2})\s+([A-Za-zÀ-ÿ]{3,9})\.?(?:\s+(\d{4}))?(?=\s|$)/);
+  if (m) { const mo = MONTH_NAMES[norm(m[2])]; if (mo) return { d: +m[1], m: mo, y: m[3] ? +m[3] : null, len: m[0].length }; }
+  return null;
+}
+
+async function pdfToLines(buf) {
+  const lib = await loadPdfJs();
+  const doc = await lib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise;
+  const out = []; let chars = 0;
+  for (let p = 1; p <= doc.numPages; p++) {
+    const page = await doc.getPage(p);
+    const tc = await page.getTextContent();
+    const items = tc.items.filter(i => i.str && i.str.trim()).map(i => ({ s: i.str, x: i.transform[4], y: i.transform[5], w: i.width, h: Math.abs(i.transform[3]) || 8 }));
+    items.forEach(i => chars += i.s.length);
+    items.sort((a, b) => b.y - a.y || a.x - b.x);
+    const lines = [];
+    for (const it of items) {
+      const L = lines.slice(-3).find(l => Math.abs(l.y - it.y) <= Math.max(2, it.h * 0.4));
+      if (L) L.items.push(it); else lines.push({ y: it.y, page: p, items: [it] });
+    }
+    for (const L of lines) {
+      L.items.sort((a, b) => a.x - b.x);
+      const toks = [];
+      for (const it of L.items) {
+        const prev = toks[toks.length - 1];
+        const gap = prev ? it.x - prev.r : Infinity;
+        if (prev && gap < it.h * 0.25) { prev.s += it.s; prev.r = it.x + it.w; }
+        else if (prev && gap < it.h * 0.7 && /^[-+−]?\d{1,3}$/.test(prev.s.trim()) && /^\d{3}([.,]\d{2})?/.test(it.s.trim())) { prev.s += " " + it.s; prev.r = it.x + it.w; }
+        else toks.push({ s: it.s, x: it.x, r: it.x + it.w });
+      }
+      // Un bloc « libellé … 23,40 » dans un seul morceau de texte : on sépare le montant.
+      const split = [];
+      for (const t of toks) {
+        const s = t.s.trim(), m = s.match(AMT_TAIL);
+        if (m && !AMT_RE.test(s)) {
+          const cut = t.x + (t.r - t.x) * (m[1].length / s.length);
+          split.push({ s: m[1], x: t.x, r: cut }, { s: m[2], x: cut, r: t.r });
+        } else split.push({ s, x: t.x, r: t.r });
+      }
+      L.toks = split.filter(t => t.s);
+      L.text = L.toks.map(t => t.s).join(" ").replace(/\s+/g, " ").trim();
+      out.push(L);
+    }
+  }
+  return { lines: out, chars };
+}
+
+// Certains relevés (Revolut) écrivent une opération sur 2 ou 3 lignes très serrées :
+// « 2 sept. » / « 2026 » dans la colonne Date, le montant entre les deux, « € » en dessous.
+// On regroupe ces lignes serrées en une seule, colonne par colonne. Une ligne qui commence
+// par une date ouvre toujours une nouvelle opération.
+function mergeBlocks(lines) {
+  const blocks = []; let cur = null;
+  for (const L of lines) {
+    const h = Math.max(...L.items.map(i => i.h)) || 8;
+    if (cur && L.page === cur.page && !leadingDate(L.text) && cur.lastY - L.y <= h * 1.15 + 1) { cur.parts.push(L); cur.lastY = L.y; continue; }
+    cur = { page: L.page, y: L.y, lastY: L.y, parts: [L] }; blocks.push(cur);
+  }
+  return blocks.map(B => {
+    if (B.parts.length === 1) { B.parts[0].lastY = B.parts[0].y; return B.parts[0]; }
+    const cols = [];
+    for (const L of B.parts) for (const t of L.toks) {
+      const c = cols.find(c => t.x < c.r + 2 && t.r > c.x - 2);
+      if (c) { c.s += " " + t.s; c.x = Math.min(c.x, t.x); c.r = Math.max(c.r, t.r); } else cols.push({ s: t.s, x: t.x, r: t.r });
+    }
+    cols.sort((a, b) => a.x - b.x);
+    return { y: B.y, lastY: B.lastY, page: B.page, items: B.parts.flatMap(p => p.items), toks: cols, text: cols.map(c => c.s).join(" ").replace(/\s+/g, " ").trim() };
+  });
+}
+
+// Informations du relevé utiles à l'analyse : type de compte, taux, soldes, impôt retenu.
+function pdfMeta(lines, name) {
+  const all = lines.map(L => L.text).join(" ");
+  const amtAfter = re => { const m = all.match(new RegExp(re.source + "\\s*:?\\s*([-−]?\\s?\\d{1,3}(?:[\\s.]\\d{3})*,\\d{2}|[-−]?\\d+[.,]\\d{2})", "i")); return m ? parseAmount(m[1]) : null; };
+  const num = re => { const m = all.match(re); return m ? parseFloat(m[1].replace(",", ".")) : null; };
+  const head = norm(lines.slice(0, 12).map(L => L.text).join(" "));
+  const meta = {
+    acct: /RELEVE D EPARGNE|SAVINGS STATEMENT|RELEVE DE (COMPTE )?LIVRET|RELEVE DE COMPTE D EPARGNE/.test(head) || /savings|epargne|épargne|livret/i.test(name) ? "epargne" : "",
+    rate: num(/(?:taux d['’]int[ée]r[êe]t(?: brut| annuel| nominal)?|gross interest rate|interest rate|AER)\s*:?\s*(\d+(?:[.,]\d+)?)\s?%/i),
+    pfu: num(/pr[ée]l[èe]vement forfaitaire\s+(?:lib[ée]ratoire\s+|unique\s+)?(?:de\s+)?(\d+(?:[.,]\d+)?)\s?%/i),
+    open: amtAfter(/(?:solde d['’]ouverture|opening balance|ancien solde)/),
+    close: amtAfter(/(?:solde de cl[ôo]ture|closing balance|nouveau solde)/)
+  };
+  const it = amtAfter(/imp[ôo]t sur le revenu retenu/), soc = amtAfter(/(?:surtaxes sociales retenues|pr[ée]l[èe]vements sociaux retenus)/);
+  meta.taxWithheld = it == null && soc == null ? null : (it || 0) + (soc || 0);
+  return meta;
+}
+
+function pdfLinesToRows(lines) {
+  // Date de fin du relevé : la date complète la plus récente du document (sert à dater « 03/08 »).
+  let ref = null;
+  for (const L of lines) for (const m of L.text.matchAll(/\b(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})\b|\b(\d{1,2})\s+([A-Za-zÀ-ÿ]{3,9})\.?\s+(\d{4})\b/g)) {
+    const mo = m[1] ? +m[2] : MONTH_NAMES[norm(m[5])];
+    if (!mo || mo > 12) continue;
+    const d = m[1] ? new Date(+m[3], mo - 1, +m[1]) : new Date(+m[6], mo - 1, +m[4]);
+    if (!isNaN(d) && d.getFullYear() > 1990 && d.getFullYear() < 2100 && (!ref || d > ref)) ref = d;
+  }
+  if (!ref) ref = new Date();
+  lines = mergeBlocks(lines);
+  const rows = [["Date", "Libellé", "Montant", "Produit"]];
+  let cols = null, guessed = 0, prevTx = null, headerSeen = false, section = "", others = 0;
+  const colOf = (t, c) => Math.min(Math.abs((t.x + t.r) / 2 - c.c), Math.abs(t.r - c.r));
+  for (const L of lines) {
+    // Un relevé Revolut enchaîne plusieurs sections : le compte courant, le compte d'épargne
+    // (« Transactions de dépôt ») et le compte d'un proche rattaché (« compte appartenant à … »,
+    // compte d'un enfant par exemple). Ce dernier n'est pas le vôtre : ses opérations sont ignorées,
+    // l'argent que vous y envoyez compte déjà comme un virement depuis votre compte.
+    const head = norm(L.text);
+    if (/^TRANSACTIONS\b/.test(head)) {
+      section = /APPARTENANT A|BELONGING TO|OWNED BY/.test(head) ? "autre" : /\b(DEPOT|DEPOSIT|EPARGNE|SAVINGS)\b/.test(head) ? "Dépôt" : "";
+      prevTx = null; continue;
+    }
+    // Paiements renvoyés (annulés) ou encore en attente : jamais débités, donc pas des dépenses.
+    if (/^(RENVOYE|REVERTED|ANNULE|EN ATTENTE|PENDING)\b/.test(head) && !leadingDate(L.text)) { section = "annule"; prevTx = null; continue; }
+    const lt = L.toks.map(t => low(t.s));
+    const deb = L.toks.find((t, i) => /^(debit|debits|montant debit|sorties?|money out|paid out|retraits?|depenses?|argent sortant|sortant)\b/.test(lt[i]));
+    const cre = L.toks.find((t, i) => /^(credit|credits|montant credit|entrees?|money in|paid in|versements?|recettes?|argent entrant|entrant)\b/.test(lt[i]));
+    if (deb && cre) {
+      const bal = L.toks.find((t, i) => /^(solde|balance)\b/.test(lt[i]));
+      cols = { deb: { c: (deb.x + deb.r) / 2, r: deb.r }, cre: { c: (cre.x + cre.r) / 2, r: cre.r }, bal: bal ? { c: (bal.x + bal.r) / 2, r: bal.r } : null };
+      headerSeen = true; prevTx = null; continue;
+    }
+    const dt = leadingDate(L.text);
+    const amts = L.toks.filter((t, i) => i > 0 && AMT_RE.test(t.s));
+    if (!dt || !amts.length) {
+      // Libellé sur deux lignes : la ligne suivante, sans date ni montant, complète le précédent.
+      if (prevTx && !dt && !amts.length && L.page === prevTx.page && L.text.length < 70 && prevTx.lastY - L.y <= (Math.max(...L.items.map(i => i.h)) || 8) * 2.2 && L.toks[0].x > prevTx.x0 + 5 && !PDF_SKIP.test(norm(L.text)) && prevTx.extra < 1) { prevTx.row[1] += " " + L.text; prevTx.extra++; prevTx.lastY = L.lastY; }
+      else prevTx = null;
+      continue;
+    }
+    let label = L.text.slice(dt.len).trim();
+    for (const a of amts) label = label.replace(a.s, " ");
+    label = label.split(" ").filter(w => !SHORT_DATE.test(w) && !/^\d+(?:[.,]\d+)?%$/.test(w)).join(" ").replace(/\s+/g, " ").replace(/^[-–:·\s]+|[-–:·\s€]+$/g, "").trim();
+    if (!label || PDF_SKIP.test(norm(label))) { prevTx = null; continue; }
+    let pick = null, sign = 0;
+    if (cols) {
+      let best = Infinity;
+      for (const a of amts) for (const k of ["deb", "cre", "bal"]) {
+        if (!cols[k]) continue;
+        const d = colOf(a, cols[k]);
+        if (d < best) { best = d; pick = a; sign = k === "deb" ? -1 : k === "cre" ? 1 : 0; }
+      }
+      if (sign === 0) { // le plus proche est le solde : prendre l'autre montant de la ligne
+        const others = amts.filter(a => a !== pick);
+        if (others.length) { pick = others[0]; sign = colOf(pick, cols.deb) <= colOf(pick, cols.cre) ? -1 : 1; } else pick = null;
+      }
+    } else {
+      pick = amts.length >= 2 ? amts[amts.length - 2] : amts[0];
+    }
+    if (!pick) { prevTx = null; continue; }
+    const v = parseAmount(pick.s);
+    if (isNaN(v) || v === 0) { prevTx = null; continue; }
+    if (/^[-−]|-$/.test(pick.s.trim())) sign = -1;
+    else if (/^\+/.test(pick.s.trim())) sign = 1;
+    if (!sign) { guessed++; sign = /\b(VIR(EMENT)? (RECU|DE|EN VOTRE FAVEUR)|SALAIRE|REMBOURSEMENT|REMB|AVOIR|CAF|CPAM|VERSEMENT|DEPOT|REFUND)\b/.test(norm(label)) ? 1 : -1; }
+    let y = dt.y;
+    if (!y) { y = ref.getFullYear(); if (dt.m > ref.getMonth() + 1) y--; }
+    const iso = `${y}-${String(dt.m).padStart(2, "0")}-${String(dt.d).padStart(2, "0")}`;
+    if (section === "autre") { others++; prevTx = null; continue; }
+    if (section === "annule") { prevTx = null; continue; }
+    const row = [iso, label, (sign * Math.abs(v)).toFixed(2), section];
+    rows.push(row); prevTx = { row, page: L.page, extra: 0, lastY: L.lastY, x0: L.toks[0].x };
+  }
+  return { rows, headerSeen, guessed, others };
+}
+
+async function loadPdf(buf, name) {
+  setStatus("Lecture du PDF…");
+  let res;
+  try { res = await pdfToLines(buf); }
+  catch (e) {
+    if (e && e.name === "PasswordException") return setStatus("Ce PDF est protégé par un mot de passe. Téléchargez une version sans mot de passe depuis votre banque, ou utilisez l'export CSV.", "crit");
+    if (e && e.message === "script") return setStatus("Le lecteur de PDF n'a pas pu être téléchargé. Ouvrez l'appli une première fois avec une connexion Internet : il reste ensuite disponible hors-ligne. Les fichiers CSV marchent sans connexion.", "crit");
+    return setStatus("Ce fichier PDF n'a pas pu être ouvert. Vérifiez qu'il n'est pas abîmé, ou utilisez l'export CSV de votre banque.", "crit");
+  }
+  if (res.chars < 40) return setStatus("Ce PDF ne contient pas de texte : c'est probablement un document scanné. Téléchargez le relevé directement depuis l'appli de la banque, ou utilisez l'export CSV.", "crit");
+  const { rows, headerSeen, guessed, others } = pdfLinesToRows(res.lines);
+  if (rows.length < 2) return setStatus("Je n'ai pas trouvé de tableau d'opérations dans ce PDF (lignes qui commencent par une date et contiennent un montant). L'export CSV de votre banque sera plus fiable.", "crit");
+  const note = [guessed ? `Colonnes Débit / Crédit non trouvées pour ${guessed} opération${guessed > 1 ? "s" : ""} : leur sens (dépense ou entrée) a été deviné d'après le libellé. Vérifiez dans l'onglet Opérations.` : (!headerSeen ? "Relevé PDF lu sans en-tête de colonnes : vérifiez quelques montants dans l'onglet Opérations." : ""),
+    others ? `${others} opération${others > 1 ? "s" : ""} du compte d'un proche rattaché à ce relevé ${others > 1 ? "ont été laissées" : "a été laissée"} de côté : ce n'est pas votre compte, l'argent que vous lui envoyez compte déjà comme un virement.` : ""].filter(Boolean).join(" ");
+  const meta = pdfMeta(res.lines, name);
+  if (meta.acct) { state.metas[name] = { ...meta, at: Date.now() }; store.set("metas", state.metas); }
+  Object.assign(state, { rows, headerIdx: 0, map: { date: 0, label: 1, amount: 2, product: 3 }, file: name, fileSrc: "pdf", fileAcct: meta.acct, fileBank: /REVOLUT/.test(norm(res.lines.slice(0, 60).map(L => L.text).join(" "))) ? "revolut" : "", sample: false, invert: false, showAll: false, openCat: null, catFilter: "", pdfNote: note, infoNote: "", histBefore: store.get("history", []) });
+  applyMapping();
+}
+
+/* ============================== Lecture Excel (.xlsx) ============================== */
+// Un fichier .xlsx est une archive ZIP de fichiers XML. On l'ouvre ici avec les outils du
+// navigateur (DecompressionStream, DOMParser) : aucune bibliothèque, rien n'est envoyé.
+async function unzip(buf) {
+  const u8 = new Uint8Array(buf), dv = new DataView(buf);
+  let eocd = -1;
+  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error("zip");
+  const n = dv.getUint16(eocd + 10, true); let p = dv.getUint32(eocd + 16, true);
+  const files = {};
+  for (let k = 0; k < n; k++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) throw new Error("zip");
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), flags = dv.getUint16(p + 8, true);
+    const nlen = dv.getUint16(p + 28, true), xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nlen));
+    files[name] = { method, csize, off, encrypted: !!(flags & 1) };
+    p += 46 + nlen + xlen + clen;
+  }
+  const read = async name => {
+    const f = files[name]; if (!f) return null;
+    const start = f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true);
+    const data = u8.subarray(start, start + f.csize);
+    if (f.method === 0) return new TextDecoder().decode(data);
+    if (f.method !== 8 || typeof DecompressionStream === "undefined") throw new Error("zip");
+    return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+  };
+  return { names: Object.keys(files), read };
+}
+
+const xmlEls = (node, tag) => Array.from(node.getElementsByTagNameNS("*", tag));
+const xmlParse = s => new DOMParser().parseFromString(s, "application/xml");
+// Certains exports (Revolut) contiennent un texte encodé deux fois (« DÃ©but ») et des
+// caractères échappés (« _x0089_ ») : on les remet d'aplomb.
+function fixText(s) {
+  s = s.replace(/_x([0-9A-Fa-f]{4})_/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+  if (/[ÃÂ][\u0080-¿]/.test(s) && !/[^\u0000-ÿ]/.test(s)) {
+    try { return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(s, c => c.charCodeAt(0))); } catch (e) { /* texte d'origine */ }
+  }
+  return s;
+}
+const colIndex = ref => { let n = 0; for (const ch of ref.replace(/\d+$/, "")) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
+function isDateFormat(id, code) {
+  if ((id >= 14 && id <= 22) || (id >= 45 && id <= 47) || (id >= 27 && id <= 36) || (id >= 50 && id <= 58)) return true;
+  if (!code) return false;
+  const c = code.replace(/"[^"]*"/g, "").replace(/\[[^\]]*\]/g, "").replace(/\\./g, "");
+  return /[dy]/i.test(c) && !/^general$/i.test(c);
+}
+
+async function readXlsx(buf) {
+  const z = await unzip(buf);
+  if (z.names.includes("EncryptedPackage")) throw new Error("password");
+  const wbXml = await z.read("xl/workbook.xml");
+  if (!wbXml) throw new Error("zip");
+  const wb = xmlParse(wbXml);
+  const date1904 = xmlEls(wb, "workbookPr").some(e => /^(1|true)$/.test(e.getAttribute("date1904") || ""));
+  const sheetNames = xmlEls(wb, "sheet").map(e => e.getAttribute("name"));
+  const rels = {}, relXml = await z.read("xl/_rels/workbook.xml.rels");
+  if (relXml) for (const e of xmlEls(xmlParse(relXml), "Relationship")) rels[e.getAttribute("Id")] = e.getAttribute("Target");
+  const sheetFiles = xmlEls(wb, "sheet").map((e, i) => {
+    const t = rels[e.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id") || e.getAttribute("r:id")];
+    return t ? "xl/" + t.replace(/^\/?xl\//, "").replace(/^\//, "") : `xl/worksheets/sheet${i + 1}.xml`;
+  });
+  const shared = [], ssXml = await z.read("xl/sharedStrings.xml");
+  if (ssXml) for (const si of xmlEls(xmlParse(ssXml), "si")) shared.push(fixText(xmlEls(si, "t").map(t => t.textContent).join("")));
+  const dateStyles = [], stXml = await z.read("xl/styles.xml");
+  if (stXml) {
+    const st = xmlParse(stXml), fmts = {};
+    for (const f of xmlEls(st, "numFmt")) fmts[f.getAttribute("numFmtId")] = f.getAttribute("formatCode");
+    const xfs = xmlEls(st, "cellXfs")[0];
+    if (xfs) xmlEls(xfs, "xf").forEach((xf, i) => { const id = +xf.getAttribute("numFmtId") || 0; dateStyles[i] = isDateFormat(id, fmts[id]); });
+  }
+  const serialToIso = v => {
+    const d = new Date(Date.UTC(date1904 ? 1904 : 1899, date1904 ? 0 : 11, date1904 ? 1 : 30) + Math.round(v * 864e5));
+    return d.toISOString().slice(0, 10);
+  };
+  const sheets = [];
+  for (let i = 0; i < sheetFiles.length; i++) {
+    const xml = await z.read(sheetFiles[i]); if (!xml) continue;
+    const rows = [];
+    for (const row of xmlEls(xmlParse(xml), "row")) {
+      const out = [];
+      for (const c of xmlEls(row, "c")) {
+        const t = c.getAttribute("t"), vEl = xmlEls(c, "v")[0], v = vEl ? vEl.textContent : "";
+        let val = v;
+        if (t === "s") val = shared[+v] || "";
+        else if (t === "inlineStr") val = fixText(xmlEls(c, "t").map(x => x.textContent).join(""));
+        else if (t === "str") val = fixText(v);
+        else if (t === "b") val = v === "1" ? "VRAI" : "FAUX";
+        else if (t === "e") val = "";
+        else if (v !== "" && dateStyles[+c.getAttribute("s") || 0] && isFinite(+v)) val = serialToIso(+v);
+        out[colIndex(c.getAttribute("r") || "A1")] = String(val).trim();
+      }
+      for (let k = 0; k < out.length; k++) if (out[k] == null) out[k] = "";
+      if (out.some(Boolean)) rows.push(out);
+    }
+    sheets.push({ name: sheetNames[i] || "Feuille " + (i + 1), rows });
+  }
+  return sheets;
+}
+
+async function loadExcel(buf, name) {
+  setStatus("Lecture du fichier Excel…");
+  let sheets;
+  try { sheets = await readXlsx(buf); }
+  catch (e) {
+    if (e && e.message === "password") return setStatus("Ce fichier Excel est protégé par un mot de passe. Enregistrez-le sans mot de passe, ou utilisez l'export CSV de votre banque.", "crit");
+    return setStatus("Ce fichier Excel n'a pas pu être ouvert. S'il s'agit d'un ancien format .xls, enregistrez-le en .xlsx ou en CSV depuis Excel ou Google Sheets.", "crit");
+  }
+  let best = null;
+  for (const sh of sheets) {
+    if (sh.rows.length < 2) continue;
+    const h = findHeaderRow(sh.rows), map = guessMapping(sh.rows, h);
+    const ok = map.date != null && map.label != null && (map.amount != null || map.debit != null || map.credit != null);
+    const score = (ok ? 1e7 : 0) + sh.rows.length;
+    if (!best || score > best.score) best = { ...sh, h, map, score };
+  }
+  if (!best) return setStatus("Ce fichier Excel ne contient pas de tableau d'opérations lisible.", "crit");
+  Object.assign(state, { rows: best.rows, headerIdx: best.h, map: best.map, file: name, fileSrc: "xlsx", fileBank: "", sample: false, invert: false, showAll: false, openCat: null, catFilter: "", pdfNote: "",
+    infoNote: sheets.length > 1 ? `Feuille utilisée : « ${esc(best.name)} ».` : "",
+    fileAcct: /savings|epargne|épargne|livret/i.test(name) ? "epargne" : "", histBefore: store.get("history", []) });
+  applyMapping();
+}
+
+/* ============================== Classement ============================== */
+const PREFIX = /^(CB|CARTE|CARTE X?\w*|PAIEMENT PAR CARTE|PAIEMENT CB|ACHAT CB|PAIEMENT|ACHAT|FACTURE CARTE|PRLV SEPA|PRLV|PRELEVEMENT SEPA|PRELEVEMENT|PRELEVEMENT EUROPEEN|VIR SEPA|VIREMENT SEPA|VIR INST|VIR|VIREMENT|VIREMENT EN VOTRE FAVEUR|AVOIR|RETRAIT DAB|DU|DE|EMIS|RECU|PAIEMENT ENVOYE PAR|ENVOYE PAR|PAYMENT FROM|VIREMENT A|VIREMENT DE|VIR A|VIR DE|TO|FROM|RETRAIT D ESPECES A|RETRAIT D ESPECES|SUR LA|A PARTIR DE|A)\s+/;
+function merchantKey(label) {
+  let s = norm(label), prev;
+  do { prev = s; s = s.replace(PREFIX, ""); } while (s !== prev);
+  const words = s.split(" ").filter(w => !/\d/.test(w) && w.length > 1 && !/^(SAS|SARL|SA|FR|FRANCE|PARIS|LYON|MARSEILLE|WWW|COM|HTTPS)$/.test(w));
+  return words.slice(0, 2).join(" ") || norm(label).slice(0, 20);
+}
+
+function ruleCategory(t) {
+  const text = norm(t.type + " " + t.label);
+  const pos = t.amount > 0;
+  for (const c of CATS) {
+    if (!c.re) continue;
+    if (c.onlyPositive && !pos) continue;
+    if (c.id === "revenus" && !pos) continue;
+    if (c.onlyNegative && pos) continue;
+    if (c.re.test(text)) return c.id;
+  }
+  if (t.bankcat) {
+    const b = low(t.bankcat);
+    for (const [re, id] of BANK_CAT_MAP) if (re.test(b)) { if (id === "revenus" && !pos) continue; return id; }
+  }
+  return pos ? "entrees" : "autre";
+}
+
+function classify(txs, overrides) {
+  for (const t of txs) {
+    t.key = merchantKey(t.label);
+    // Sur un compte d'épargne, tout est dépôt ou retrait d'épargne, sauf les intérêts versés.
+    // Le profil est toujours consulté : même quand vous avez choisi la catégorie d'un nom,
+    // une ligne de « Mon budget » qui le reconnaît doit être comptée (revenu déclaré, charge fixe).
+    t.pf = null;
+    const pfCat = state.profile ? profileCategory(t, state.profile) : null;
+    // Un nom classé en revenu (l'employeur, par exemple) ne vaut que pour l'argent reçu : un achat
+    // par carte dans le magasin du même nom reste une dépense.
+    const any = overrides[t.key], anyOk = any && !(t.amount < 0 && (CAT[any] || {}).kind === "income");
+    t.cat = overrides[t.key + (t.amount > 0 ? "|+" : "|-")] || (anyOk ? any : null) || pfCat || t.forceCat || (t.acct === "epargne" ? (t.amount > 0 && /\b(INTERETS?|INTEREST)\b/.test(norm(t.label)) ? "interets" : "epargne") : ruleCategory(t));
+    // Un montant positif dans une catégorie de dépense = remboursement : il vient en déduction.
+  }
+}
+
+/* ============================== Mon budget : revenus, charges fixes, crédits ============================== */
+// Profil saisi par l'utilisateur, gardé dans ce navigateur. Chaque ligne peut être reconnue dans
+// le relevé (« Nom dans le relevé ») et/ou avoir un montant mensuel saisi à la main, utilisé
+// les mois où elle n'apparaît pas dans le relevé (salaire versé sur une autre banque, loyer payé ailleurs…).
+const PROFILE_DEFAULT = { onlyDeclared: false, noAutoSalary: false, savingsNow: null, incomes: [], charges: [], credits: [] };
+const newId = () => Math.random().toString(36).slice(2, 9);
+function loadProfile() {
+  const p = { ...PROFILE_DEFAULT, ...(store.get("profile", {}) || {}) };
+  for (const k of ["incomes", "charges", "credits"]) p[k] = Array.isArray(p[k]) ? p[k].map(x => ({ id: x.id || newId(), ...x })) : [];
+  return p;
+}
+const saveProfile = () => store.set("profile", state.profile);
+// Déclare un payeur du relevé comme revenu (bouton « C'est un revenu » ou « Un revenu (salaire, aide…) »).
+function addIncome(key) {
+  if (!state.profile) state.profile = loadProfile();
+  if (state.profile.incomes.some(x => norm(x.match) === norm(key))) return;
+  state.profile.incomes.push({ id: newId(), label: key.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()), match: key, manual: null, end: "" });
+  state.profile.onlyDeclared = true; saveProfile();
+}
+const hasWord = (txt, m) => !!m && (" " + txt + " ").includes(" " + norm(m) + " ");
+
+// Le salaire est reconnu tout seul, sans avoir à le déclarer : c'est lui qui donne le début du mois de
+// budget (voir payCycles). Un payeur est une paie possible s'il verse plus de 500 € et
+//  - est une société, une association ou une administration (« Paiement envoyé par SAS … »), ou un mot
+//    de paie (salaire, paie, rémunération), même reçu une seule fois : un relevé de deux mois ne
+//    contient parfois qu'un seul salaire ;
+//  - ou revient d'un mois sur l'autre avec un montant proche (un virement régulier).
+// Un virement d'un proche (« Virement de : Prénom Nom ») reçu une fois n'est jamais pris pour un salaire.
+const EMPLOYER = /\b(SAS|SASU|SARL|EURL|SNC|SCOP|SCI|ASSOCIATION|MAIRIE|COMMUNE|DEPARTEMENT|REGION|HOPITAL|CHU|ETAT|DGFIP|SALAIRE|PAIE|PAYE|REMUNERATION|TRAITEMENT)\b/;
+function salaryCandidates(txs) {
+  const groups = {};
+  for (const t of txs || []) {
+    const c = CAT[t.cat] || CAT.autre;
+    if (t.amount < 500 || t.acct === "epargne" || ["internal", "savings", "pro"].includes(c.kind) || t.cat === "interets") continue;
+    const g = groups[t.key] || (groups[t.key] = { key: t.key, months: {}, total: 0, min: Infinity, max: 0, employer: false });
+    const k = monthKey(new Date(t.date)); g.months[k] = (g.months[k] || 0) + t.amount; g.total += t.amount;
+    g.min = Math.min(g.min, t.amount); g.max = Math.max(g.max, t.amount);
+    if (t.cat === "revenus" || EMPLOYER.test(norm(t.type + " " + t.label))) g.employer = true;
+  }
+  return Object.values(groups)
+    .filter(g => g.employer || (Object.keys(g.months).length >= 2 && g.min >= 0.6 * g.max))
+    .sort((a, b) => b.total - a.total);
+}
+// Sans aucun revenu déclaré, le plus gros candidat devient le salaire. Il reste modifiable dans
+// « Mon budget » ; si on le retire, il ne revient pas (noAutoSalary).
+function autoDeclareSalary() {
+  const P = state.profile;
+  if (!P || state.sample || P.incomes.length || P.noAutoSalary) return false;
+  const top = salaryCandidates(state.tx)[0]; if (!top) return false;
+  addIncome(top.key); P.incomes[P.incomes.length - 1].auto = true; saveProfile();
+  return true;
+}
+
+// Classement par le profil : après vos choix explicites, avant les règles automatiques.
+function profileCategory(t, P) {
+  const txt = norm(t.type + " " + t.label);
+  if (t.amount > 0) { const s = P.incomes.find(x => hasWord(txt, x.match)); if (s) { t.pf = s.id; return "revenus"; } return null; }
+  const c = P.credits.find(x => hasWord(txt, x.match)); if (c) { t.pf = c.id; return "credit"; }
+  const f = P.charges.find(x => hasWord(txt, x.match)); if (f) { t.pf = f.id; return f.cat || "foyer"; }
+  return null;
+}
+
+const monthRange = (from, to) => { const out = []; const d = new Date(from.getFullYear(), from.getMonth(), 1); while (d <= to) { out.push(monthKey(d)); d.setMonth(d.getMonth() + 1); } return out; };
+const monthsBetween = (a, b) => (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth();
+const monthName = k => { const [y, m] = k.split("-"); return new Date(+y, +m - 1, 1).toLocaleDateString("fr-FR", { month: "long", year: "numeric" }); };
+
+// Ajoute les montants saisis à la main pour les mois où la ligne n'apparaît pas dans le relevé.
+function applyProfile(res, txs, lvl) {
+  const P = state.profile; if (!res.from) return;
+  const months = monthRange(res.from, res.to);
+  // Le montant saisi est une moyenne mensuelle : on complète la moyenne trouvée dans le relevé sur la
+  // période, pas chaque mois séparément (un salaire versé le 30 ou le 1er tombe parfois deux fois dans
+  // un même mois et zéro fois dans le suivant). Le complément est réparti à parts égales sur les mois.
+  const tot = {}; for (const t of txs) if (t.pf) tot[t.pf] = (tot[t.pf] || 0) + Math.abs(t.amount);
+  const det = {}, last = {}, byM = {};
+  for (const t of txs) if (t.pf) {
+    det[t.pf] = (det[t.pf] || 0) + Math.abs(t.amount); last[t.pf] = Math.max(last[t.pf] || 0, t.date);
+    const m = byM[t.pf] || (byM[t.pf] = {}), k = monthKey(new Date(t.date)); m[k] = (m[k] || 0) + Math.abs(t.amount);
+  }
+  res.pf = { detected: det, manual: {}, last, byMonth: byM };
+  const month = k => res.byMonth[k] || (res.byMonth[k] = { ess: 0, uti: 0, sup: 0, income: 0, savings: 0 });
+  const addSpend = (cat, k, v) => {
+    const C = res.byCat[cat] || (res.byCat[cat] = { id: cat, total: 0, count: 0, tx: [], merchants: {}, level: lvl(cat) });
+    C.total += v; C.count++;
+    const CM = res.byCatMonth[cat] || (res.byCatMonth[cat] = {}); CM[k] = (CM[k] || 0) + v;
+    const l = lvl(cat); res.lv[l] += v; month(k)[l] += v; res.spend += v;
+  };
+  const note = (id, v) => { res.pf.manual[id] = (res.pf.manual[id] || 0) + v; };
+  // Une ligne avec « Dernier mois » n'est complétée par le montant saisi que jusqu'à ce mois-là.
+  const fill = (x, onMonth) => {
+    const active = months.filter(k => !x.end || k <= x.end); if (!active.length) return;
+    const extra = Math.max(0, x.manual * res.months * active.length / months.length - (tot[x.id] || 0)) / active.length;
+    if (extra) for (const k of active) { onMonth(k, extra); note(x.id, extra); }
+  };
+  for (const s of P.incomes) if (s.manual > 0) fill(s, (k, v) => { month(k).income += v; res.income += v; });
+  for (const c of P.charges) if (c.manual > 0) fill(c, (k, v) => addSpend(c.cat || "foyer", k, v));
+  for (const c of P.credits) if (c.monthly > 0) {
+    const active = months.filter(k => !c.end || k <= c.end);
+    const extra = Math.max(0, c.monthly * res.months * active.length / months.length - (tot[c.id] || 0)) / (active.length || 1);
+    for (const k of active) if (extra) { addSpend("credit", k, extra); note(c.id, extra); }
+  }
+  res.now = currentBudget(res);
+}
+
+// Budget d'aujourd'hui : la moyenne de la période, moins les revenus, charges et crédits terminés
+// (une aide qui n'est plus versée ne doit plus compter dans le reste à vivre ni dans le plan d'épargne).
+const isEnded = x => !!x.end && x.end < monthKey(new Date());
+// Revenus nets du dernier mois : uniquement les revenus déclarés dans « Mon budget » (salaire, CAF…)
+// encore actifs, tels qu'ils arrivent sur le compte. Chaque nouveau relevé fait avancer le mois.
+// Un mois où un revenu tombe deux fois (versement en avance) est ramené à sa médiane. Le « mois type
+// aujourd'hui » part des mêmes montants, pour que les deux chiffres concordent.
+function incomeNow(x, pf) {
+  const bm = ((pf && pf.byMonth) || {})[x.id] || {}, keys = Object.keys(bm).sort(), vals = keys.map(k => bm[k]);
+  if (!keys.length && !(x.manual > 0)) return null;
+  const k = keys[keys.length - 1] || "";
+  let v = x.manual > 0 ? x.manual : bm[k];
+  if (!(x.manual > 0) && vals.length >= 3 && v > 1.5 * median(vals)) v = median(vals);
+  return { v, month: k };
+}
+function refIncome(r) {
+  const P = state.profile, pf = r.pf; if (!P || !pf || !P.incomes.length) return null;
+  let month = "", total = 0; const parts = [];
+  for (const x of P.incomes) {
+    if (isEnded(x)) continue;
+    const n = incomeNow(x, pf); if (!n) continue;
+    if (n.month > month) month = n.month;
+    parts.push({ label: x.label || "Revenu", v: n.v }); total += n.v;
+  }
+  return parts.length ? { total, month, parts } : null;
+}
+
+function currentBudget(res) {
+  const P = state.profile, mo = res.months, pf = res.pf || { detected: {}, manual: {}, byMonth: {} };
+  const avg = x => ((pf.detected[x.id] || 0) + (pf.manual[x.id] || 0)) / mo;
+  const endedIn = P.incomes.filter(isEnded).map(x => ({ x, v: avg(x) })).filter(e => e.v > 0);
+  const endedOut = [...P.charges, ...P.credits].filter(isEnded).map(x => ({ x, v: avg(x) })).filter(e => e.v > 0);
+  const typical = [];
+  for (const x of P.incomes) {
+    if (isEnded(x)) continue;
+    const n = incomeNow(x, pf), t = n ? n.v : 0;
+    if (t > 0 && Math.abs(t - avg(x)) > Math.max(20, 0.03 * t)) typical.push({ x, v: t, avg: avg(x) });
+  }
+  const inc = res.income / mo - endedIn.reduce((a, e) => a + e.v, 0) + typical.reduce((a, e) => a + e.v - e.avg, 0);
+  const spend = res.spend / mo - endedOut.reduce((a, e) => a + e.v, 0);
+  return { inc: Math.max(0, inc), spend: Math.max(0, spend), endedIn, endedOut, typical, changed: endedIn.length + endedOut.length + typical.length > 0 };
+}
+
+// Taux et plafonds officiels au 1er août 2026 (Livret A, LDDS, LEP) et fiscalité 2026.
+const RATES_DATE = "1er août 2026";
+const RATES = { livretA: 1.7, ldds: 1.7, lep: 2.5, plafondA: 22950, plafondLdds: 12000, plafondLep: 10000, lepRfr: 22823, revolut: 2.25, pfu: 31.4, psPea: 18.6 };
+
+function placementPlan(r) {
+  const P = state.profile, mo = r.months;
+  const N = r.now || { inc: r.income / mo, spend: r.spend / mo };
+  const inc = N.inc, spend = N.spend, surplus = inc - spend, ess = r.lv.ess / mo;
+  const out = [];
+  const step = (tone, title, html) => out.push({ tone, title, html });
+  const cushionLow = Math.round(ess * 300) / 100, cushionHigh = Math.round(ess * 600) / 100;
+  const now = P.savingsNow;
+  // Crédits : ce qu'il reste et l'argent libéré ensuite
+  const today = r.to;
+  for (const c of P.credits) {
+    if (!(c.monthly > 0) || !c.end) continue;
+    const [y, m] = c.end.split("-").map(Number), end = new Date(y, m - 1, 1);
+    const left = Math.max(0, monthsBetween(today, end) + (today.getDate() < 28 ? 1 : 0));
+    if (left > 0) step("info", `${c.label || "Crédit"} : ${left} mensualité${left > 1 ? "s" : ""} restante${left > 1 ? "s" : ""}`, `Reste environ <b>${eur.format(left * c.monthly)}</b> à rembourser, jusqu'en ${monthName(c.end)}. Ensuite, <b>${eur.format(c.monthly)} par mois</b> se libèrent : programmez dès maintenant un virement de ce montant vers votre épargne pour le mois suivant la dernière échéance, pour que l'argent ne se dilue pas dans les dépenses. Un remboursement anticipé peut coûter moins cher que les intérêts restants : vérifiez les indemnités prévues dans votre contrat.`);
+    else step("good", `${c.label || "Crédit"} terminé`, `La dernière échéance est passée : ${eur.format(c.monthly)} par mois sont désormais disponibles. S'ils ne partent pas déjà vers l'épargne, programmez un virement automatique de ce montant.`);
+  }
+  if (inc <= 0) { step("warn", "Revenus inconnus", "Indiquez vos revenus dans la section Revenus ci-dessus (ou importez le relevé où ils arrivent) pour obtenir un plan."); return { out, surplus, ess, cushionLow, cushionHigh, inc, spend }; }
+  if (surplus <= 0) {
+    step("crit", "D'abord dégager un surplus", `${r.now && r.now.changed ? "Pour un mois type aujourd'hui" : "Sur la période"}, vos dépenses (${eur.format(spend)} par mois) atteignent ou dépassent vos revenus (${eur.format(inc)}). Avant tout placement, l'objectif est de réduire les postes superflus : voir l'onglet Conseils. Placer de l'argent dont on aura besoin le mois suivant expose à des frais de découvert plus élevés que n'importe quel rendement.`);
+    // Le champ « Épargne disponible » doit avoir un effet visible même sans surplus : ce qu'on a déjà
+    // de côté, comparé à la réserve de 3 à 6 mois de dépenses essentielles.
+    if (now == null) step("info", "Votre épargne de précaution", `Indiquez ci-dessus votre épargne disponible aujourd'hui : je la comparerai à la réserve conseillée de <b>${eur.format(cushionLow)} à ${eur.format(cushionHigh)}</b> (3 à 6 mois de dépenses essentielles, soit ${eur.format(ess)} par mois).`);
+    else {
+      const covered = ess > 0 ? now / ess : 0, cov = ess > 0 ? ` C'est environ <b>${covered.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} mois</b> de dépenses essentielles.` : "";
+      step(now >= cushionLow ? "good" : "warn", now >= cushionLow ? "Votre épargne de précaution est en place" : "Votre épargne de précaution est à constituer", `Vous avez <b>${eur.format(now)}</b> de côté, pour une réserve conseillée de ${eur.format(cushionLow)} à ${eur.format(cushionHigh)}.${cov} ${now >= cushionLow ? "Gardez-la disponible, sur un livret, et cherchez d'abord à équilibrer le mois avant de placer davantage." : `Il manque ${eur.format(cushionLow - now)} : tant que le mois n'est pas équilibré, cette réserve est votre filet de sécurité.`}`);
+    }
+    return { out, surplus, ess, cushionLow, cushionHigh, inc, spend };
+  }
+  // 1. Épargne de précaution
+  const lep = `<b>LEP ${fmtPct(RATES.lep)}</b>, le mieux rémunéré, si votre revenu fiscal de référence est inférieur à ${eur.format(RATES.lepRfr)} pour une part (voir votre avis d'imposition ; plafond ${eur.format(RATES.plafondLep)})`;
+  const livrets = `${lep}, puis <b>Livret A et LDDS à ${fmtPct(RATES.livretA)}</b>, nets d'impôt, disponibles à tout moment (plafonds ${eur.format(RATES.plafondA)} et ${eur.format(RATES.plafondLdds)}). Le compte d'épargne Revolut à ${fmtPct(RATES.revolut)} brut rapporte environ ${fmtPct(Math.round(RATES.revolut * (1 - RATES.pfu / 100) * 100) / 100)} après le prélèvement forfaitaire de ${fmtPct(RATES.pfu)} : moins qu'un Livret A pour la même disponibilité`;
+  if (now == null || now < cushionLow) {
+    const gap = Math.max(0, cushionLow - (now || 0));
+    const monthsTo = gap ? Math.ceil(gap / surplus) : 0;
+    step("warn", "1. Constituer une épargne de précaution", `Objectif : 3 à 6 mois de dépenses essentielles, soit <b>${eur.format(cushionLow)} à ${eur.format(cushionHigh)}</b> (vos dépenses essentielles : ${eur.format(ess)} par mois). ${now == null ? "Indiquez ci-dessus votre épargne disponible aujourd'hui pour savoir où vous en êtes." : `Vous avez ${eur.format(now)} : il manque ${eur.format(gap)}.`} Avec votre surplus actuel de ${eur.format(surplus)} par mois${monthsTo ? `, l'objectif est atteint en environ ${monthsTo} mois` : ""}. Où la placer : ${livrets}.`);
+  } else step("good", "1. Épargne de précaution en place", `Vous avez ${eur.format(now)}, pour un objectif de ${eur.format(cushionLow)} à ${eur.format(cushionHigh)}. Gardez-la sur des livrets disponibles : ${livrets}.`);
+  // 2. Long terme
+  const reached = now != null && now >= cushionLow;
+  step(reached ? "info" : "good", reached ? "2. Investir pour le long terme (5 ans et plus)" : "2. Ensuite : investir pour le long terme (5 ans et plus)", `Une fois la précaution en place, l'argent dont vous n'aurez pas besoin avant plusieurs années peut viser plus que les livrets, en acceptant des variations : <b>PEA</b> avec un fonds indiciel (ETF) « monde » diversifié, alimenté chaque mois du même montant pour lisser les hausses et les baisses ; après 5 ans, seuls les prélèvements sociaux (${fmtPct(RATES.psPea)}) s'appliquent aux gains. <b>Assurance-vie</b> (fonds en euros garanti et unités de compte) : après 8 ans, abattement annuel de 4 600 € sur les gains retirés (9 200 € pour un couple). Exemple avec votre surplus de ${eur.format(surplus)} : une fois la précaution atteinte, ${eur.format(surplus * 0.5)} par mois sur un PEA et ${eur.format(surplus * 0.3)} sur une assurance-vie, le reste en livret pour les projets proches.`);
+  // 3. Placements risqués repérés dans le relevé
+  const risky = [...new Set(state.tx.filter(t => /\b(ETORO|AVATRADE|KUCOIN|BINANCE|COINBASE|KRAKEN|BITPANDA|CRYPTO|DIGITAL ASSETS|PLUS500|XTB|IG MARKETS)\b/.test(norm(t.label))).map(t => t.key.toLowerCase()))];
+  if (risky.length) step("warn", "Trading et crypto : prudence", `Votre relevé contient des opérations vers ${risky.slice(0, 4).map(esc).join(", ")}. Les CFD et le trading à effet de levier font perdre de l'argent à la majorité des particuliers (les courtiers doivent afficher ce pourcentage), et les cryptomonnaies peuvent perdre une grande partie de leur valeur en peu de temps. Si vous y tenez, limitez-les à une petite part de votre épargne, jamais à l'épargne de précaution.`);
+  return { out, surplus, ess, cushionLow, cushionHigh, inc, spend };
+}
+
+/* ============================== Analyse ============================== */
+function analyse(txs, levels) {
+  const lvl = id => levels[id] || CAT[id].level;
+  const res = { byCat: {}, byMonth: {}, byCatMonth: {}, income: 0, spend: 0, savings: 0, lv: { ess: 0, uti: 0, sup: 0 }, txs };
+  if (!txs.length) return res;
+  const min = Math.min(...txs.map(t => t.date)), max = Math.max(...txs.map(t => t.date));
+  res.days = Math.round((max - min) / 864e5) + 1;
+  res.months = Math.max(res.days / 30.44, 0.25);
+  res.from = new Date(min); res.to = new Date(max);
+  // Compte d'épargne importé : ses dépôts et retraits font foi. Les virements « vers l'épargne »
+  // du compte courant sur la même période sont les mêmes mouvements vus de l'autre côté : ignorés.
+  const savTx = txs.filter(t => t.acct === "epargne");
+  const S = savTx.length ? { dep: 0, wd: 0, interest: 0, from: new Date(Math.min(...savTx.map(t => t.date))), to: new Date(Math.max(...savTx.map(t => t.date))), firstDep: null, lastWd: null } : null;
+  res.sav = S; res.onlySavings = savTx.length === txs.length;
+  // Un virement du compte courant vers l'épargne apparaît aussi, en sens inverse, sur le compte
+  // d'épargne importé : on ne le compte qu'une fois (même montant, à 3 jours près).
+  const mirror = {};
+  for (const t of savTx) if ((CAT[t.cat] || {}).kind === "savings") (mirror[(-t.amount).toFixed(2)] = mirror[(-t.amount).toFixed(2)] || []).push(t.date);
+  const isMirrored = t => {
+    const L = mirror[t.amount.toFixed(2)]; if (!L) return false;
+    const i = L.findIndex(d => Math.abs(d - t.date) <= 3 * 864e5); if (i < 0) return false;
+    L.splice(i, 1); return true;
+  };
+  for (const t of txs) {
+    const c = CAT[t.cat] || CAT.autre;
+    const mk = new Date(t.date); const k = mk.getFullYear() + "-" + String(mk.getMonth() + 1).padStart(2, "0");
+    const M = res.byMonth[k] || (res.byMonth[k] = { ess: 0, uti: 0, sup: 0, income: 0, savings: 0 });
+    if (c.kind === "internal") continue;
+    if (c.kind === "pro") { res.pro = (res.pro || 0) - t.amount; continue; }
+    if (c.kind === "savings") {
+      let v;
+      if (t.acct === "epargne") {
+        v = t.amount;
+        if (v > 0) { S.dep += v; if (!S.firstDep || t.date < S.firstDep) S.firstDep = t.date; }
+        else { S.wd -= v; if (!S.lastWd || t.date > S.lastWd) S.lastWd = t.date; }
+      } else {
+        if (isMirrored(t)) continue;
+        v = -t.amount;
+      }
+      res.savings += v; M.savings += v; continue;
+    }
+    if (c.kind === "income" && state.profile.onlyDeclared && state.profile.incomes.length && !t.pf && t.cat !== "interets") { res.otherIn = (res.otherIn || 0) + t.amount; continue; }
+    if (c.kind === "income") { res.income += t.amount; M.income += t.amount; if (S && t.cat === "interets") S.interest += t.amount; continue; }
+    const spent = -t.amount; // remboursement = dépense négative
+    const C = res.byCat[t.cat] || (res.byCat[t.cat] = { id: t.cat, total: 0, count: 0, tx: [], merchants: {} });
+    C.total += spent; if (spent > 0) C.count++; C.tx.push(t);
+    C.merchants[t.key] = (C.merchants[t.key] || 0) + spent;
+    const CM = res.byCatMonth[t.cat] || (res.byCatMonth[t.cat] = {}); CM[k] = (CM[k] || 0) + spent;
+    const l = lvl(t.cat); res.lv[l] += spent; M[l] += spent; res.spend += spent;
+  }
+  applyProfile(res, txs, lvl);
+  for (const C of Object.values(res.byCat)) { C.level = lvl(C.id); C.monthly = C.total / res.months; }
+  res.recurring = detectRecurring(txs);
+  res.advice = buildAdvice(res, txs, lvl);
+  return res;
+}
+
+function detectRecurring(txs) {
+  const groups = {};
+  for (const t of txs) {
+    const c = CAT[t.cat];
+    if (t.amount >= 0 || !c || c.kind || ["courses", "restaurants", "transport", "especes", "shopping", "livraison", "autre"].includes(t.cat) && !/PRLV|PRELEVEMENT/.test(norm(t.label))) continue;
+    (groups[t.key] || (groups[t.key] = [])).push(t);
+  }
+  const out = [];
+  for (const [key, list] of Object.entries(groups)) {
+    if (list.length < 2) continue;
+    list.sort((a, b) => a.date - b.date);
+    const months = new Set(list.map(t => new Date(t.date).getFullYear() * 12 + new Date(t.date).getMonth()));
+    const gaps = list.slice(1).map((t, i) => (t.date - list[i].date) / 864e5);
+    const g = median(gaps);
+    const amts = list.map(t => -t.amount);
+    const m = median(amts);
+    const spread = Math.max(...amts) / Math.max(0.01, Math.min(...amts));
+    let period = null;
+    if (g >= 24 && g <= 36 && months.size >= 2) period = "mensuel";
+    else if (g >= 5 && g <= 9 && list.length >= 3) period = "hebdo";
+    else if (g >= 80 && g <= 100) period = "trimestriel";
+    else if (g >= 350 && g <= 380) period = "annuel";
+    if (!period || spread > 1.35) continue;
+    const perMonth = m * 30.44 / g;
+    out.push({ key, cat: list[0].cat, label: list[list.length - 1].label, amount: m, period, perMonth, perYear: perMonth * 12, count: list.length, last: list[list.length - 1].date });
+  }
+  return out.sort((a, b) => b.perYear - a.perYear);
+}
+
+function buildAdvice(r, txs, lvl) {
+  const A = [], mo = r.months;
+  const monthly = id => (r.byCat[id] ? r.byCat[id].total / mo : 0);
+  const N = r.now || { inc: r.income / mo, spend: r.spend / mo, changed: false };
+  const inc = N.inc, spend = N.spend, per = N.changed ? "Pour un mois type aujourd'hui" : "Sur la période";
+  const covered = new Set();
+  const add = (tone, title, text, saving, cat, pin, src) => { if (cat && saving > 0) covered.add(cat); A.push({ tone, title, text, src: src || "", pin: !!pin, saving: Math.max(0, Math.round(saving || 0)) }); };
+  savingsAdvice(r, add);
+  if (r.onlySavings) return A;
+  for (const { x, v } of N.endedIn || []) add("info", `${x.label || "Revenu"} : dernier versement en ${monthName(x.end)}`, `Ce revenu apportait en moyenne ${eur.format(v)} par mois sur la période. Sans lui, vos revenus sont d'environ <b>${eur.format(inc)}</b> par mois pour ${eur.format(spend)} de dépenses, soit ${inc - spend < 0 ? `un manque de <b>${eur.format(spend - inc)}</b>` : `un reste de <b>${eur.format(inc - spend)}</b>`} par mois. Les conseils ci-dessous et le plan de « Mon budget » tiennent compte de ce changement. Si la fin n'était pas prévue, vérifiez sur votre espace en ligne s'il manque un justificatif ou une déclaration trimestrielle : un droit suspendu peut parfois être rétabli.`, 0, null, true);
+
+  if (inc > 0) {
+    const rate = (inc - spend) / inc;
+    if (rate < 0) add("crit", "Vous dépensez plus que vous ne gagnez", `${per}, vos dépenses dépassent vos revenus de ${eur.format(spend - inc)} par mois. Commencez par les postes « Superflu » ci-dessous : ce sont les plus faciles à réduire sans toucher à l'essentiel.`, 0, null, true);
+    else if (rate < 0.1) add("warn", "Votre marge est faible", `Il vous reste environ ${pct(rate)} de vos revenus en fin de mois (${eur.format(inc - spend)}). Viser 10 à 20 % permet d'absorber un imprévu sans découvert.`, 0, null, true);
+    else if (rate >= 0.2) add("good", "Bonne capacité d'épargne", `Il vous reste environ ${pct(rate)} de vos revenus chaque mois (${eur.format(inc - spend)}). Si ce n'est pas déjà fait, programmez un virement automatique vers un livret le jour de la paie.`, 0, null, true);
+    const envies = (r.lv.uti + r.lv.sup) / mo;
+    if (envies / inc > 0.3) add("warn", "Les envies dépassent 30 % de vos revenus", `La règle 50/30/20 conseille de garder les dépenses non essentielles sous 30 % des revenus. Vous êtes à ${pct(envies / inc)}. Revenir à 30 % libérerait ${eur.format(envies - 0.3 * inc)} par mois : les pistes ci-dessous y contribuent.`, 0, null, true);
+    if (r.lv.ess / mo / inc > 0.6) add("info", "Vos charges essentielles sont lourdes", `L'essentiel représente ${pct(r.lv.ess / mo / inc)} de vos revenus (cible : 50 %). Les postes renégociables sont les assurances, l'énergie et le forfait téléphone.`, 0);
+  } else {
+    add("info", "Aucun revenu détecté", "Le relevé ne contient pas d'entrée d'argent reconnue. Les comparaisons avec vos revenus sont désactivées. Si votre salaire arrive sur un autre compte, importez plutôt ce compte-là.", 0);
+  }
+
+  const liv = monthly("livraison");
+  if (liv > 25) add("warn", "Livraison de repas", `${eur.format(liv)} par mois en livraison (${r.byCat.livraison.count} commandes sur la période). Les frais de service et de livraison ajoutent souvent 20 à 30 % au prix. Cuisiner une commande sur deux économiserait environ ${eur.format(liv / 2)} par mois.`, liv / 2 * 12, "livraison");
+  const rest = monthly("restaurants");
+  if (rest > 80) add("warn", "Restaurants et cafés", `${eur.format(rest)} par mois, soit ${r.byCat.restaurants.count} passages sur la période. Préparer son déjeuner deux jours par semaine réduit ce poste d'environ 30 %.`, rest * 0.3 * 12, "restaurants");
+
+  const subs = r.recurring.filter(s => s.cat === "abonnements");
+  const streams = subs.filter(s => STREAMING.test(norm(s.label)) && !MUSIC.test(norm(s.label)));
+  const musics = subs.filter(s => MUSIC.test(norm(s.label)));
+  if (streams.length >= 2) {
+    const sorted = [...streams].sort((a, b) => b.perMonth - a.perMonth);
+    const save = sorted.slice(1).reduce((a, s) => a + s.perMonth, 0);
+    add("warn", `${streams.length} services de streaming vidéo`, `${sorted.map(s => s.key.toLowerCase()).join(", ")} : ${eur2.format(streams.reduce((a, s) => a + s.perMonth, 0))} par mois. En gardant un seul service à la fois et en alternant selon les séries du moment, vous économisez environ ${eur2.format(save)} par mois.`, save * 12, "abonnements");
+  }
+  if (musics.length >= 2) {
+    const sorted = [...musics].sort((a, b) => b.perMonth - a.perMonth);
+    const save = sorted.slice(1).reduce((a, s) => a + s.perMonth, 0);
+    add("warn", "Plusieurs abonnements musicaux", `${sorted.map(s => s.key.toLowerCase()).join(" et ")} font doublon. En garder un seul : ${eur2.format(save)} par mois économisés.`, save * 12);
+  }
+  if (subs.length) {
+    const tot = subs.reduce((a, s) => a + s.perYear, 0);
+    add("info", "Faites le tri dans vos abonnements", `${subs.length} abonnement${subs.length > 1 ? "s" : ""} numérique${subs.length > 1 ? "s" : ""} détecté${subs.length > 1 ? "s" : ""}, soit ${eur.format(tot)} par an. Pour chacun, demandez-vous si vous l'avez utilisé le mois dernier. Voir l'onglet Abonnements.`, 0);
+  }
+
+  // L'abonnement au forfait bancaire (Revolut Metal…) a son propre conseil : il n'est pas un frais évitable.
+  const planFee = -txs.filter(t => t.cat === "frais" && /ABONNEMENT (STANDARD|PLUS|PREMIUM|METAL|ULTRA)/.test(norm(t.label))).reduce((a, t) => a + t.amount, 0);
+  const frais = Math.max(0, (r.byCat.frais ? r.byCat.frais.total : 0) - planFee);
+  if (frais > 0) add("warn", "Frais bancaires évitables", `${eur2.format(frais)} de frais sur la période (${eur.format(frais / mo * 12)} par an au rythme actuel). Vérifiez les conditions de gratuité de votre carte (paiement minimum par mois, offre choisie) et les commissions d'intervention liées aux découverts. Un courrier à la banque suffit parfois à obtenir un remboursement.`, frais / mo * 12);
+
+  const jeux = monthly("jeux");
+  if (jeux > 0) add("warn", "Jeux d'argent", `${eur.format(jeux)} par mois en jeux et paris. Fixer un plafond mensuel dans l'appli de jeu aide à garder le contrôle. En cas de besoin, Joueurs Info Service répond au 09 74 75 13 13 (appel non surtaxé).`, jeux * 12, "jeux");
+  const jv = monthly("jeuxvideo");
+  if (jv > 15) add("warn", "Jeux vidéo et achats in-app", `${eur.format(jv)} par mois, en ${r.byCat.jeuxvideo.count} achats sur la période (applis, jeux, monnaie virtuelle). Ces petits achats passent inaperçus un par un. Désactivez les achats intégrés ou fixez un budget mensuel dans Google Play : les réduire de moitié libère ${eur.format(jv / 2)} par mois.`, jv / 2 * 12, "jeuxvideo");
+  const tabac = monthly("tabac");
+  if (tabac > 0) add("info", "Tabac", `${eur.format(tabac)} par mois, soit ${eur.format(tabac * 12)} par an. Tabac Info Service (39 89) propose un accompagnement gratuit à l'arrêt, et les substituts nicotiniques sont remboursés par l'Assurance maladie.`, tabac * 12 * 0.5, "tabac");
+
+  const shop = monthly("shopping");
+  if (shop > 120) add("warn", "Shopping et achats en ligne", `${eur.format(shop)} par mois. Essayez la règle des 48 heures : mettez l'article au panier et attendez deux jours avant de valider. Une partie des achats d'impulsion disparaît d'elle-même, souvent un quart.`, shop * 0.25 * 12, "shopping");
+
+  const small = txs.filter(t => t.amount < 0 && t.amount > -15 && lvl(t.cat) === "sup" && !CAT[t.cat].kind && !covered.has(t.cat));
+  const smallPerMonth = small.length / mo;
+  if (smallPerMonth >= 10) {
+    const tot = -small.reduce((a, t) => a + t.amount, 0) / mo;
+    add("info", "Les petites dépenses s'additionnent", `${Math.round(smallPerMonth)} achats de moins de 15 € par mois classés « Superflu » (hors postes déjà cités), pour ${eur.format(tot)} au total. Pris un par un ils semblent anodins ; en diviser le nombre par deux représente ${eur.format(tot * 6)} par an.`, tot * 6);
+  }
+
+  const tel = monthly("telecom");
+  if (tel > 45) add("info", "Forfaits téléphone et internet", `${eur.format(tel)} par mois. Des forfaits mobiles sans engagement existent autour de 10 € et une box internet autour de 25 €. Comparez avant la fin d'une promotion : les prix remontent souvent après 12 mois.`, Math.max(0, tel - 35) * 12);
+  const ass = monthly("assurances");
+  if (ass > 150) add("info", "Assurances et mutuelle", `${eur.format(ass)} par mois. Après un an de contrat, les assurances auto, habitation et la complémentaire santé se résilient à tout moment : faites jouer la concurrence une fois par an.`, ass * 0.1 * 12);
+
+  const cash = r.byCat.especes ? r.byCat.especes.total : 0;
+  if (r.spend > 0 && cash / r.spend > 0.12) add("info", "Beaucoup de retraits d'espèces", `${pct(cash / r.spend)} de vos dépenses passent en espèces (${eur.format(cash / mo)} par mois). Ces montants échappent à l'analyse : notez à quoi ils servent pendant un mois pour voir s'ils cachent des dépenses superflues.`, 0);
+
+  const unk = r.byCat.autre ? r.byCat.autre.total : 0;
+  if (r.spend > 0 && unk / r.spend > 0.1) add("info", "Des opérations restent à classer", `${eur.format(unk)} de dépenses n'ont pas été reconnues automatiquement. Classez-les dans l'onglet Opérations : l'appli retiendra le commerçant pour les prochains relevés.`, 0);
+
+  // Mois complets seulement : un mois en cours ferait croire à une baisse.
+  const months = Object.keys(r.byMonth).sort();
+  if (months.length && r.to.getDate() < new Date(r.to.getFullYear(), r.to.getMonth() + 1, 0).getDate() - 2) months.pop();
+  if (months.length >= 3) {
+    const last = months[months.length - 1], prev = months.slice(0, -1);
+    const avgSup = prev.reduce((a, k) => a + r.byMonth[k].sup, 0) / prev.length;
+    const lastSup = r.byMonth[last].sup;
+    if (avgSup > 0 && lastSup < avgSup * 0.85) add("good", "Le superflu recule", `En ${monthLabel(last)}, vos dépenses superflues (${eur.format(lastSup)}) sont inférieures de ${pct(1 - lastSup / avgSup)} à la moyenne des mois précédents. Continuez.`, 0);
+  }
+
+  revolutAdvice(r, txs, add);
+  const order = { crit: 0, warn: 1, info: 2, good: 3 };
+  return A.sort((a, b) => b.pin - a.pin || order[a.tone] - order[b.tone] || b.saving - a.saving);
+}
+
+const fmtPct = v => v.toLocaleString("fr-FR", { maximumFractionDigits: 2 }) + " %";
+function savingsMeta() {
+  const list = Object.values(state.metas || {}).filter(m => m.acct === "epargne");
+  return list.sort((a, b) => b.at - a.at)[0] || null;
+}
+function savingsAdvice(r, add) {
+  const s = r.sav; if (!s) return;
+  const m = savingsMeta() || {};
+  const kept = s.firstDep && s.lastWd ? Math.max(1, Math.round((s.lastWd - s.firstDep) / 864e5)) : 0;
+  if (s.dep > 0 && s.wd >= s.dep * 0.9 && kept > 60) {
+    add("warn", "Votre épargne ne grossit pas", `Sur la période, ${eur.format(s.dep)} ont été mis de côté (Pockets et compte d'épargne) et ${eur.format(s.wd)} en ont été retirés. L'épargne sert de réserve, c'est normal d'y puiser ; pour qu'elle progresse, programmez un virement automatique le jour de la paie et gardez une Pocket « réserve » à laquelle vous ne touchez pas.`, 0, null, true);
+  } else if (s.dep > 0 && s.wd >= s.dep * 0.9 && kept) {
+    add("warn", "L'épargne a été retirée rapidement", `${eur2.format(s.dep)} déposés puis ${eur2.format(s.wd)} retirés : l'argent est resté environ ${kept} jour${kept > 1 ? "s" : ""} sur le compte${s.interest > 0 ? ` et a rapporté ${eur2.format(s.interest)} d'intérêts` : ""}. Les intérêts sont calculés sur le solde de chaque jour : plus l'argent reste longtemps, plus il rapporte. Un virement automatique chaque mois, même de 20 €, aide à laisser l'épargne grandir.`, 0, null, true);
+  } else if (s.dep > s.wd) {
+    add("good", "Votre épargne progresse", `${eur2.format(s.dep - s.wd)} mis de côté sur la période (${eur2.format(s.dep)} déposés, ${eur2.format(s.wd)} retirés)${s.interest > 0 ? `, plus ${eur2.format(s.interest)} d'intérêts` : ""}. Continuez avec un virement automatique le jour de la paie.`, 0, null, true);
+  }
+  if (m.rate && (s.dep > 0 || m.close > 0)) {
+    const base = Math.max(s.dep, m.close || 0);
+    const gross = base * m.rate / 100, net = m.pfu ? gross * (1 - m.pfu / 100) : null;
+    add("info", "Ce que votre épargne peut rapporter", `Au taux de ${fmtPct(m.rate)} brut par an indiqué sur le relevé, ${eur.format(base)} laissés un an entier rapportent environ ${eur2.format(gross)} brut${net != null ? `, soit ${eur2.format(net)} net après le prélèvement de ${fmtPct(m.pfu)} mentionné par la banque` : " avant impôts"}. Chaque tranche de 100 € laissée un an ajoute environ ${eur2.format(m.rate)} brut.`, 0);
+  }
+  if (s.interest > 0 && m.taxWithheld === 0) add("info", "Intérêts versés sans impôt retenu", `Le relevé indique 0,00 € d'impôt et de prélèvements sociaux retenus sur ${eur2.format(s.interest)} d'intérêts. Vérifiez comment ces intérêts doivent apparaître dans votre déclaration de revenus.`, 0);
+}
+
+// Offres Revolut France relevées au 9 juillet 2026 (prix mensuels, retraits gratuits par mois glissant).
+// À mettre à jour si Revolut change ses tarifs : les conseils le rappellent au lecteur.
+const REVOLUT_DATE = "9 juillet 2026";
+const REVOLUT_PLANS = {
+  standard: { name: "Standard", price: 0, atm: 200 },
+  plus: { name: "Plus", price: 3.99, atm: 200 },
+  premium: { name: "Premium", price: 10.99, atm: 400 },
+  metal: { name: "Metal", price: 18.99, atm: 800 },
+  ultra: { name: "Ultra", price: 60, atm: 2000 }
+};
+function revolutAdvice(r, txs, add) {
+  const isRev = txs.some(t => t.bank === "revolut") || !!state.metas._revolut;
+  if (!isRev || r.onlySavings) return;
+  const A = (tone, title, text, saving, cat) => add(tone, title, text, saving, cat, false, "Revolut");
+  const note = `Offres Revolut France au ${REVOLUT_DATE} : vérifiez dans l'appli avant de changer.`;
+
+  // Retraits : mois le plus chargé de la période
+  const atm = {};
+  for (const t of txs) if (t.cat === "especes" && t.amount < 0) {
+    const k = monthKey(new Date(t.date)); const m = atm[k] || (atm[k] = { sum: 0, n: 0 }); m.sum -= t.amount; m.n++;
+  }
+  const months = Object.values(atm), maxSum = Math.max(0, ...months.map(m => m.sum)), maxN = Math.max(0, ...months.map(m => m.n));
+  const fits = p => maxSum <= REVOLUT_PLANS[p].atm && (p !== "standard" || maxN <= 5);
+  const cheapest = ["standard", "plus", "premium", "metal", "ultra"].find(fits) || "ultra";
+
+  const cur = state.metas._revolut, plan = cur && REVOLUT_PLANS[cur.plan];
+  const planFees = txs.filter(t => /ABONNEMENT (STANDARD|PLUS|PREMIUM|METAL|ULTRA)/.test(norm(t.label)) && t.amount < 0);
+  const paidYear = -planFees.reduce((a, t) => a + t.amount, 0) / r.months * 12;
+  if (plan && cur.plan !== "standard") {
+    const alt = REVOLUT_PLANS[cheapest];
+    const altCost = alt.price * 12;
+    const fullCost = plan.price * 12;
+    const atmTxt = months.length ? `Vos retraits d'espèces sur la période : au plus ${eur.format(maxSum)} et ${maxN} retrait${maxN > 1 ? "s" : ""} dans un même mois, ce que couvre déjà le forfait ${alt.name} (${alt.atm} € de retraits gratuits par mois${cheapest === "standard" ? ", 5 retraits au plus" : ""}).` : "Aucun retrait d'espèces sur la période.";
+    if (cur.amount === 0) {
+      A("info", `Forfait ${plan.name} actuellement gratuit`, `Votre dernier relevé indique 0,00 € pour l'abonnement ${plan.name} : il ne vous est pas facturé en ce moment. Au tarif affiché, il coûterait ${eur2.format(plan.price)} par mois, soit ${eur.format(fullCost)} par an. ${atmTxt} Le compte d'épargne rapporte 2,25 % quel que soit le forfait, sauf Ultra. Vérifiez dans l'appli jusqu'à quand dure cette gratuité : quand elle prendra fin, passer en ${alt.name} éviterait environ ${eur.format(fullCost - altCost)} par an. ${note}`, 0);
+    } else {
+      const yearly = cur.amount * 12 || paidYear; // prix actuel du forfait, même si le relevé ne couvre que quelques mois
+      if (yearly > altCost + 1) A("warn", `Forfait ${plan.name} : ${eur.format(yearly)} par an`, `${atmTxt} Le compte d'épargne rapporte 2,25 % quel que soit le forfait, sauf Ultra. Si vous n'utilisez pas les assurances ni les autres services inclus dans ${plan.name}, passer en ${alt.name} économiserait environ ${eur.format(yearly - altCost)} par an. ${note}`, yearly - altCost, "forfait");
+    }
+  }
+
+  // Frais de retrait payés
+  const atmFeeSum = -txs.filter(t => t.forceCat === "frais" && /RETRAIT|ESPECES|DAB|ATM/.test(norm(t.label))).reduce((a, t) => a + t.amount, 0);
+  if (atmFeeSum > 0) A("warn", "Frais de retrait d'espèces", `${eur2.format(atmFeeSum)} de frais de retrait sur la période. Revolut facture 2 % (1 € minimum) au-delà des retraits gratuits de votre forfait (200 € par mois en Standard et Plus, 400 € en Premium, 800 € en Metal). Retirer une seule fois un montant plus élevé, ou payer par carte, évite ces frais. ${note}`, 0);
+
+  // Arrondis vers un coffre
+  const card = txs.filter(t => t.amount < 0 && /CARTE|CARD/.test(norm(t.type)) && !CAT[t.cat].kind);
+  const round = card.reduce((a, t) => a + (Math.ceil(-t.amount - 1e-9) + t.amount), 0);
+  if (card.length >= 20 && round > 0) A("good", "Épargner avec les arrondis Revolut", `Avec les arrondis, chaque paiement par carte est arrondi à l'euro supérieur et la différence part dans un coffre d'épargne. Sur vos ${card.length} paiements par carte de la période, cela aurait mis de côté ${eur.format(round)}, soit environ ${eur.format(round / r.months * 12)} par an, sans y penser. À activer dans l'appli, sur un coffre ou le compte d'épargne à 2,25 %.`, 0);
+
+  // Virement programmé vers un coffre
+  const inc = r.now ? r.now.inc : r.income / r.months, spend = r.now ? r.now.spend : r.spend / r.months;
+  if (inc > 0 && (inc - spend) / inc < 0.1) A("info", "Virement programmé vers un coffre", `Revolut permet de programmer un virement automatique vers un coffre ou le compte d'épargne le jour où arrive votre revenu. Même 20 € par mois font 240 € par an, rémunérés à 2,25 %, avant que l'argent ne soit dépensé.`, 0);
+
+  // Blocage des jeux d'argent
+  if (r.byCat.jeux && r.byCat.jeux.total > 0) A("info", "Blocage des jeux d'argent", `Revolut peut refuser automatiquement les paiements vers les casinos, paris sportifs et loteries (Profil > Sécurité > Blocage des jeux d'argent). Pour le désactiver, il faut attendre 48 heures, ce qui aide à tenir un plafond. Vous y avez consacré ${eur.format(r.byCat.jeux.total / r.months)} par mois sur la période.`, 0);
+}
+
+/* ============================== État ============================== */
+const state = {
+  tab: store.get("tab", "accueil"), moves: store.get("moves", "out"), outBy: store.get("outBy", "cat"), month: null,
+  overrides: store.get("overrides", {}),
+  levels: store.get("levels", {}),
+  budgets: store.get("budgets", {}), budgetMonth: null, profile: null,
+  metas: store.get("metas", {}), histBefore: [], fileAcct: "", lastImport: null, infoNote: "", period: store.get("period", null),
+  tx: [], file: null, sample: false, rows: null, headerIdx: -1, map: {}, invert: false,
+  search: "", showAll: false, openCat: null, catFilter: "", signFilter: "", res: null,
+  flow: store.get("flow", "in"), openFlow: null
+};
+
+// Période analysée : mois complets jusqu'au dernier mois du relevé.
+function periodTx() {
+  const tx = state.tx; if (!tx.length) return tx;
+  const last = new Date(Math.max(...tx.map(t => t.date))), first = Math.min(...tx.map(t => t.date));
+  const spanMonths = (last - first) / (30.44 * 864e5);
+  state.periodAvail = spanMonths >= 4; state.periodDefault = spanMonths > 13 ? "12" : "all";
+  const p = state.period || state.periodDefault;
+  if (p === "all" || spanMonths < 4) return tx;
+  const cut = new Date(last.getFullYear(), last.getMonth() - (+p - 1), 1).getTime();
+  return tx.filter(t => t.date >= cut);
+}
+function recompute() {
+  if (!state.profile) state.profile = loadProfile();
+  classify(state.tx, state.overrides);
+  if (autoDeclareSalary()) classify(state.tx, state.overrides);
+  state.res = analyse(periodTx(), state.levels);
+  render();
+}
+
+
+function loadText(text, name, isSample) {
+  const delim = detectDelimiter(text);
+  const rows = parseCSV(text, delim);
+  if (rows.length < 2) { setStatus("Ce fichier ne contient pas de lignes lisibles. Vérifiez qu'il s'agit bien d'un export CSV de vos opérations.", "crit"); return; }
+  const headerIdx = findHeaderRow(rows);
+  const map = guessMapping(rows, headerIdx);
+  Object.assign(state, { rows, headerIdx, map, file: name, fileSrc: isSample ? "sample" : "csv", fileBank: "", sample: !!isSample, invert: false, showAll: false, openCat: null, catFilter: "", pdfNote: "", infoNote: "",
+    fileAcct: /savings|epargne|épargne|livret/i.test(name) ? "epargne" : "", histBefore: isSample ? [] : store.get("history", []) });
+  applyMapping();
+}
+
+function applyMapping() {
+  const { rows, headerIdx, map, invert } = state;
+  state.month = null; state.budgetMonth = null;
+  renderMapping();
+  if (map.date == null || map.label == null || (map.amount == null && map.debit == null && map.credit == null)) {
+    state.tx = state.histBefore || []; recompute();
+    $("#mapping").hidden = false; $("#mapping").open = true;
+    setStatus("Je n'ai pas reconnu toutes les colonnes. Indiquez ci-dessous laquelle contient la date, le libellé et le montant, puis appuyez sur Appliquer.", "warn");
+    return;
+  }
+  const head = headerIdx >= 0 ? rows[headerIdx].map(low).join("|") : "";
+  const bank = state.fileBank || (/revolut|account.statement/i.test(state.file || "") || (/produit|product/.test(head) && /etat|state/.test(head)) ? "revolut" : "");
+  // Revolut signe toujours ses montants (dépenses en négatif) : la case « dépenses en positif »
+  // cochée par erreur inverserait tout le relevé (salaire compté en dépense). Elle est ignorée.
+  let inv = invert;
+  if (bank === "revolut" && inv) {
+    inv = false; state.invert = false;
+    state.infoNote = "Relevé Revolut : les dépenses y sont déjà en négatif, la case « Les dépenses sont en positif » a été décochée.";
+  }
+  const { tx, skipped, plans } = buildTransactions(rows, headerIdx, map, inv);
+  tx.forEach(t => { if (!t.acct) t.acct = state.fileAcct || ""; if (bank) t.bank = bank; });
+  if (plans.length && !state.sample) {
+    const last = plans.reduce((a, b) => (b.date > a.date ? b : a));
+    const prev = state.metas._revolut;
+    if (!prev || last.date >= prev.date) { state.metas._revolut = { ...last, at: Date.now() }; store.set("metas", state.metas); }
+  }
+  if (!tx.length) { setStatus("Aucune opération valide trouvée avec ces colonnes. Corrigez la correspondance ci-dessous.", "crit"); $("#mapping").hidden = false; $("#mapping").open = true; if (!state.histBefore.length) { state.tx = []; recompute(); } return; }
+  const merged = mergeHistory(state.histBefore, tx);
+  state.tx = merged.tx;
+  const negs = tx.filter(t => t.amount < 0).length;
+  if (negs / tx.length < 0.2 && !inv && map.amount != null && state.fileAcct !== "epargne" && !tx.some(t => t.acct === "epargne")) {
+    setStatus(`Presque toutes les opérations sont positives. Si vos dépenses apparaissent sans signe moins, cochez « Les dépenses sont en positif » ci-dessous.`, "warn");
+    $("#mapping").hidden = false; $("#mapping").open = true;
+  } else if (state.sample) {
+    setStatus("");
+  } else {
+    // Import réussi : le panneau des colonnes se referme (il reste accessible depuis le menu).
+    $("#mapping").open = false; $("#mapping").hidden = true;
+    const all = state.tx, d = x => new Date(x).toLocaleDateString("fr-FR");
+    setStatus(`<b>${esc(state.file)}</b>${state.fileAcct === "epargne" ? " (compte d'épargne)" : ""} : ${tx.length} opération${tx.length > 1 ? "s" : ""} lue${tx.length > 1 ? "s" : ""}, <b>${merged.added} nouvelle${merged.added > 1 ? "s" : ""}</b>${merged.known ? `, ${merged.known} déjà connue${merged.known > 1 ? "s" : ""}` : ""}${merged.removed ? `, ${merged.removed} ancienne${merged.removed > 1 ? "s" : ""} lecture${merged.removed > 1 ? "s" : ""} retirée${merged.removed > 1 ? "s" : ""}` : ""}${skipped ? `, ${skipped} ligne${skipped > 1 ? "s" : ""} ignorée${skipped > 1 ? "s" : ""}` : ""}.<br>Historique : ${all.length} opérations du ${d(Math.min(...all.map(t => t.date)))} au ${d(Math.max(...all.map(t => t.date)))}.${state.pdfNote ? "<br>" + state.pdfNote : ""}${state.infoNote ? "<br>" + state.infoNote : ""}`, state.pdfNote ? "warn" : "");
+  }
+  if (!state.sample) { store.set("history", state.tx); state.lastImport = { file: state.file, added: merged.added }; }
+  recompute();
+}
+
+// Ajoute un relevé à l'historique sans doublon : une opération (date, montant, libellé, compte)
+// déjà connue n'est pas recomptée. Deux opérations identiques le même jour restent deux :
+// on garde le plus grand nombre d'exemplaires vus dans un même relevé.
+function mergeHistory(hist, fresh) {
+  const k = t => [t.date, t.amount.toFixed(2), t.acct === "epargne" ? (t.cat === "interets" || /INTERET|INTEREST/.test(norm(t.label)) ? "I" : "M") : norm(t.label), t.acct || ""].join("|");
+  // Un relevé PDF du compte courant réimporté remplace, sur sa période, les opérations du compte
+  // courant venues d'un PDF plus ancien : elles sont relues et recomparées à l'Excel, ce qui retire
+  // celles lues à tort par une version précédente (compte d'un proche, paiements renvoyés, doublons).
+  const dropped = {}; let nDropped = 0;
+  if (fresh.length && fresh[0].src === "pdf" && fresh[0].bank) {
+    const cur = fresh.filter(t => !t.acct), from = Math.min(...cur.map(t => t.date)), to = Math.max(...cur.map(t => t.date));
+    hist = hist.filter(t => {
+      if (t.src !== "pdf" || t.acct || t.bank !== fresh[0].bank || t.date < from || t.date > to) return true;
+      dropped[k(t)] = (dropped[k(t)] || 0) + 1; nDropped++; return false;
+    });
+  }
+  const have = {};
+  for (const t of hist) have[k(t)] = (have[k(t)] || 0) + 1;
+  // Même opération vue dans un autre format (Excel, puis PDF de la même période) : la date peut différer
+  // d'un jour (date de paiement ou de débit) et le libellé s'écrire autrement. On la reconnaît au même
+  // montant, à 4 jours près, avec au moins un mot en commun ; chaque opération déjà
+  // connue ne sert qu'une fois.
+  const words = t => new Set(norm(t.label + " " + (t.detail || "")).split(" ").filter(w => w.length >= 3 && !/^\d+$/.test(w)));
+  const pool = {};
+  // Le compte n'entre pas dans la comparaison : un relevé PDF du compte courant reprend aussi les
+  // mouvements du compte d'épargne, que l'export Excel range à part.
+  for (const t of hist) if ((t.src || "old") !== (fresh[0] && fresh[0].src || "")) (pool[t.amount.toFixed(2)] = pool[t.amount.toFixed(2)] || []).push(t);
+  // Un paiement par carte peut n'apparaître dans le PDF que 3 jours après sa date dans l'Excel. Parmi
+  // les candidats, on garde celui qui partage le plus de mots, puis le plus proche en date (un paiement
+  // TikTok réglé via PayPal ne doit pas prendre la place du paiement PayPal voisin du même montant).
+  const sameOp = t => {
+    const L = pool[t.amount.toFixed(2)]; if (!L) return false;
+    const w = words(t), lw = words({ label: t.label });
+    let best = -1, bs = -1, bd = Infinity;
+    L.forEach((h, i) => {
+      const d = Math.abs(h.date - t.date); if (d > 4.5 * 864e5) return;
+      const hw = [...words(h)], s = hw.filter(x => w.has(x)).length; if (w.size && !s) return;
+      const sc = s + [...words({ label: h.label })].filter(x => lw.has(x)).length; // le nom du commerçant compte double
+      if (sc > bs || (sc === bs && d < bd)) { best = i; bs = sc; bd = d; }
+    });
+    if (best < 0) return false;
+    L.splice(best, 1); return true;
+  };
+  const seen = {}; let added = 0, known = 0; const out = hist.map(t => ({ ...t }));
+  for (const t of fresh) {
+    const key = k(t); seen[key] = (seen[key] || 0) + 1;
+    if (seen[key] <= (have[key] || 0) || sameOp(t)) known++;
+    else if (dropped[key] > 0) { dropped[key]--; nDropped--; known++; out.push(t); } // déjà là avant : rien de neuf
+    else { out.push(t); added++; }
+  }
+  out.sort((a, b) => b.date - a.date);
+  return { tx: out, added, known, removed: nDropped };
+}
+
+function renderMapping() {
+  const { rows, headerIdx, map } = state;
+  const header = headerIdx >= 0 ? rows[headerIdx] : rows[0].map((_, i) => "Colonne " + (i + 1));
+  const sample = rows[headerIdx + 1] || [];
+  const opts = sel => `<option value="">—</option>` + header.map((h, i) => `<option value="${i}"${sel === i ? " selected" : ""}>${esc(h || "Colonne " + (i + 1))}${sample[i] ? " · " + esc(sample[i].slice(0, 18)) : ""}</option>`).join("");
+  $("#map-grid").innerHTML = FIELDS.map(f => `<label for="map-${f.key}">${f.label}${f.need ? " *" : ""}<select id="map-${f.key}" data-k="${f.key}">${opts(map[f.key])}</select></label>`).join("");
+  $("#invert").checked = !!state.invert;
+}
+
+/* ============================== Budgets ============================== */
+// Budgets d'exemple, affichés seulement avec le relevé fictif tant qu'aucun budget n'est enregistré.
+const DEMO_BUDGETS = { courses: 520, restaurants: 110, livraison: 70, shopping: 200, tabac: 40, loisirs: 30, transport: 140, abonnements: 45 };
+const monthKey = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+const budgetsDemo = () => state.sample && !Object.keys(state.budgets).length;
+const activeBudgets = () => (budgetsDemo() ? DEMO_BUDGETS : state.budgets);
+
+// État d'un budget pour un mois : dépensé, projection de fin de mois si le mois est en cours, niveau d'alerte.
+function budgetRows(r, month) {
+  const B = activeBudgets(), out = [];
+  const [y, m] = month.split("-").map(Number);
+  const daysIn = new Date(y, m, 0).getDate();
+  const partial = monthKey(r.to) === month && r.to.getDate() < daysIn && r.from <= new Date(y, m - 1, 1, 23);
+  for (const [cat, budget] of Object.entries(B)) {
+    if (!CAT[cat] || !(budget > 0)) continue;
+    const spent = Math.max(0, (r.byCatMonth[cat] || {})[month] || 0);
+    const proj = partial ? spent * daysIn / r.to.getDate() : spent;
+    const ratio = spent / budget;
+    let tone = "good", note = `Reste ${eur.format(budget - spent)}`;
+    if (spent > budget) { tone = "crit"; note = `Dépassé de ${eur.format(spent - budget)}`; }
+    else if (partial && proj > budget * 1.02) { tone = "warn"; note = `Au rythme actuel : ${eur.format(proj)} en fin de mois`; }
+    else if (ratio >= 0.8) { tone = "warn"; note = `${pct(ratio)} du budget utilisé`; }
+    out.push({ cat, budget, spent, proj, ratio, tone, note, partial });
+  }
+  const order = { crit: 0, warn: 1, good: 2 };
+  return out.sort((a, b) => order[a.tone] - order[b.tone] || b.ratio - a.ratio);
+}
+const budgetAlerts = (r, month) => budgetRows(r, month).filter(b => b.tone !== "good");
+
+function budgetMonths(r) { return Object.keys(r.byMonth).sort().reverse(); }
+
+// Proposition : moyenne mensuelle au centime près, et 20 % de moins pour les postes superflus.
+function suggestBudgets(r) {
+  const B = { ...activeBudgets() };
+  for (const C of Object.values(r.byCat)) {
+    if (C.total <= 0 || C.id === "autre" || B[C.id] > 0) continue;
+    const base = C.monthly * (C.level === "sup" ? 0.8 : 1);
+    if (base >= 5) B[C.id] = Math.round(base * 100) / 100;
+  }
+  return B;
+}
+
+function setBudget(cat, value) {
+  if (budgetsDemo()) state.budgets = { ...DEMO_BUDGETS };
+  if (value > 0) state.budgets[cat] = Math.round(value * 100) / 100; else delete state.budgets[cat];
+  store.set("budgets", state.budgets);
+}
+
+/* ============================== Rendu ============================== */
+// Cinq onglets : Accueil (le mois en un coup d'œil), Mouvements (sorties, entrées, opérations),
+// Budgets (plafonds et abonnements), Conseils (économies et placements), Mon budget (revenus,
+// charges, crédits et réglages). L'accueil reste court : chaque carte renvoie vers son onglet.
+const view = $("#view");
+const TABS = ["accueil", "mouvements", "budgets", "conseils", "profil"];
+const ICON = { crit: "!", warn: "!", info: "i", good: "✓" };
+const signed = v => (v < 0 ? "−" : "") + eur.format(Math.abs(v));
+const daysInMonth = k => { const [y, m] = k.split("-").map(Number); return new Date(y, m, 0).getDate(); };
+const monthOf = k => { const s = monthName(k); return (/^[aeiouéh]/i.test(s) ? "d'" : "de ") + s; };
+const niceName = k => k.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+const lvDot = l => `<span class="dot" style="background:var(--${l})"></span>`;
+const lvChip = l => `<span class="chip">${lvDot(l)}${LEVELS[l].label}</span>`;
+const goto = (tab, label) => `<button class="link" type="button" data-goto="${tab}">${label} ›</button>`;
+
+function setStatus(html, cls) {
+  const s = $("#status");
+  s.className = "banner" + (cls ? " " + cls : "");
+  s.innerHTML = html ? `<div>${html}</div><button class="x" type="button" aria-label="Fermer">×</button>` : "";
+  s.hidden = !html;
+}
+
+function render() {
+  if (!TABS.includes(state.tab)) state.tab = "accueil";
+  document.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === state.tab)));
+  updateBadge();
+  if (!state.tx.length) { view.innerHTML = vWelcome(); return; }
+  const r = state.res;
+  view.innerHTML = (state.sample ? `<div class="banner warn"><div><b>Exemple fictif</b> : trois mois inventés pour montrer l'appli. Touchez « + Relevé » pour voir vos propres chiffres.</div></div>` : "")
+    + ({ accueil: vHome, mouvements: vMoves, budgets: vBudgets, conseils: vConseils, profil: vProfil })[state.tab](r);
+  if (state.tab === "accueil") drawMonthly(r);
+}
+
+function vWelcome() {
+  return `<section class="hero welcome">
+    <span class="eyebrow">Bienvenue</span>
+    <p class="hero-big">Vos comptes, clairs en un coup d'œil.</p>
+    <ol class="steps">
+      <li><span class="n">1</span><span><b>Téléchargez votre relevé</b> dans l'appli de votre banque : Excel, CSV ou PDF.</span></li>
+      <li><span class="n">2</span><span><b>Importez-le ici.</b> Il est lu par ce téléphone uniquement, rien n'est envoyé sur Internet.</span></li>
+      <li><span class="n">3</span><span><b>Suivez le mois</b> : revenus nets, dépenses, reste à vivre, budgets et conseils.</span></li>
+    </ol>
+    <div class="row"><label class="btn light" for="file">Importer mon relevé</label><button class="btn outline" type="button" data-sample>Voir un exemple</button></div>
+  </section>`;
+}
+
+/* ------------------------------ Accueil ------------------------------ */
+// Mois de budget, de paie à paie. Le salaire versé le 31/08 sert à vivre septembre, et ce qu'il paie
+// le jour même (loyer, virements au foyer) aussi : un mois de budget commence le jour du salaire et
+// finit la veille du suivant. Il prend le nom du mois qui commence dans les 7 jours (31/08 → septembre,
+// 02/01 → janvier). Sans revenu déclaré dans « Mon budget », ce sont les mois du calendrier.
+const budgetMonth = d => monthKey(new Date(d + 7 * 864e5));
+const dayStart = d => { const x = new Date(d); return new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(); };
+function payCycles() {
+  const P = state.profile; if (!P || !P.incomes.length) return null;
+  const tot = {}; for (const t of state.tx) if (t.pf && t.amount > 0) tot[t.pf] = (tot[t.pf] || 0) + t.amount;
+  const main = Object.keys(tot).sort((a, b) => tot[b] - tot[a])[0]; if (!main) return null;
+  const pays = state.tx.filter(t => t.pf === main && t.amount > 0).sort((a, b) => a.date - b.date);
+  const med = median(pays.map(t => t.amount)), starts = [];
+  for (const t of pays) {
+    if (t.amount < med * 0.5) continue; // petit versement annexe du même payeur : pas une nouvelle paie
+    const start = dayStart(t.date), key = budgetMonth(start);
+    if (starts.length && starts[starts.length - 1].key === key) continue;
+    starts.push({ key, start });
+  }
+  return starts.length ? { main, starts } : null;
+}
+function cycleOf(C, date) {
+  if (!C) return monthKey(new Date(date));
+  let s = null; for (const c of C.starts) { if (c.start <= date) s = c; else break; }
+  // Avant le premier salaire connu, ou si un salaire manque (plus de 40 jours) : mois du calendrier.
+  return s && date - s.start < 40 * 864e5 ? s.key : monthKey(new Date(date));
+}
+
+// Tout ce que montre l'accueil pour un mois de budget : revenus déclarés, autres entrées, dépenses
+// par niveau et par catégorie. Mêmes règles que l'analyse : virements internes, épargne et activité
+// pro ne sont pas des dépenses ; un remboursement vient en déduction.
+function monthView(r) {
+  const C = payCycles(), P = state.profile, lvl = id => state.levels[id] || CAT[id].level;
+  const M = {};
+  const get = k => M[k] || (M[k] = { key: k, ess: 0, uti: 0, sup: 0, cats: {}, inc: {}, other: 0, moved: 0, pro: 0, first: Infinity, last: 0 });
+  for (const t of r.txs || []) {
+    // Le reste à vivre est celui du compte courant : l'autre côté des virements vers l'épargne
+    // (mouvements du compte d'épargne) ne compte pas.
+    if (t.acct === "epargne") continue;
+    const c = CAT[t.cat] || CAT.autre, m = get(cycleOf(C, t.date));
+    m.first = Math.min(m.first, t.date); m.last = Math.max(m.last, t.date);
+    // Activité pro payée depuis le compte perso : hors budget, mais l'argent quitte bien le compte.
+    if (c.kind === "pro") { m.pro += t.amount; continue; }
+    // Argent mis de côté ou envoyé vers un autre de vos comptes : pas une dépense, mais il n'est plus
+    // disponible sur le compte ; ce qui en revient est une entrée.
+    if (c.kind === "internal" || c.kind === "savings") { if (t.amount > 0) m.other += t.amount; else m.moved -= t.amount; continue; }
+    // Une sortie d'argent n'est jamais un revenu : elle compte comme une dépense « à classer ».
+    const cat = c.kind === "income" && t.amount < 0 ? "autre" : t.cat;
+    if (!C && ((c.kind === "income" && t.amount > 0) || (t.amount > 0 && t.pf))) { m.inc._all = (m.inc._all || 0) + t.amount; continue; }
+    if (t.amount > 0 && t.pf) { m.inc[t.pf] = (m.inc[t.pf] || 0) + t.amount; continue; }
+    if (c.kind === "income" && t.amount > 0) { m.other += t.amount; continue; }
+    const spent = -t.amount, l = lvl(cat);
+    m[l] += spent; m.cats[cat] = (m.cats[cat] || 0) + spent;
+  }
+  // Charges et crédits saisis à la main mais absents du relevé (payés depuis une autre banque).
+  const det = (r.pf && r.pf.detected) || {};
+  for (const m of Object.values(M)) {
+    for (const x of P.charges) if (x.manual > 0 && !det[x.id] && !(x.end && m.key > x.end)) { const cat = x.cat || "foyer"; m[lvl(cat)] += x.manual; m.cats[cat] = (m.cats[cat] || 0) + x.manual; }
+    for (const x of P.credits) if (x.monthly > 0 && !det[x.id] && !(x.end && m.key > x.end)) { m[lvl("credit")] += x.monthly; m.cats.credit = (m.cats.credit || 0) + x.monthly; }
+    m.spent = m.ess + m.uti + m.sup;
+  }
+  return { C, M, keys: Object.keys(M).sort().reverse().slice(0, 12) };
+}
+
+// Revenus nets d'un mois de budget. Un revenu reçu deux fois dans le même mois est ramené à sa
+// médiane ; dans le mois en cours, un revenu du début de mois (CAF…) pas encore arrivé est « attendu »
+// tant que son jour habituel n'est pas passé.
+function monthIncome(r, view, k) {
+  const P = state.profile, m = view.M[k];
+  if (!view.C) return { total: m.inc._all || 0, parts: [], declared: false };
+  const current = k === view.keys[0], parts = []; let total = 0;
+  const by = {}, lastDay = {};
+  for (const t of state.tx) if (t.pf && t.amount > 0) { const bk = cycleOf(view.C, t.date); (by[t.pf] = by[t.pf] || {})[bk] = (by[t.pf][bk] || 0) + t.amount; lastDay[t.pf] = new Date(t.date).getDate(); }
+  for (const x of P.incomes) {
+    if (x.end && k > x.end) continue;
+    const bm = by[x.id] || {}, keys = Object.keys(bm).sort(), vals = keys.map(q => bm[q]);
+    if (!keys.length && !(x.manual > 0)) continue;
+    // Premier mois du relevé : le salaire qui le fait vivre a été versé juste avant le début du relevé.
+    const beforeStart = keys.length && k < keys[0] && x.id === view.C.main && k === view.keys[view.keys.length - 1] && m.first - dayStart(Math.min(...state.tx.map(t => t.date))) < 3 * 864e5;
+    if (keys.length && k < keys[0] && !(x.manual > 0) && !beforeStart) continue;
+    let v = m.inc[x.id] || 0, st = "";
+    if (beforeStart && !(x.manual > 0)) { v = median(vals); st = "versé avant le début du relevé, estimé"; parts.push({ label: x.label || "Revenu", v, st }); total += v; continue; }
+    if (x.manual > 0) { v = x.manual; st = "montant saisi"; }
+    else if (vals.length >= 3 && v > 1.5 * median(vals)) { v = median(vals); st = "versé 2 fois, compté 1"; }
+    else if (!v && current && lastDay[x.id] < 24 && lastDay[x.id] >= r.to.getDate()) { v = median(vals); st = "attendu"; }
+    else if (!v) st = "pas reçu pour ce mois";
+    parts.push({ label: x.label || "Revenu", v, st }); total += v;
+  }
+  return { total, parts, declared: true };
+}
+
+function vHome(r) {
+  if (r.onlySavings) return savingsCard(r, true);
+  const view = monthView(r);
+  if (!view.keys.includes(state.month)) state.month = view.keys[0];
+  const k = state.month, m = view.M[k];
+  // Le compte ne peut pas être à découvert : le reste à vivre ne descend pas sous 0. Un dépassement
+  // a forcément été payé par d'autres entrées d'argent ou par ce qui restait sur le compte.
+  // Reste à vivre = tout ce qui est entré sur le compte ce mois-ci (revenus, autres entrées, retraits
+  // d'épargne) moins tout ce qui en est sorti (dépenses, argent mis de côté ou viré vers vos comptes,
+  // activité pro réglée depuis ce compte).
+  const inc = monthIncome(r, view, k), spent = m.spent, left = inc.total + m.other - spent - m.moved + m.pro;
+  const current = k === view.keys[0], ratio = inc.total > 0 ? spent / inc.total : 1;
+  // Un pourcentage n'a de sens que si les revenus sont réels (sinon « 2933933 % » pour 0,03 € d'intérêts).
+  const ratioTxt = inc.total >= 1 && ratio <= 9.99 ? ` (${pct(ratio)})` : "";
+  const span = view.C ? `du ${new Date(m.first).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" })} au ${new Date(m.last).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" })}` : (current && r.to.getDate() < daysInMonth(k) ? `au ${dayFmt(r.to)}` : "");
+  const hero = `<section class="hero" aria-labelledby="h-left">
+    <div class="card-head" style="align-items:center"><span class="eyebrow" id="h-left">Reste à vivre · ${monthName(k)}</span>${span ? `<span class="tag">${span}</span>` : ""}</div>
+    <p class="hero-big">${eur.format(Math.max(0, left))}</p>
+    ${left < 0 ? `<p class="hero-sub">Il est sorti <b style="color:var(--hero-ink)">${eur2.format(-left)}</b> de plus qu'il n'est entré : la différence a été prise sur l'argent qui restait sur le compte au début du mois.</p>` : ""}
+    <div class="meter${ratio > 1 ? " over" : ""}" role="img" aria-label="Dépenses${ratioTxt} des revenus"><span style="width:${Math.min(100, ratio * 100)}%"></span></div>
+    <div class="hero-split">
+      <div><span class="v">${eur.format(inc.total)}</span><span class="l">${inc.declared ? "Revenus nets" : "Entrées d'argent"}</span></div>
+      <div><span class="v">${eur.format(spent)}</span><span class="l">Dépenses${ratioTxt}</span></div>
+    </div>
+    ${inc.parts.length || m.other > 0.005 || m.moved > 0.005 || Math.abs(m.pro) > 0.005 ? `<div class="parts">${inc.parts.map(p => `<div><span>${esc(p.label)}${p.st ? `<span class="tag">${p.st}</span>` : ""}</span><b class="num">${eur2.format(p.v)}</b></div>`).join("")}${m.other > 0.005 ? `<div><span>Autres entrées</span><b class="num" style="white-space:nowrap">+ ${eur2.format(m.other)}</b></div>` : ""}${m.moved > 0.005 ? `<div><span>Mis de côté, viré vers vos comptes</span><b class="num" style="white-space:nowrap">− ${eur2.format(m.moved)}</b></div>` : ""}${Math.abs(m.pro) > 0.005 ? `<div><span>Activité pro sur ce compte</span><b class="num" style="white-space:nowrap">${m.pro > 0 ? "+" : "−"} ${eur2.format(Math.abs(m.pro))}</b></div>` : ""}</div>` : ""}
+    ${view.C ? `<p class="hero-sub">Mois de budget de paie à paie : le salaire et tout ce qu'il paie le jour même comptent pour le mois qu'il fait vivre.${(state.profile.incomes.find(x => x.auto) || {}).label ? ` Salaire reconnu automatiquement : ${esc(state.profile.incomes.find(x => x.auto).label)}. Ce n'est pas le bon ? Retirez-le dans « Mon budget ».` : ""}</p>` : ""}
+  </section>`;
+  const chips = view.keys.length > 1 ? `<div class="months" role="group" aria-label="Choisir le mois">${view.keys.map(q => `<button class="chip-btn" type="button" data-month="${q}" aria-pressed="${q === k}">${monthLabel(q)}</button>`).join("")}</div>` : "";
+  const catMonth = {}; for (const [id, v] of Object.entries(m.cats)) catMonth[id] = { [k]: v };
+  return chips + hero + incomeSetupCard(r) + alertsCard({ ...r, byCatMonth: catMonth }, k) + monthSpendCard(r, k, m) + adviceTeaser(r) + askCard() + upcomingCard(r) + trendCard(r);
+}
+
+function alertsCard(r, k) {
+  const rows = budgetRows(r, k), al = rows.filter(b => b.tone !== "good");
+  if (!rows.length) return "";
+  return `<section class="card" aria-labelledby="h-al">
+    <div class="card-head"><div><span class="eyebrow">Budgets · ${monthLabel(k)}</span><h2 id="h-al">${al.length ? `${al.length} budget${al.length > 1 ? "s" : ""} à surveiller` : "Budgets respectés"}</h2></div>${goto("budgets", "Budgets")}</div>
+    ${al.length ? al.slice(0, 3).map(b => `<div class="alert"><span class="ic ${b.tone}">!</span><span><b>${CAT[b.cat].name}</b> : ${eur.format(b.spent)} sur ${eur.format(b.budget)}. ${b.note}.</span></div>`).join("") : `<p class="small muted">Les ${rows.length} budgets de ce mois sont dans les clous.</p>`}
+  </section>`;
+}
+
+function monthSpendCard(r, k, M) {
+  const spent = M.spent;
+  const cats = Object.entries(M.cats).map(([id, v]) => ({ id, v })).filter(c => c.v > 0.5).sort((a, b) => b.v - a.v);
+  if (!cats.length) return "";
+  const lvl = id => state.levels[id] || CAT[id].level, max = cats[0].v;
+  return `<section class="card" aria-labelledby="h-ms">
+    <div class="card-head"><div><span class="eyebrow">Dépenses · ${monthLabel(k)}</span><h2 id="h-ms">Où part l'argent</h2></div>${goto("mouvements", "Détail")}</div>
+    <div class="split" role="img" aria-label="Essentiel ${eur.format(M.ess)}, utile ${eur.format(M.uti)}, superflu ${eur.format(M.sup)}">${["ess", "uti", "sup"].map(l => M[l] > 0 ? `<span style="width:${M[l] / spent * 100}%;background:var(--${l})"></span>` : "").join("")}</div>
+    <div class="legend">${["ess", "uti", "sup"].map(l => `<span>${lvDot(l)}${LEVELS[l].label} <b class="num">${eur.format(M[l])}</b></span>`).join("")}</div>
+    <div class="list">${cats.slice(0, 5).map(c => `<div class="li tap" data-open-cat="${c.id}"><span class="t">${CAT[c.id].name}</span><span class="amt">${eur.format(c.v)}</span><div class="bar"><span style="width:${c.v / max * 100}%;background:var(--${lvl(c.id)})"></span></div></div>`).join("")}</div>
+  </section>`;
+}
+
+function adviceTeaser(r) {
+  const list = r.advice.filter(a => a.tone !== "good").slice(0, 3);
+  if (!list.length) return "";
+  const tot = r.advice.reduce((a, x) => a + x.saving, 0);
+  return `<section class="card" aria-labelledby="h-at">
+    <div class="card-head"><div><span class="eyebrow">Conseils</span><h2 id="h-at">${tot > 0 ? `${eur.format(tot)} d'économies possibles par an` : "À regarder"}</h2></div>${goto("conseils", "Tous")}</div>
+    <div class="list">${list.map(a => `<div class="li tap" data-goto="conseils"><span class="t">${esc(a.title)}</span><span class="amt ${a.saving > 0 ? "pos" : ""}">${a.saving > 0 ? eur.format(a.saving) + " / an" : ""}</span></div>`).join("")}</div>
+  </section>`;
+}
+
+// Prélèvements et abonnements attendus dans les 35 jours qui suivent la fin du relevé.
+function upcomingCard(r) {
+  const days = { mensuel: 30.44, hebdo: 7, trimestriel: 91.3, annuel: 365.25 };
+  const soon = r.recurring.map(s => {
+    let next = s.last; while (next <= r.to.getTime()) next += days[s.period] * 864e5;
+    return { ...s, next };
+  }).filter(s => s.next - r.to < 35 * 864e5).sort((a, b) => a.next - b.next);
+  if (!soon.length) return "";
+  const tot = soon.reduce((a, s) => a + s.amount, 0);
+  return `<section class="card" aria-labelledby="h-up">
+    <div class="card-head"><div><span class="eyebrow">Prochains prélèvements</span><h2 id="h-up">${eur.format(tot)} à prévoir</h2></div>${goto("budgets", "Abonnements")}</div>
+    <div class="list">${soon.slice(0, 5).map(s => `<div class="li"><span class="t">${esc(niceName(s.key))}</span><span class="amt">${eur2.format(s.amount)}</span><span class="s">vers le ${dayFmt(new Date(s.next))} · ${s.period}</span></div>`).join("")}</div>
+  </section>`;
+}
+
+function trendCard(r) {
+  if (Object.keys(r.byMonth).length < 2) return "";
+  const mo = r.months, now = r.now;
+  return `<section class="card" aria-labelledby="h-tr">
+    <div class="card-head"><div><span class="eyebrow">Mois par mois</span><h2 id="h-tr">Dépenses et revenus</h2></div></div>
+    <div class="legend">${["ess", "uti", "sup"].map(l => `<span>${lvDot(l)}${LEVELS[l].label}</span>`).join("")}<span><span class="dot" style="background:var(--ink);border-radius:2px;height:3px;width:12px"></span>Revenus</span></div>
+    <div class="chart" id="monthly"></div>
+    <p class="small muted">Moyenne du ${r.from.toLocaleDateString("fr-FR")} au ${r.to.toLocaleDateString("fr-FR")} : ${eur.format(r.income / mo)} de revenus et ${eur.format(r.spend / mo)} de dépenses par mois.${now && now.changed ? ` Mois type aujourd'hui : ${eur.format(now.inc)} de revenus, ${eur.format(now.spend)} de dépenses.` : ""}${r.otherIn ? ` Autres entrées non comptées en revenus : ${eur.format(r.otherIn / mo)} par mois.` : ""}</p>
+    <details><summary class="small muted">Voir en tableau</summary>
+      <div class="table-wrap"><table><thead><tr><th>Mois</th><th>Revenus</th><th>Essentiel</th><th>Utile</th><th>Superflu</th><th>Épargne</th></tr></thead><tbody>
+      ${Object.keys(r.byMonth).sort().reverse().map(k => { const m = r.byMonth[k]; return `<tr><td>${monthLabel(k)}</td><td>${eur.format(m.income)}</td><td>${eur.format(m.ess)}</td><td>${eur.format(m.uti)}</td><td>${eur.format(m.sup)}</td><td>${eur.format(m.savings)}</td></tr>`; }).join("")}
+      </tbody></table></div>
+    </details>
+  </section>`;
+}
+
+function drawMonthly(r) {
+  const box = $("#monthly"); if (!box) return;
+  const keys = Object.keys(r.byMonth).sort().slice(-12);
+  const W = Math.max(300, box.clientWidth), H = 200, padL = 40, padR = 6, padT = 10, padB = 24;
+  const maxV = Math.max(1, ...keys.map(k => { const m = r.byMonth[k]; return Math.max(m.ess + m.uti + m.sup, m.income); }));
+  const step = niceStep(maxV / 4), top = Math.ceil(maxV / step) * step;
+  const y = v => padT + (H - padT - padB) * (1 - v / top);
+  const slot = (W - padL - padR) / keys.length, bw = Math.min(30, slot * 0.58);
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Dépenses par mois empilées par niveau, avec les revenus">`;
+  for (let v = 0; v <= top + 1e-6; v += step) s += `<line x1="${padL}" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${padL - 6}" y="${y(v) + 4}" text-anchor="end">${v >= 1000 ? (v / 1000).toLocaleString("fr-FR") + " k" : v}</text>`;
+  keys.forEach((k, i) => {
+    const m = r.byMonth[k], cx = padL + slot * i + slot / 2, x = cx - bw / 2;
+    let acc = 0;
+    for (const l of ["ess", "uti", "sup"]) { if (!(m[l] > 0)) continue; const h = y(acc) - y(acc + m[l]); s += `<rect x="${x}" y="${y(acc + m[l])}" width="${bw}" height="${Math.max(0, h - 1)}" rx="2" fill="var(--${l})"/>`; acc += m[l]; }
+    if (m.income > 0) s += `<line x1="${cx - bw / 2 - 4}" x2="${cx + bw / 2 + 4}" y1="${y(m.income)}" y2="${y(m.income)}" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/>`;
+    if (slot >= 40 || (keys.length - 1 - i) % 2 === 0) s += `<text x="${cx}" y="${H - 7}" text-anchor="middle">${MONTHS[+k.slice(5) - 1]}</text>`;
+    s += `<rect x="${padL + slot * i}" y="${padT}" width="${slot}" height="${H - padT - padB}" fill="transparent" data-m="${k}" style="cursor:pointer"/>`;
+  });
+  s += `</svg><div class="tip" hidden></div>`;
+  box.innerHTML = s;
+  const tip = box.querySelector(".tip");
+  const show = e => {
+    const k = e.target.dataset && e.target.dataset.m; if (!k) { tip.hidden = true; return; }
+    const m = r.byMonth[k], i = keys.indexOf(k), sx = box.clientWidth / W;
+    tip.innerHTML = `<b>${monthLabel(k)}</b> · revenus ${eur.format(m.income)} · dépenses ${eur.format(m.ess + m.uti + m.sup)}`;
+    tip.hidden = false;
+    tip.style.left = Math.min(Math.max((padL + slot * i + slot / 2) * sx, 110), box.clientWidth - 110) + "px";
+    tip.style.top = (y(Math.max(m.ess + m.uti + m.sup, m.income)) * sx - 6) + "px";
+  };
+  box.onpointermove = show; box.onpointerdown = show; box.onpointerleave = () => (tip.hidden = true);
+}
+function niceStep(x) { const p = Math.pow(10, Math.floor(Math.log10(x))); const f = x / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; }
+
+function savingsCard(r, only) {
+  const s = r.sav, m = savingsMeta();
+  const cell = (v, l) => `<div><span class="v">${v}</span><span class="l">${l}</span></div>`;
+  return `<section class="hero" aria-labelledby="h-sav">
+    <span class="eyebrow" id="h-sav">Compte d'épargne · du ${s.from.toLocaleDateString("fr-FR")} au ${s.to.toLocaleDateString("fr-FR")}</span>
+    <p class="hero-big">${eur2.format(s.dep - s.wd + s.interest)}</p><p class="hero-sub">Variation de l'épargne sur la période</p>
+    <div class="hero-split">${cell(eur2.format(s.dep), "Déposé")}${cell(eur2.format(s.wd), "Retiré")}${cell(eur2.format(s.interest), "Intérêts reçus")}${m && m.close != null ? cell(eur2.format(m.close), "Solde de clôture") : cell(m && m.rate ? fmtPct(m.rate) : "–", "Taux brut")}</div>
+  </section>
+  ${only ? `<div class="banner"><div>Ce relevé est celui d'un compte d'épargne : il ne contient pas de dépenses. Importez aussi le relevé de votre compte courant ; les deux s'additionnent sans compter deux fois les virements vers l'épargne.</div></div>` : ""}`;
+}
+
+// Sans revenu déclaré, l'accueil propose les entrées d'argent régulières : un appui en fait un revenu.
+function incomeSetupCard(r) {
+  const P = state.profile; if (!P || (P.incomes.length && !state.incSetupOpen) || r.onlySavings) return "";
+  const groups = {};
+  for (const t of r.txs || []) {
+    const c = CAT[t.cat] || CAT.autre;
+    if (t.amount <= 0 || t.acct === "epargne" || ["internal", "savings", "pro"].includes(c.kind) || t.cat === "interets") continue;
+    const g = groups[t.key] || (groups[t.key] = { key: t.key, months: {}, total: 0, last: 0, lastAmt: 0 });
+    const k = monthKey(new Date(t.date)); g.months[k] = (g.months[k] || 0) + t.amount; g.total += t.amount;
+    if (t.date >= g.last) { g.last = t.date; g.lastAmt = t.amount; }
+  }
+  const salaryKeys = new Set(salaryCandidates(r.txs || []).map(x => x.key));
+  const list = Object.values(groups).filter(g => Object.keys(g.months).length >= 2 || salaryKeys.has(g.key)).sort((a, b) => b.total - a.total).slice(0, 6);
+  if (!list.length) return "";
+  return `<section class="card" aria-labelledby="h-inc">
+    <div class="card-head"><div><span class="eyebrow">À faire une fois</span><h2 id="h-inc">Quels sont vos revenus&nbsp;?</h2></div></div>
+    <p class="small muted">Touchez uniquement vos vrais revenus, comme le salaire ou la CAF. Le reste à vivre les comptera en net, sans les virements de proches ni les remboursements.</p>
+    <div class="list">${list.map(g => { const on = P.incomes.some(x => norm(x.match) === norm(g.key)); return `<div class="li"><span class="t">${esc(niceName(g.key))}</span>
+      ${on ? `<button class="btn small soft" type="button" data-income-del="${esc(g.key)}" aria-pressed="true">✓ Revenu</button>` : `<button class="btn small" type="button" data-income-add="${esc(g.key)}">C'est un revenu</button>`}
+      <span class="s">reçu ${Object.keys(g.months).length} mois · dernier versement ${eur2.format(g.lastAmt)} le ${new Date(g.last).toLocaleDateString("fr-FR")}</span></div>`; }).join("")}</div>
+    ${P.incomes.length ? `<div class="row"><button class="btn primary" type="button" data-income-done>C'est tout</button><span class="small muted">Modifiable dans « Mon budget ».</span></div>` : ""}
+  </section>`;
+}
+
+// Virements fréquents dont l'appli ne peut pas deviner la nature : une question, une fois.
+function askCard() {
+  const groups = {};
+  for (const t of state.tx) {
+    if (state.overrides[t.key] || !["entrees", "virements", "autre"].includes(t.cat) || t.acct === "epargne" || t.pf) continue;
+    const sk = t.key + (t.amount > 0 ? "|+" : "|-");
+    if (state.overrides[sk]) continue;
+    const g = groups[sk] || (groups[sk] = { key: t.key, sk, n: 0, total: 0 });
+    g.n++; g.total += t.amount;
+  }
+  const list = Object.values(groups).filter(g => g.n >= 3).sort((a, b) => Math.abs(b.total) - Math.abs(a.total)).slice(0, 3);
+  if (!list.length) return "";
+  const btn = (g, cat, txt) => `<button class="btn small" type="button" data-ask="${esc(g.sk)}" data-cat="${cat}">${txt}</button>`;
+  return `<section class="card" aria-labelledby="h-ask">
+    <div class="card-head"><div><span class="eyebrow">Une question</span><h2 id="h-ask">C'est quoi, ces virements&nbsp;?</h2></div></div>
+    <p class="small muted">Ils reviennent souvent. Votre réponse vaut pour toutes les opérations de ce nom, et pour les prochains relevés.</p>
+    <div class="list">${list.map(g => `<div class="li"><span class="t">${esc(niceName(g.key))}</span><span class="amt ${g.total > 0 ? "pos" : ""}">${g.total > 0 ? "+" : "−"}${eur.format(Math.abs(g.total))}</span>
+      <span class="s">${g.n} fois</span>
+      <div class="row" style="grid-column:1/-1">${g.total > 0
+        ? btn(g, "interne", "Moi, d'un autre compte") + btn(g, "revenus", "Un revenu") + btn(g, "entrees", "Autre entrée")
+        : btn(g, "interne", "Moi, vers un autre compte") + btn(g, "virements", "Un proche") + btn(g, "epargne", "Épargne")}</div></div>`).join("")}</div>
+  </section>`;
+}
+
+/* ------------------------------ Mouvements ------------------------------ */
+function periodControl() {
+  if (!state.periodAvail) return "";
+  const p = state.period || state.periodDefault;
+  const opts = [["3", "3 derniers mois"], ["6", "6 derniers mois"], ["12", "12 derniers mois"], ["all", "Tout l'historique"]];
+  return `<label class="field" for="period" style="max-width:220px">Période analysée<select id="period">${opts.map(([v, l]) => `<option value="${v}"${v === p ? " selected" : ""}>${l}</option>`).join("")}</select></label>`;
+}
+
+function vMoves(r) {
+  const mode = ["out", "in", "all"].includes(state.moves) ? state.moves : "out";
+  const all = { in: 0, out: 0 }; for (const t of r.txs || []) all[t.amount > 0 ? "in" : "out"] += Math.abs(t.amount);
+  const mo = r.months || 1;
+  const seg = `<div class="seg" role="group" aria-label="Choisir la liste">
+    <button type="button" data-moves="out" aria-pressed="${mode === "out"}">− Sorties</button>
+    <button type="button" data-moves="in" aria-pressed="${mode === "in"}">+ Entrées</button>
+    <button type="button" data-moves="all" aria-pressed="${mode === "all"}">Opérations</button></div>`;
+  const head = `<div class="plain"><span class="eyebrow">Du ${r.from.toLocaleDateString("fr-FR")} au ${r.to.toLocaleDateString("fr-FR")}</span>
+    <h2>${mode === "in" ? `+ ${eur.format(all.in / mo)} par mois en moyenne` : mode === "out" ? `− ${eur.format(all.out / mo)} par mois en moyenne` : `${state.tx.length} opérations`}</h2></div>`;
+  return head + seg + (mode === "all" ? vOperations() : mode === "in" ? flowCard(r, "in") : (state.outBy === "name" ? flowCard(r, "out") : catCard(r))) + periodControl();
+}
+
+function catCard(r) {
+  const list = Object.values(r.byCat).filter(c => c.total > 0).sort((a, b) => b.total - a.total);
+  if (!list.length) return `<section class="card"><p class="muted">Aucune dépense sur la période.</p></section>`;
+  const max = list[0].monthly;
+  return `<section class="card" aria-labelledby="h-cat">
+    <div class="card-head"><div><span class="eyebrow">Moyenne par mois</span><h2 id="h-cat">Par catégorie</h2></div></div>${outToggle("cat")}
+    <div class="legend">${["ess", "uti", "sup"].map(l => `<span>${lvDot(l)}${LEVELS[l].label} <b class="num">${eur.format(r.lv[l] / r.months)}</b></span>`).join("")}</div>
+    <div class="list">${list.map(c => {
+      const open = state.openCat === c.id;
+      const merchants = Object.entries(c.merchants).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => niceName(k)).join(", ");
+      return `<div class="li tap" data-open-cat="${c.id}" role="button" tabindex="0" aria-expanded="${open}"><span class="t">${CAT[c.id].name} <span class="chev">${open ? "▲" : "▼"}</span></span><span class="amt">${eur.format(c.monthly)}</span>
+        <span class="s">${pct(c.total / r.spend)} · ${esc(merchants)}</span>
+        <div class="bar"><span style="width:${c.monthly / max * 100}%;background:var(--${c.level})"></span></div></div>
+        ${open ? `<div class="sub-list"><div class="row" style="padding-block:10px"><span class="small muted">Niveau</span><span class="lvl" role="group" aria-label="Niveau de ${esc(CAT[c.id].name)}">${["ess", "uti", "sup"].map(l => `<button type="button" data-l="${l}" data-cat="${c.id}" aria-pressed="${c.level === l}">${LEVELS[l].label}</button>`).join("")}</span></div>
+          <div class="list">${c.tx.slice(0, 60).map(txRow).join("")}</div></div>` : ""}`;
+    }).join("")}</div>
+  </section>`;
+}
+const outToggle = on => `<div class="seg small" role="group" aria-label="Regrouper par"><button type="button" data-outby="cat" aria-pressed="${on === "cat"}">Par catégorie</button><button type="button" data-outby="name" aria-pressed="${on === "name"}">Par nom</button></div>`;
+
+// Entrées ou sorties regroupées par payeur ou bénéficiaire, avec ce que l'appli en fait.
+function flowStatus(t) {
+  const c = CAT[t.cat] || CAT.autre, P = state.profile || PROFILE_DEFAULT;
+  if (t.amount > 0) {
+    if (c.kind === "internal") return { id: "internal", label: "Entre vos comptes", tone: "info" };
+    if (c.kind === "savings") return { id: "savings", label: "Retrait d'épargne", tone: "info" };
+    if (c.kind === "pro") return { id: "pro", label: "Activité pro", tone: "info" };
+    if (c.kind === "income") {
+      if (P.onlyDeclared && P.incomes.length && !t.pf && t.cat !== "interets") return { id: "other", label: "Autre entrée", tone: "warn" };
+      return t.cat === "interets" ? { id: "interest", label: "Intérêts", tone: "good" } : { id: "income", label: "Revenu", tone: "good" };
+    }
+    return { id: "refund", label: "Remboursement", tone: "info" };
+  }
+  if (c.kind === "internal") return { id: "internal", label: "Entre vos comptes", tone: "info" };
+  if (c.kind === "savings") return { id: "savings", label: "Mis de côté", tone: "good" };
+  if (c.kind === "pro") return { id: "pro", label: "Activité pro", tone: "info" };
+  const l = state.levels[t.cat] || c.level;
+  return { id: l, label: LEVELS[l].label, tone: l === "ess" ? "good" : l === "uti" ? "info" : "warn", level: l };
+}
+function flowCard(r, dir) {
+  const mo = r.months || 1, groups = {}, byStatus = {};
+  for (const t of r.txs || []) {
+    if (dir === "in" ? t.amount <= 0 : t.amount >= 0) continue;
+    const st = flowStatus(t), k = t.key + "|" + st.id + "|" + t.cat, v = Math.abs(t.amount);
+    const g = groups[k] || (groups[k] = { k, key: t.key, cat: t.cat, st, total: 0, tx: [] });
+    g.total += v; g.tx.push(t);
+    const S = byStatus[st.id] || (byStatus[st.id] = { label: st.label, tone: st.tone, total: 0 }); S.total += v;
+  }
+  const list = Object.values(groups).sort((a, b) => b.total - a.total);
+  return `<section class="card" aria-labelledby="h-fl">
+    <div class="card-head"><div><span class="eyebrow">${dir === "in" ? "Par payeur" : "Par bénéficiaire"}</span><h2 id="h-fl">${dir === "in" ? "Argent reçu" : "Argent dépensé"}</h2></div></div>${dir === "out" ? outToggle("name") : ""}
+    <div class="row">${Object.values(byStatus).filter(S => S.total / mo >= 1).sort((a, b) => b.total - a.total).map(S => `<span class="chip ${S.tone}">${esc(S.label)} ${eur.format(S.total / mo)} / mois</span>`).join("")}</div>
+    ${dir === "in" ? `<p class="small muted">Seuls les « Revenus » comptent dans le reste à vivre. Les autres entrées sont listées pour que rien ne manque.</p>` : ""}
+    <div class="list">${list.map(g => {
+      const open = state.openFlow === g.k;
+      return `<div class="li tap" data-flow-open="${esc(g.k)}" role="button" tabindex="0" aria-expanded="${open}"><span class="t">${esc(niceName(g.key))} <span class="chev">${open ? "▲" : "▼"}</span></span><span class="amt ${dir === "in" ? "pos" : ""}">${dir === "in" ? "+" : "−"}${eur.format(g.total)}</span>
+        <span class="s"><span class="chip ${g.st.tone}">${esc(g.st.label)}</span>${dir === "out" && !(CAT[g.cat] || {}).kind ? esc(CAT[g.cat].name) + " · " : ""}${g.tx.length} op. · ${eur.format(g.total / mo)} / mois</span></div>
+        ${open ? `<div class="sub-list"><div class="list">${g.tx.slice(0, 80).map(txRow).join("")}</div></div>` : ""}`;
+    }).join("") || `<p class="muted">Aucune ${dir === "in" ? "entrée" : "sortie"} sur la période.</p>`}</div>
+  </section>`;
+}
+
+function txRow(t) {
+  const c = CAT[t.cat] || CAT.autre;
+  const opts = CATS.map(x => `<option value="${x.id}"${x.id === t.cat ? " selected" : ""}>${x.name}</option>`).join("");
+  return `<div class="li"><span class="t" style="font-weight:500">${esc(t.label)}</span><span class="amt ${t.amount > 0 ? "pos" : ""}">${t.amount > 0 ? "+" : "−"}${eur2.format(Math.abs(t.amount))}</span>
+    <span class="s"><span class="num">${new Date(t.date).toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" })}</span>${t.detail ? `<span style="overflow-wrap:anywhere">${esc(t.detail)}</span>` : ""}${t.acct === "epargne" ? `<span class="chip info">Épargne</span>` : ""}${c.kind ? "" : lvDot(state.levels[t.cat] || c.level)}<select class="input" style="min-height:28px;padding:2px 6px;font-size:12px;width:auto;max-width:200px" aria-label="Catégorie" data-key="${esc(t.key)}">${opts}</select></span></div>`;
+}
+
+function vOperations() {
+  const q = norm(state.search);
+  let list = state.tx.filter(t => (!q || norm(t.label).includes(q)) && (!state.catFilter || t.cat === state.catFilter) && (!state.signFilter || (state.signFilter === "in" ? t.amount > 0 : t.amount < 0)));
+  const n = list.length; if (!state.showAll) list = list.slice(0, 120);
+  const used = [...new Set(state.tx.map(t => t.cat))].map(id => CAT[id]).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name, "fr"));
+  return `<section class="card" aria-labelledby="h-op">
+    <div class="card-head"><div><span class="eyebrow">${n} opération${n > 1 ? "s" : ""}</span><h2 id="h-op">Tout l'historique</h2></div></div>
+    <div class="toolbar"><input class="input" type="search" id="search" placeholder="Rechercher un libellé" value="${esc(state.search)}" aria-label="Rechercher">
+      <select class="input" id="sign-filter" aria-label="Entrées ou sorties"><option value="">+ et −</option><option value="in"${state.signFilter === "in" ? " selected" : ""}>+ Entrées</option><option value="out"${state.signFilter === "out" ? " selected" : ""}>− Sorties</option></select>
+      <select class="input" id="cat-filter" aria-label="Filtrer par catégorie"><option value="">Toutes catégories</option>${used.map(c => `<option value="${c.id}"${state.catFilter === c.id ? " selected" : ""}>${c.name}</option>`).join("")}</select></div>
+    <p class="small muted">Changez la catégorie d'une opération : toutes celles du même nom suivent, et l'appli s'en souvient.</p>
+    <div class="list">${list.map(txRow).join("") || `<p class="muted">Aucune opération ne correspond.</p>`}</div>
+    ${!state.showAll && n > 120 ? `<button class="btn" type="button" data-show-all>Afficher les ${n - 120} suivantes</button>` : ""}
+  </section>`;
+}
+
+/* ------------------------------ Budgets ------------------------------ */
+function vBudgets(r) {
+  const months = budgetMonths(r);
+  if (!months.includes(state.budgetMonth)) state.budgetMonth = months[0];
+  const month = state.budgetMonth, rows = budgetRows(r, month), B = activeBudgets();
+  const alerts = rows.filter(b => b.tone !== "good");
+  const totB = rows.reduce((a, b) => a + b.budget, 0), totS = rows.reduce((a, b) => a + b.spent, 0);
+  const others = Object.values(r.byCat).filter(c => c.total > 0 && !(B[c.id] > 0)).sort((a, b) => b.total - a.total);
+  const tag = { crit: "Dépassé", warn: "Attention", good: "OK" };
+  const fill = { crit: "var(--crit)", warn: "var(--warn)", good: "var(--good)" };
+  const row = b => `<div class="bud">
+      <div class="bud-top"><b>${CAT[b.cat].name}</b><span class="chip ${b.tone}">${tag[b.tone]}</span></div>
+      <div class="track"><span style="width:${Math.min(100, b.ratio * 100)}%;background:${fill[b.tone]}"></span></div>
+      <div class="bud-bot"><span class="num"><b>${eur.format(b.spent)}</b> <span class="muted">· ${b.note}</span></span>
+        <label class="bud-in" for="budget-${b.cat}">sur <input id="budget-${b.cat}" data-budget="${b.cat}" type="number" inputmode="decimal" min="0" step="0.01" value="${b.budget}" aria-label="Budget mensuel ${esc(CAT[b.cat].name)}"> €</label></div>
+    </div>`;
+  const rec = r.recurring, recTot = rec.reduce((a, s) => a + s.perMonth, 0);
+  return `<div class="plain"><span class="eyebrow">Plafonds par mois</span><h2>${rows.length ? (alerts.length ? `${alerts.length} alerte${alerts.length > 1 ? "s" : ""} sur ${rows.length} budgets` : "Tous les budgets sont respectés") : "Aucun budget pour l'instant"}</h2></div>
+  ${months.length > 1 && rows.length ? `<div class="months" role="group" aria-label="Choisir le mois">${months.slice(0, 12).map(k => `<button class="chip-btn" type="button" data-budget-month="${k}" aria-pressed="${k === month}">${monthLabel(k)}</button>`).join("")}</div>` : ""}
+  <section class="card" aria-label="Budgets du mois">
+    ${budgetsDemo() ? `<div class="banner"><div>Budgets d'exemple. Modifiez un montant ou touchez « Proposer mes budgets ».</div></div>` : ""}
+    ${rows.length ? `<div class="card-head"><span class="small muted">${monthName(month)}</span><span class="small num"><b>${eur.format(totS)}</b> sur ${eur.format(totB)}</span></div><div>${rows.map(row).join("")}</div>` : `<p class="small muted">Fixez un plafond pour les catégories à surveiller. L'appli vous prévient à 80 %, en cas de dépassement, et quand le rythme du mois mène à un dépassement.</p>`}
+    <div class="row"><button class="btn primary" type="button" data-suggest>Proposer mes budgets</button>${Object.keys(state.budgets).length ? `<span id="clear-box"><button class="btn ghost" type="button" data-clear-budgets>Tout supprimer</button></span>` : ""}</div>
+    <p class="small muted">La proposition reprend votre moyenne par mois, 20 % plus bas pour le superflu.</p>
+  </section>
+  ${others.length ? `<details class="card" aria-labelledby="h-ob"${rows.length ? "" : " open"}><summary class="card-head"><div><span class="eyebrow">Sans plafond · ${others.length} catégories</span><h2 id="h-ob">Ajouter un plafond</h2></div><span class="chev">▼</span></summary>
+    <div>${others.map(c => `<div class="bud"><div class="bud-top"><span>${lvDot(c.level)} <b>${CAT[c.id].name}</b></span><span class="small muted num">${eur.format(c.monthly)} / mois</span></div>
+      <div class="bud-bot"><span></span><label class="bud-in" for="budget-${c.id}">Plafond <input id="budget-${c.id}" data-budget="${c.id}" type="number" inputmode="decimal" min="0" step="0.01" placeholder="${(Math.round(c.monthly * 100) / 100).toFixed(2)}" aria-label="Budget mensuel ${esc(CAT[c.id].name)}"> €</label></div></div>`).join("")}</div>
+  </details>` : ""}
+  <section class="card" aria-labelledby="h-rec">
+    <div class="card-head"><div><span class="eyebrow">Paiements qui reviennent</span><h2 id="h-rec">Abonnements et prélèvements</h2></div><span class="num" style="font-weight:700">${eur.format(recTot)} / mois</span></div>
+    ${rec.length ? `<div class="list">${rec.map(s => `<div class="li"><span class="t">${esc(niceName(s.key))}</span><span class="amt">${eur2.format(s.perMonth)}</span><span class="s">${lvDot(state.levels[s.cat] || CAT[s.cat].level)}${CAT[s.cat].name} · ${s.period}, ${s.count} fois · ${eur.format(s.perYear)} par an</span></div>`).join("")}</div>` : `<p class="small muted">Aucun paiement récurrent trouvé. Il faut au moins deux mois de relevé.</p>`}
+  </section>`;
+}
+
+function updateBadge() {
+  const el = $("#budget-badge"); if (!el) return;
+  const n = state.res && state.tx.length ? budgetAlerts(state.res, budgetMonths(state.res)[0]).length : 0;
+  el.textContent = n; el.hidden = !n;
+  el.setAttribute("aria-label", n + " alerte" + (n > 1 ? "s" : ""));
+}
+
+/* ------------------------------ Conseils ------------------------------ */
+function adviceItem(a) {
+  const tag = { crit: "Urgent", warn: "À réduire", info: "À savoir", good: "Bien" };
+  const long = a.text.replace(/<[^>]+>/g, "").length > 180;
+  return `<article class="advice"><span class="ic ${a.tone}" aria-hidden="true">${ICON[a.tone]}</span><div>
+    <div class="head"><h3>${esc(a.title)}</h3><span class="chip ${a.tone}">${a.saving > 0 ? "≈ " + eur.format(a.saving) + " / an" : tag[a.tone]}</span></div>
+    ${long ? `<details><summary>Lire le détail</summary><p>${a.text}</p></details>` : `<p>${a.text}</p>`}</div></article>`;
+}
+function vConseils(r) {
+  const tot = r.advice.reduce((a, x) => a + x.saving, 0);
+  const main = r.advice.filter(a => !a.src), bank = r.advice.filter(a => a.src === "Revolut");
+  const plan = r.onlySavings ? null : placementPlan(r), P = state.profile;
+  return `<div class="plain"><span class="eyebrow">Estimation sur votre rythme actuel</span><h2>${tot > 0 ? `Jusqu'à <span class="pos">${eur.format(tot)}</span> d'économies par an` : "Vos conseils"}</h2></div>
+  <section class="card" aria-labelledby="h-adv"><div class="card-head"><div><span class="eyebrow">Dépenses</span><h2 id="h-adv">Pistes d'économie</h2></div></div>
+    ${main.map(adviceItem).join("") || `<p class="muted">Rien à signaler sur ce relevé.</p>`}</section>
+  ${bank.length ? `<section class="card" aria-labelledby="h-rev"><div class="card-head"><div><span class="eyebrow">Votre banque</span><h2 id="h-rev">Ce que Revolut peut faire pour vous</h2></div></div>
+    ${bank.map(adviceItem).join("")}<p class="small muted">Tarifs Revolut France au ${REVOLUT_DATE}, à vérifier dans l'appli.</p></section>` : ""}
+  ${plan ? `<section class="card" aria-labelledby="h-plan">
+    <div class="card-head"><div><span class="eyebrow">Épargne et placements</span><h2 id="h-plan">Où placer votre argent</h2></div></div>
+    <div class="grid2">
+      <div class="field">Surplus par mois<b class="num" style="font-size:22px;font-family:var(--display);color:${plan.surplus <= 0 ? "var(--crit)" : "var(--good)"}">${eur.format(Math.max(0, plan.surplus))}</b>${plan.surplus < 0 ? `<span>Dépenses au-dessus des revenus de ${eur.format(-plan.surplus)} par mois</span>` : ""}<span class="small muted">Calcul : revenus d'un mois type (${eur.format(plan.inc)}) moins dépenses moyennes par mois (${eur.format(plan.spend)}).</span></div>
+      <label class="field" for="pf-savings">Épargne disponible aujourd'hui (€)<input id="pf-savings" type="number" inputmode="decimal" min="0" step="0.01" value="${P.savingsNow == null ? "" : P.savingsNow}" placeholder="0"></label>
+    </div>
+    ${plan.out.map(a => adviceItem({ ...a, text: a.html, saving: 0 })).join("")}
+    <p class="small muted">Informations générales calculées sur vos chiffres, pas un conseil personnalisé. Taux des livrets au ${RATES_DATE}, fiscalité 2026. Hors livrets, tout placement comporte un risque de perte.</p>
+  </section>` : ""}
+  ${r.sav && !r.onlySavings ? savingsCard(r, false) : ""}`;
+}
+
+/* ------------------------------ Mon budget ------------------------------ */
+// Nom probable d'une charge ou d'un crédit introuvable : le bénéficiaire qui revient le plus souvent
+// avec un montant proche (à 3 % près) de la mensualité saisie.
+function nameGuess(x, sec) {
+  const target = sec === "credits" ? x.monthly : x.manual;
+  if (!(target > 0)) return null;
+  const g = {};
+  for (const t of state.tx) if (t.amount < 0 && Math.abs(-t.amount - target) <= target * 0.03) { const e = g[t.key] || (g[t.key] = { key: t.key, n: 0, sum: 0 }); e.n++; e.sum -= t.amount; }
+  const best = Object.values(g).filter(e => e.n >= 2).sort((a, b) => b.n - a.n)[0];
+  return best ? { key: best.key, n: best.n, amt: best.sum / best.n } : null;
+}
+
+function vProfil(r) {
+  const P = state.profile, mo = r.months || 1;
+  const det = (r.pf && r.pf.detected) || {}, man = (r.pf && r.pf.manual) || {}, last = (r.pf && r.pf.last) || {}, byMonth = (r.pf && r.pf.byMonth) || {};
+  const catOpts = sel => CATS.filter(c => !c.kind && c.id !== "autre").map(c => `<option value="${c.id}"${c.id === sel ? " selected" : ""}>${c.name}</option>`).join("");
+  const stale = x => !x.end && last[x.id] && r.to - last[x.id] > 40 * 864e5;
+  const input = (sec, i, f, v, ph, type = "text", extra = "") => `<input id="pf-${sec}-${i}-${f}" data-pf="${sec}|${i}|${f}" type="${type}" value="${v == null ? "" : esc(v)}" placeholder="${ph}"${extra}>`;
+  const num = ' inputmode="decimal" min="0" step="0.01"';
+  const row = (sec, x, i) => {
+    const nowInc = sec === "incomes" ? incomeNow(x, r.pf) : null;
+    // Charge trouvée dans le relevé : le montant d'un mois où elle est payée (médiane), pas la moyenne
+    // sur toute la période, qui est tirée vers le bas quand la charge a commencé en cours de route.
+    const paid = sec === "charges" && !(x.manual > 0) && byMonth[x.id] ? Object.values(byMonth[x.id]) : null;
+    const amount = sec === "credits" ? x.monthly : nowInc ? nowInc.v : paid && paid.length ? median(paid) : (det[x.id] || man[x.id] ? ((det[x.id] || 0) + (man[x.id] || 0)) / mo : x.manual);
+    const key = sec + "|" + i, open = !x.label || (state.pfOpen || {})[key];
+    // Payée à nouveau après le « dernier mois » indiqué : la ligne n'est sans doute pas terminée.
+    const again = x.end && last[x.id] && monthKey(new Date(last[x.id])) > x.end;
+    const chips = [
+      det[x.id] ? `<span class="chip good">✓ trouvé dans le relevé</span>` : x.match ? `<span class="chip warn">pas trouvé dans le relevé</span>` : "",
+      !det[x.id] && sec !== "incomes" ? (g => g ? `<button class="btn small soft" type="button" data-pf-match="${sec}|${i}|${esc(g.key)}">Utiliser « ${esc(niceName(g.key))} » (${g.n} paiements de ${eur.format(g.amt)} environ)</button>` : "")(nameGuess(x, sec)) : "",
+      x.end ? `<span class="chip info">${isEnded(x) ? "terminé" : "jusqu'en"} ${monthName(x.end)}</span>` : "",
+      again ? `<span class="chip warn">payé à nouveau le ${new Date(last[x.id]).toLocaleDateString("fr-FR")}</span>` : "",
+      x.end && (isEnded(x) || again) ? `<button class="btn small" type="button" data-pf-end="${sec}|${i}|">Toujours en cours</button>` : "",
+      state.pfSaved === key ? `<span class="chip good">✓ enregistré</span>` : "",
+      stale(x) ? `<span class="chip warn">plus vu depuis le ${new Date(last[x.id]).toLocaleDateString("fr-FR")}</span><button class="btn small" type="button" data-pf-end="${sec}|${i}|${monthKey(new Date(last[x.id]))}">C'est terminé</button>` : ""
+    ].join("");
+    return `<div class="pf">
+      <div class="pf-top"><span class="t">${esc(x.label || "Sans nom")}</span><b class="num" style="white-space:nowrap">${amount ? (nowInc ? eur2.format(amount) : eur.format(amount) + " / mois") : ""}</b></div>
+      ${nowInc && !x.manual ? `<span class="small muted">Dernier montant net reçu${nowInc.month ? " (" + monthName(nowInc.month) + ")" : ""}</span>` : ""}
+      ${chips ? `<div class="row">${chips}</div>` : ""}
+      <details${open ? " open" : ""}><summary>Modifier</summary><div class="grid2">
+        <label class="field" for="pf-${sec}-${i}-label">Intitulé${input(sec, i, "label", x.label, sec === "incomes" ? "Salaire, CAF…" : sec === "credits" ? "Crédit auto…" : "Loyer, électricité…")}</label>
+        <label class="field" for="pf-${sec}-${i}-match">Nom dans le relevé${input(sec, i, "match", x.match, "ex. le nom de l'employeur")}</label>
+        ${sec === "credits"
+          ? `<label class="field" for="pf-${sec}-${i}-monthly">Mensualité (€)${input(sec, i, "monthly", x.monthly, "0", "number", num)}</label><label class="field" for="pf-${sec}-${i}-end">Dernière échéance${input(sec, i, "end", x.end, "", "month")}</label>`
+          : `<label class="field" for="pf-${sec}-${i}-manual">Montant réel par mois (€)${input(sec, i, "manual", x.manual, "si différent du relevé", "number", num)}</label><label class="field" for="pf-${sec}-${i}-end">${sec === "incomes" ? "Dernier mois perçu" : "Dernier mois payé"}${input(sec, i, "end", x.end, "", "month")}</label>`}
+        ${sec === "charges" ? `<label class="field" for="pf-${sec}-${i}-cat">Catégorie<select id="pf-${sec}-${i}-cat" data-pf="${sec}|${i}|cat">${catOpts(x.cat || "foyer")}</select></label>` : ""}
+      </div><div class="row" style="margin-top:10px"><button class="btn primary small" type="button" data-pf-ok="${sec}|${i}">Valider</button><button class="btn ghost small danger" type="button" data-pf-del="${sec}|${i}">Supprimer</button></div></details>
+    </div>`;
+  };
+  const section = (sec, title, hint, addTxt) => `<section class="card" aria-labelledby="h-pf-${sec}">
+    <div class="card-head"><div><span class="eyebrow">Mon budget</span><h2 id="h-pf-${sec}">${title}</h2></div><button class="btn small" type="button" data-pf-add="${sec}">+ ${addTxt}</button></div>
+    <p class="small muted">${hint}</p>
+    ${P[sec].map((x, i) => row(sec, x, i)).join("") || `<p class="small muted">Aucune ligne pour l'instant.</p>`}
+    ${sec === "incomes" ? `<label class="check"><input type="checkbox" id="pf-only"${P.onlyDeclared ? " checked" : ""}> Seuls ces revenus comptent (un virement d'un proche ou un remboursement ne gonfle pas les revenus)</label>` : ""}
+  </section>`;
+  const hist = state.tx.filter(t => !state.sample), d = x => new Date(x).toLocaleDateString("fr-FR");
+  return `${section("incomes", "Revenus", "Reconnus dans le relevé par le nom du payeur. Si un revenu s'arrête, indiquez le dernier mois perçu.", "Revenu")}
+  ${section("charges", "Charges fixes", "Loyer, électricité, nourriture… Montant réel par mois si une partie est payée ailleurs.", "Charge")}
+  ${section("credits", "Crédits", "Mensualité et dernière échéance : l'appli calcule le reste à payer et l'argent libéré ensuite.", "Crédit")}
+  <section class="card" aria-labelledby="h-set">
+    <div class="card-head"><div><span class="eyebrow">Réglages</span><h2 id="h-set">Relevés et données</h2></div></div>
+    <p class="small muted">${hist.length ? `Historique : <b>${hist.length} opérations</b> du ${d(Math.min(...hist.map(t => t.date)))} au ${d(Math.max(...hist.map(t => t.date)))}. Chaque nouveau relevé s'ajoute sans doublon.` : "Aucun relevé importé pour l'instant."}</p>
+    <div class="row"><label class="btn primary" for="file">Importer un relevé</label><button class="btn" type="button" data-sample>Voir l'exemple</button>${state.rows ? `<button class="btn ghost" type="button" data-show-mapping>Corriger les colonnes</button>` : ""}</div>
+    <p class="small muted">Excel, CSV ou PDF, compte courant ou épargne. Un fichier de classement <b>.json</b> s'importe avec le même bouton.${state.standalone ? " Depuis l'appli de votre banque, vous pouvez aussi « Partager » un relevé vers Budget Clair." : ""}</p>
+    ${periodControl()}
+    <div class="row" id="wipe-box"><button class="btn ghost danger" type="button" data-wipe>Effacer mes données de cet appareil</button></div>
+  </section>
+  <footer class="note"><p>Tout est calculé sur ce téléphone : aucun relevé n'est envoyé sur Internet. Les conseils sont des estimations et ne remplacent pas l'avis d'un conseiller financier.</p></footer>`;
+}
+
+/* ============================== Événements ============================== */
+// Fichier de classement : { "type": "budget-clair-classement", "overrides": { "NOM COMMERCANT": "categorie" } }.
+// Il complète vos choix sans jamais remplacer une catégorie que vous avez déjà choisie.
+function loadClassement(text, name) {
+  let data;
+  try { data = JSON.parse(text); } catch (e) { return setStatus("Ce fichier n'est pas un fichier de classement valide.", "crit"); }
+  const ov = data && data.type === "budget-clair-classement" && (data.overrides || {});
+  if (!ov || typeof ov !== "object") return setStatus("Ce fichier n'est pas un fichier de classement Budget Clair.", "crit");
+  let pfAdded = 0;
+  if (data.profile && typeof data.profile === "object") {
+    if (!state.profile) state.profile = loadProfile();
+    for (const sec of ["incomes", "charges", "credits"]) for (const x of data.profile[sec] || []) {
+      if (!x || typeof x.label !== "string" || state.profile[sec].some(y => norm(y.label) === norm(x.label))) continue;
+      state.profile[sec].push({ id: newId(), label: x.label, match: String(x.match || ""), manual: x.manual ?? null, monthly: x.monthly ?? null, end: x.end || "", cat: CAT[x.cat] ? x.cat : undefined });
+      pfAdded++;
+    }
+    if (typeof data.profile.onlyDeclared === "boolean") state.profile.onlyDeclared = data.profile.onlyDeclared;
+    saveProfile();
+  }
+  let added = 0, kept = 0;
+  for (const [k, cat] of Object.entries(ov)) {
+    if (!CAT[cat] || typeof k !== "string") continue;
+    if (state.overrides[k]) { kept++; continue; }
+    state.overrides[k] = cat; added++;
+  }
+  store.set("overrides", state.overrides);
+  setStatus(`<b>${esc(name)}</b> : ${added} nom${added > 1 ? "s" : ""} classé${added > 1 ? "s" : ""}${kept ? `, ${kept} déjà classé${kept > 1 ? "s" : ""} par vous (inchangé${kept > 1 ? "s" : ""})` : ""}${pfAdded ? `, ${pfAdded} ligne${pfAdded > 1 ? "s" : ""} ajoutée${pfAdded > 1 ? "s" : ""} dans « Mon budget »` : ""}.`);
+  recompute();
+}
+function handleFile(f) {
+  const rd = new FileReader();
+  const isPdf = /\.pdf$/i.test(f.name) || f.type === "application/pdf";
+  rd.onload = () => {
+    const head = new Uint8Array(rd.result.slice(0, 8));
+    const magic = String.fromCharCode(...head.slice(0, 5));
+    if (/\.json$/i.test(f.name) || f.type === "application/json") return loadClassement(decode(rd.result), f.name);
+    if (isPdf || magic === "%PDF-") loadPdf(rd.result, f.name);
+    else if (magic.startsWith("PK\x03\x04") || /\.(xlsx|xlsm)$/i.test(f.name)) loadExcel(rd.result, f.name);
+    else if (head[0] === 0xd0 && head[1] === 0xcf && head[2] === 0x11 && head[3] === 0xe0) setStatus("Ce fichier est au format Excel ancien (.xls). Ouvrez-le dans Excel ou Google Sheets, enregistrez-le en .xlsx ou en CSV, puis importez-le à nouveau.", "crit");
+    else loadText(decode(rd.result), f.name, false);
+  };
+  rd.onerror = () => setStatus("Impossible de lire ce fichier. Réessayez ou exportez-le à nouveau depuis votre banque.", "crit");
+  rd.readAsArrayBuffer(f);
+}
+const keepScroll = fn => { const y = window.scrollY; fn(); window.scrollTo({ top: y }); };
+function goTab(tab) { state.pfSaved = null; state.tab = tab; store.set("tab", tab); render(); window.scrollTo({ top: 0 }); }
+
+$("#file").addEventListener("change", e => { const f = e.target.files[0]; if (!f) return; handleFile(f); e.target.value = ""; });
+$("#apply-map").addEventListener("click", () => {
+  document.querySelectorAll("#map-grid select").forEach(s => { state.map[s.dataset.k] = s.value === "" ? undefined : +s.value; });
+  state.invert = $("#invert").checked;
+  applyMapping();
+});
+$("#status").addEventListener("click", e => { if (e.target.closest(".x")) setStatus(""); });
+document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => goTab(b.dataset.tab)));
+view.addEventListener("click", e => {
+  const q = s => e.target.closest(s);
+  let el;
+  if ((el = q("[data-goto]"))) return goTab(el.dataset.goto);
+  if (q("[data-sample]")) return loadText(sampleCSV(), "exemple.csv", true);
+  if ((el = q("[data-month]"))) { state.month = el.dataset.month; return keepScroll(render); }
+  if ((el = q("[data-budget-month]"))) { state.budgetMonth = el.dataset.budgetMonth; return keepScroll(render); }
+  if ((el = q("[data-moves]"))) { state.moves = el.dataset.moves; store.set("moves", state.moves); return render(); }
+  if ((el = q("[data-outby]"))) { state.outBy = el.dataset.outby; store.set("outBy", state.outBy); return render(); }
+  if ((el = q(".lvl button"))) { state.levels[el.dataset.cat] = el.dataset.l; store.set("levels", state.levels); return keepScroll(recompute); }
+  if ((el = q("[data-open-cat]")) && !q("select")) {
+    const id = el.dataset.openCat;
+    if (state.tab !== "mouvements") { state.moves = "out"; state.outBy = "cat"; state.openCat = id; return goTab("mouvements"); }
+    state.openCat = state.openCat === id ? null : id; return keepScroll(render);
+  }
+  if ((el = q("[data-flow-open]")) && !q("select")) { state.openFlow = state.openFlow === el.dataset.flowOpen ? null : el.dataset.flowOpen; return keepScroll(render); }
+  if (q("[data-show-all]")) { state.showAll = true; return keepScroll(render); }
+  if (q("[data-show-mapping]")) { $("#mapping").hidden = false; $("#mapping").open = true; return window.scrollTo({ top: 0 }); }
+  if ((el = q("[data-pf-add]"))) {
+    const sec = el.dataset.pfAdd;
+    state.profile[sec].push(sec === "charges" ? { id: newId(), label: "", match: "", manual: null, end: "", cat: "foyer" } : sec === "credits" ? { id: newId(), label: "", match: "", monthly: null, end: "" } : { id: newId(), label: "", match: "", manual: null, end: "" });
+    saveProfile(); return keepScroll(recompute);
+  }
+  if ((el = q("[data-pf-match]"))) { const [sec, i, k] = el.dataset.pfMatch.split("|"); state.profile[sec][+i].match = k; saveProfile(); return keepScroll(recompute); }
+  if ((el = q("[data-pf-end]"))) { const [sec, i, k] = el.dataset.pfEnd.split("|"); state.profile[sec][+i].end = k; state.pfSaved = sec + "|" + i; saveProfile(); return keepScroll(recompute); }
+  // « Valider » : enregistre tous les champs du volet (même celui en cours de saisie), puis le referme.
+  if ((el = q("[data-pf-ok]"))) {
+    const key = el.dataset.pfOk;
+    el.closest("details").querySelectorAll("[data-pf]").forEach(setPfField);
+    if (state.pfOpen) delete state.pfOpen[key];
+    state.pfSaved = key; clearTimeout(pfTimer); saveProfile(); return keepScroll(recompute);
+  }
+  if ((el = q("[data-pf-del]"))) { const [sec, i] = el.dataset.pfDel.split("|"); if (sec === "incomes") state.profile.noAutoSalary = true; state.profile[sec].splice(+i, 1); saveProfile(); return keepScroll(recompute); }
+  if ((el = q("[data-income-add]"))) { state.incSetupOpen = true; addIncome(el.dataset.incomeAdd); return keepScroll(recompute); }
+  if ((el = q("[data-income-del]"))) { state.profile.noAutoSalary = true; state.profile.incomes = state.profile.incomes.filter(x => norm(x.match) !== norm(el.dataset.incomeDel)); saveProfile(); return keepScroll(recompute); }
+  if (q("[data-income-done]")) { state.incSetupOpen = false; return keepScroll(render); }
+  if ((el = q("[data-ask]"))) {
+    state.overrides[el.dataset.ask] = el.dataset.cat; store.set("overrides", state.overrides);
+    if (el.dataset.cat === "revenus") addIncome(el.dataset.ask.split("|")[0]);
+    return keepScroll(recompute);
+  }
+  if (q("[data-suggest]")) { state.budgets = suggestBudgets(state.res); store.set("budgets", state.budgets); return keepScroll(render); }
+  if (q("[data-clear-budgets]")) { $("#clear-box").innerHTML = `<span class="small">Supprimer tous vos budgets&nbsp;?</span> <button class="btn small danger" type="button" data-clear-yes>Oui</button> <button class="btn small ghost" type="button" data-clear-no>Non</button>`; return; }
+  if (q("[data-clear-yes]")) { state.budgets = {}; store.set("budgets", state.budgets); return keepScroll(render); }
+  if (q("[data-clear-no]")) return keepScroll(render);
+  if (q("[data-wipe]")) { $("#wipe-box").innerHTML = `<span class="small">Effacer l'historique, vos catégories, vos budgets et « Mon budget »&nbsp;?</span><button class="btn small danger" type="button" data-wipe-yes>Oui, effacer</button><button class="btn small ghost" type="button" data-wipe-no>Annuler</button>`; return; }
+  if (q("[data-wipe-yes]")) { store.clear(); Object.assign(state, { overrides: {}, levels: {}, budgets: {}, metas: {}, profile: loadProfile(), tx: [], rows: null, sample: false }); setStatus(""); $("#mapping").hidden = true; state.res = analyse([], state.levels); return goTab("accueil"); }
+  if (q("[data-wipe-no]")) return keepScroll(render);
+});
+view.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-open-cat], [data-flow-open]")) { e.preventDefault(); e.target.click(); } });
+let pfTimer;
+function setPfField(s) {
+  const [sec, i, f] = s.dataset.pf.split("|"), row = state.profile[sec][+i];
+  if (!row) return;
+  if (["manual", "monthly"].includes(f)) { const v = parseAmount(s.value); row[f] = isNaN(v) ? null : Math.abs(v); }
+  else row[f] = s.value.trim();
+}
+view.addEventListener("change", e => {
+  const s = e.target;
+  if (s.dataset.key) { state.overrides[s.dataset.key] = s.value; store.set("overrides", state.overrides); return keepScroll(recompute); }
+  if (s.id === "period") { state.period = s.value; store.set("period", state.period); state.budgetMonth = null; state.month = null; return keepScroll(recompute); }
+  if (s.id === "cat-filter") { state.catFilter = s.value; return keepScroll(render); }
+  if (s.id === "sign-filter") { state.signFilter = s.value; state.showAll = false; return keepScroll(render); }
+  if (s.dataset.pf || s.id === "pf-only" || s.id === "pf-savings") {
+    if (s.id === "pf-only") state.profile.onlyDeclared = s.checked;
+    else if (s.id === "pf-savings") { const v = parseAmount(s.value); state.profile.savingsNow = isNaN(v) ? null : Math.abs(v); }
+    else { setPfField(s); (state.pfOpen || (state.pfOpen = {}))[s.dataset.pf.split("|").slice(0, 2).join("|")] = true; } // le volet « Modifier » reste ouvert pendant la saisie
+    // Recalcul un instant plus tard : un appui sur « Valider » qui fait quitter le champ doit encore
+    // trouver son bouton avant que la page ne soit redessinée.
+    state.pfSaved = null; saveProfile(); clearTimeout(pfTimer); pfTimer = setTimeout(() => keepScroll(recompute), 300); return;
+  }
+  if (s.dataset.budget) { const v = parseAmount(s.value); setBudget(s.dataset.budget, isNaN(v) ? 0 : Math.abs(v)); return keepScroll(render); }
+});
+view.addEventListener("input", e => {
+  if (e.target.id !== "search") return;
+  state.search = e.target.value; const pos = e.target.selectionStart; keepScroll(render);
+  const i = $("#search"); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (x) {} }
+});
+let rz; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => state.tab === "accueil" && state.res && drawMonthly(state.res), 150); });
+
+/* ============================== Exemple fictif ============================== */
+function sampleCSV() {
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const lines = ["dateOp;dateVal;label;category;categoryParent;supplierFound;amount;comment;accountNum;accountLabel;accountbalance"];
+  const f = (d, label, amt) => lines.push(`${d.toISOString().slice(0, 10)};${d.toISOString().slice(0, 10)};"${label}";;;;${amt.toFixed(2).replace(".", ",")};;;;`);
+  for (const [y, m] of [[2026, 5], [2026, 6], [2026, 7]]) {
+    const D = d => new Date(Date.UTC(y, m, d, 12));
+    f(D(1), "VIR SEPA SALAIRE ENTREPRISE DUPONT", 2450);
+    f(D(3), "PRLV SEPA FONCIA LOYER", -850);
+    f(D(5), "PRLV SEPA EDF CLIENTS PARTICULIERS", -68.4);
+    f(D(6), "PRLV SEPA FREE MOBILE", -19.99);
+    f(D(6), "PRLV SEPA FREE TELECOM FREEBOX", -39.99);
+    f(D(7), "PRLV SEPA MAIF ASSURANCE HABITATION", -42.1);
+    f(D(8), "PRLV SEPA HARMONIE MUTUELLE", -38.5);
+    f(D(9), "CB NETFLIX.COM", -13.49);
+    f(D(11), "CB SPOTIFY P1234", -11.12);
+    f(D(14), "CB DISNEY PLUS", -11.99);
+    f(D(15), "PRLV SEPA BASIC FIT", -29.99);
+    f(D(2), "VIR PERMANENT LIVRET A", -150);
+    f(D(28), "FRAIS TENUE DE COMPTE", -2);
+    if (m === 6) f(D(19), "COMMISSION INTERVENTION", -8);
+    for (let w = 0; w < 4; w++) f(D(4 + w * 7), "CB CARREFOUR MARKET 12" + w, -(55 + rnd() * 40));
+    for (let i = 0; i < 3; i++) f(D(10 + i * 6), "CB LIDL 04" + i, -(18 + rnd() * 15));
+    for (let i = 0; i < 5 + (m === 7 ? -2 : 0); i++) f(D(3 + i * 5), i % 2 ? "CB DELIVEROO PARIS" : "CB UBER EATS HELP.UBER.COM", -(19 + rnd() * 14));
+    for (let i = 0; i < 6; i++) f(D(2 + i * 4), ["CB MCDONALDS", "CB STARBUCKS", "CB BRASSERIE DU COIN", "CB PAUL GARE"][i % 4], -(6 + rnd() * 18));
+    for (let i = 0; i < 8; i++) f(D(1 + i * 3), "CB TABAC LE CELTIC", -(2.5 + rnd() * 9));
+    f(D(12), "CB TOTALENERGIES STATION", -(55 + rnd() * 10));
+    f(D(16), "CB SNCF CONNECT", -(35 + rnd() * 30));
+    f(D(18), "CB AMAZON PAYMENTS", -(30 + rnd() * 60));
+    f(D(21), "CB ZARA FRANCE", -(40 + rnd() * 40));
+    f(D(22), "CB SEPHORA", -(20 + rnd() * 25));
+    f(D(13), "CB PHARMACIE DU MARCHE", -(8 + rnd() * 15));
+    f(D(20), "CB UGC CINE CITE", -11.9);
+    f(D(24), "CB FDJ", -10);
+    f(D(17), "RETRAIT DAB 17/0" + (m + 1), -40);
+    if (m === 6) f(D(25), "VIR INST LYDIA CAMILLE", -35);
+    if (m === 7) f(D(9), "CB AIRBNB * HM4XK2", -310);
+    if (m === 5) f(D(26), "REMBOURSEMENT CPAM", 23.5);
+  }
+  return lines.join("\n");
+}
+
+/* ============================== Démarrage ============================== */
+(function boot() {
+  let hist = store.get("history", null);
+  const last = store.get("last", null); // ancienne version : un seul relevé gardé
+  if (!hist && last && Array.isArray(last.tx)) { hist = last.tx; store.set("history", hist); }
+  if (hist && hist.length) {
+    state.tx = hist;
+    recompute();
+  } else { state.profile = loadProfile(); render(); }
+  // Relevé partagé depuis une autre appli (Android, appli installée) : le service worker l'a mis de côté.
+  if (/[?&]shared=1/.test(location.search) && "caches" in window) {
+    caches.open("budget-clair-share").then(c => c.match("shared-file").then(res => {
+      if (!res) return;
+      const name = decodeURIComponent(res.headers.get("x-file-name") || "releve");
+      return res.blob().then(b => { c.delete("shared-file"); handleFile(new File([b], name, { type: b.type })); });
+    })).catch(() => {}).finally(() => { try { history.replaceState(null, "", location.pathname); } catch (e) {} });
+  }
+  try { state.standalone = window.matchMedia("(display-mode: standalone)").matches && /Android/i.test(navigator.userAgent); } catch (e) {}
+  try {
+    if ("serviceWorker" in navigator && location.protocol === "https:" && window.top === window.self && document.querySelector('link[rel="manifest"]')) navigator.serviceWorker.register("sw.js").catch(() => {});
+  } catch (e) {}
+})();
+</script>
+</body><!--pwa-->
+</html><!--pwa-->
