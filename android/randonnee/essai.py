@@ -237,7 +237,7 @@ def run(scenario):
         screen("fin")
         log = text("logcat", "-d")
         open("captures/journal.txt", "w").write(log)
-    crash = [l for l in log.splitlines() if "aw_browser_terminator" in l or "FATAL EXCEPTION" in l]
+    crash = [l for l in log.splitlines() if "aw_browser_terminator" in l or "FATAL EXCEPTION" in l or f"ANR in {APP}" in l]
     print("\n".join(crash) or "aucun plantage")
     if crash or not text("shell", "pidof", APP).strip():
         raise SystemExit("l'application a planté")

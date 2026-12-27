@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         api: [34, 36]
-        essai: [retours]
+        essai: [parcours, retours, pierres, horsligne]
     steps:
       - uses: actions/checkout@v4
       - name: Fabriquer

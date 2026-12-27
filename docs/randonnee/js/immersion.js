@@ -411,15 +411,17 @@ export async function openScene({ canvas, center, places, colorOf, route, signal
   };
   canvas.addEventListener("pointerdown", down); addEventListener("pointermove", drag); addEventListener("pointerup", up); addEventListener("pointercancel", up);
 
-  const size = () => { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 62 : 50; camera.updateProjectionMatrix(); };
+  const size = () => { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 62 : 50; camera.updateProjectionMatrix(); dirty = true; };
+  let dirty = true; // à redessiner même si le point de vue n'a pas changé
   const watch = new ResizeObserver(size); watch.observe(canvas); size();
 
-  let frame, last = 0, slow = 0, ratio = renderer.getPixelRatio(), edge = false, closed = false, lodAt = new T.Vector3(1e9, 0, 0);
+  let frame, last = 0, slow = 0, lag = 0, quick = 0, heavy = false, drawn = 0, changed = 0, drew = false, ratio = renderer.getPixelRatio(), edge = false, closed = false, lodAt = new T.Vector3(1e9, 0, 0);
+  const seenAt = new T.Vector3(1e9, 0, 0), seenTo = camera.quaternion.clone();
   const near = touch ? 170 : 260;
   const tick = now => {
     frame = requestAnimationFrame(tick);
     if (document.hidden) return;
-    const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now; time.value += dt;
+    const gap = (now - last) / 1000 || 0, dt = Math.min(0.1, gap); last = now; time.value += dt;
     if (walking) {
       if (moving && path) {
         along = Math.min(path.length - 1, along + dt * 5 / 1.2);
@@ -443,9 +445,18 @@ export async function openScene({ canvas, center, places, colorOf, route, signal
     const spot = walking ? { x: at[0], z: at[1] } : controls.target, out = Math.max(Math.abs(spot.x), Math.abs(spot.z)) > HALF * 0.72;
     if (out !== edge) onEdge(edge = out);
     if (camera.position.distanceTo(lodAt) > 15) { lodAt.copy(camera.position); for (const c of woods) { const away = c.center.distanceTo(camera.position); c.pair[0].visible = c.pair[1].visible = away < near; c.pair[2].visible = away >= near && away < near * 2.6; c.pair[3].visible = away >= near * 2.6; } }
-    // Téléphone à la peine : on baisse un peu la finesse de l'image plutôt que la fluidité.
-    slow = dt > 0.045 ? slow + 1 : Math.max(0, slow - 2);
-    if (slow > 45 && ratio > 1) { ratio = Math.max(1, ratio - 0.3); renderer.setPixelRatio(ratio); size(); slow = 0; }
+    // Téléphone à la peine : on baisse la finesse de l'image plutôt que la fluidité, et tout de suite si une image prend plus d'un cinquième de seconde.
+    if (drew) {
+      slow = dt > 0.045 ? slow + 1 : Math.max(0, slow - 2); lag = gap > 0.2 ? lag + 1 : 0; quick = gap < 0.045 ? quick + 1 : 0;
+      if (quick > 30) heavy = false;
+      if (lag > 2) { heavy = true; lag = 0; if (ratio > 0.6) { ratio = Math.max(0.6, ratio * 0.6); renderer.setPixelRatio(ratio); size(); } }
+      else if (slow > 45 && ratio > 1) { ratio = Math.max(1, ratio - 0.3); renderer.setPixelRatio(ratio); size(); slow = 0; }
+    }
+    // Rien ne bouge : l'eau et les nuages se contentent de douze images par seconde, et un téléphone trop lent ne redessine plus. Il reste ainsi disponible, et la batterie aussi.
+    if (dirty || held || moving || camera.position.distanceToSquared(seenAt) > 1e-4 || Math.abs(camera.quaternion.dot(seenTo)) < 1 - 1e-8) { changed = now; seenAt.copy(camera.position); seenTo.copy(camera.quaternion); }
+    drew = dirty || now - changed < (heavy ? 1 : 500) || (!heavy && now - drawn > 80);
+    if (!drew) return;
+    dirty = false; drawn = now;
     dome.position.copy(camera.position);
     renderer.render(scene, camera);
   };
@@ -456,7 +467,7 @@ export async function openScene({ canvas, center, places, colorOf, route, signal
 
   return {
     camera, controls, scene, credit: d.credit, stats: { trees: d.trees.length, buildings: d.homes.length, water: !!river, route: !!parts.length },
-    walk(on) { on ? startWalk() : stopWalk(); lawn.mesh.visible = on; if (trace) { trace.visible = !on; for (const m of path0) m.visible = on; } }, move(on) { moving = on; },
+    walk(on) { dirty = true; on ? startWalk() : stopWalk(); lawn.mesh.visible = on; if (trace) { trace.visible = !on; for (const m of path0) m.visible = on; } }, move(on) { moving = on; },
     here: () => d.frame.toLonLat(...(walking ? at : [controls.target.x, controls.target.z])),
     close() {
       if (closed) return; closed = true; cancelAnimationFrame(frame); watch.disconnect(); controls.dispose();
