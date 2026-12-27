@@ -24,10 +24,13 @@ jobs:
           keytool -genkeypair -keystore "$RUNNER_TEMP/essai.jks" -alias sentiers -storepass essai123 -keyalg RSA -validity 30 -dname CN=essai
           SENTIERS_KEYSTORE="$RUNNER_TEMP/essai.jks" SENTIERS_PASSWORD_FILE="$RUNNER_TEMP/mdp" android/randonnee/construire.sh
       - name: Essayer
+        env:
+          ANDROID_AVD_HOME: ${{ runner.temp }}/avd
         run: |
+          mkdir -p captures "$ANDROID_AVD_HOME"
           sudo chmod 666 /dev/kvm
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n tel -k 'system-images;android-${{ matrix.api }};google_apis;x86_64' -d pixel_6
-          "$ANDROID_HOME/emulator/emulator" -avd tel -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -memory 4096 -gpu swiftshader_indirect > emulateur.log 2>&1 &
+          "$ANDROID_HOME/emulator/emulator" -avd tel -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -memory 4096 -gpu swiftshader_indirect > captures/emulateur.log 2>&1 &
           python3 android/randonnee/essai.py
       - uses: actions/upload-artifact@v4
         if: always()

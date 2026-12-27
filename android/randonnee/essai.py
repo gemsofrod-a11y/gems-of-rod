@@ -40,10 +40,10 @@ def tap(words, wait=60):
 
 
 def run():
-    adb("wait-for-device", limit=300)
     end = time.time() + 400
     while text("shell", "getprop", "sys.boot_completed").strip() != "1":
         if time.time() > end:
+            print(open("captures/emulateur.log").read()[-3000:])
             raise SystemExit("le téléphone simulé n'a pas démarré")
         time.sleep(3)
     time.sleep(15)
