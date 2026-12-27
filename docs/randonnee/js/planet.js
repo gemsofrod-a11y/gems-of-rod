@@ -102,7 +102,7 @@ export const worldSearch = async text => toWorldResults(await sparql(`SELECT ?i 
 
 export async function loadGems() {
   return (await get(new URL("../data/pierres.json", import.meta.url).href)).map(g => ({
-    ...g, category: "pierre", kind: `${g.stones[0][0].toUpperCase() + g.stones.join(", ").slice(1)} · ${g.country}`, link: "", source: "Wikidata", wiki: g.fr ? { lang: "fr", title: g.fr } : g.en ? { lang: "en", title: g.en } : null
+    ...g, category: "pierre", kind: `${g.stones[0][0].toUpperCase() + g.stones.join(", ").slice(1)} · ${g.country}`, link: "", source: g.source || "Wikidata", wiki: g.fr ? { lang: "fr", title: g.fr } : g.en ? { lang: "en", title: g.en } : null
   }));
 }
 /** « grenat démantoïde » se range avec le grenat : on filtre par famille. */

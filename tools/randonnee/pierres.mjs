@@ -18,8 +18,17 @@ const plain = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCas
 
 const wanted = (await readFile(new URL("pierres.txt", here), "utf8")).split("\n").filter(l => l && l[0] !== "#").map(l => { const [name, query, country, lat, lon, stones] = l.split("|").map(s => s.trim()); return { name, query, country, point: [+lon, +lat], stones: stones.split(", ") }; });
 const out = [], refused = [];
-for (let i = 0; i < wanted.length; i += 12) {
-  const part = wanted.slice(i, i + 12);
+for (const w of wanted.filter(w => w.query === "Mindat")) out.push({ id: `gemme-${plain(w.name).replace(/\W+/g, "-")}`, name: w.name, country: w.country, stones: w.stones, point: w.point, area: true, source: "Mindat" });
+const coded = wanted.filter(w => /^Q\d+$/.test(w.query));
+const places = await ask(`SELECT ?i ?c ?fr ?en WHERE { VALUES ?i {${coded.map(w => "wd:" + w.query).join(" ")}} ?i wdt:P625 ?c. OPTIONAL { ?a schema:about ?i; schema:isPartOf <https://fr.wikipedia.org/>; schema:name ?fr. } OPTIONAL { ?b schema:about ?i; schema:isPartOf <https://en.wikipedia.org/>; schema:name ?en. } }`);
+for (const w of coded) {
+  const p = places.find(p => id(p.i) === w.query && distance(at(p.c), w.point) < 60000);
+  if (!p) { refused.push(w.name); continue; }
+  out.push({ id: `gemme-${w.query}`, name: w.name, country: w.country, stones: w.stones, point: at(p.c).map(v => +v.toFixed(4)), area: true, ...(p.fr ? { fr: p.fr } : p.en ? { en: p.en } : {}) });
+}
+const named = wanted.filter(w => w.query !== "Mindat" && !coded.includes(w));
+for (let i = 0; i < named.length; i += 12) {
+  const part = named.slice(i, i + 12);
   const rows = await ask(`SELECT ?t ?i ?n ?c ?fr ?en WHERE { VALUES ?t {${part.map(w => JSON.stringify(w.query)).join(" ")}} SERVICE wikibase:mwapi { bd:serviceParam wikibase:endpoint "www.wikidata.org"; wikibase:api "EntitySearch"; mwapi:search ?t; mwapi:language "en"; mwapi:limit "40". ?i wikibase:apiOutputItem mwapi:item. ?n wikibase:apiOrdinal true. } ?i wdt:P625 ?c. OPTIONAL { ?a schema:about ?i; schema:isPartOf <https://fr.wikipedia.org/>; schema:name ?fr. } OPTIONAL { ?b schema:about ?i; schema:isPartOf <https://en.wikipedia.org/>; schema:name ?en. } }`);
   for (const w of part) {
     const hit = rows.filter(r => r.t === w.query && distance(at(r.c), w.point) < 60000).sort((a, b) => !(a.fr || a.en) - !(b.fr || b.en) || a.n - b.n)[0];

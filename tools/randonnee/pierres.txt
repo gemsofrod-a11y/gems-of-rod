@@ -1,11 +1,12 @@
 # nom affiché | nom cherché dans Wikidata | pays | lat | lon | pierres
+# « nom cherché » peut aussi être un identifiant Wikidata (Q…), ou « Mindat » quand la position vient de la fiche Mindat du gisement.
 Mogok | Mogok | Birmanie | 22.92 | 96.51 | rubis, saphir, spinelle, péridot
 Mong Hsu | Mong Hsu | Birmanie | 21.9 | 98.3 | rubis
 Hpakant | Hpakant | Birmanie | 25.61 | 96.31 | jade
-Namya | Namya | Birmanie | 25.8 | 96.5 | rubis, spinelle
+Namya | Mindat | Birmanie | 25.6667 | 96.55 | rubis, spinelle
 Ratnapura | Ratnapura | Sri Lanka | 6.68 | 80.40 | saphir, chrysobéryl, spinelle, zircon, grenat, tourmaline
 Elahera | Elahera | Sri Lanka | 7.72 | 80.79 | saphir, spinelle, grenat, chrysobéryl
-Meetiyagoda | Meetiyagoda | Sri Lanka | 6.19 | 80.09 | pierre de lune
+Meetiyagoda | Mindat | Sri Lanka | 6.1983 | 80.0972 | pierre de lune
 Okkampitiya | Okkampitiya | Sri Lanka | 6.75 | 81.3 | saphir, grenat
 Chanthaburi | Chanthaburi | Thaïlande | 12.61 | 102.10 | saphir, rubis
 Bo Phloi | Bo Phloi | Thaïlande | 14.32 | 99.51 | saphir
@@ -14,7 +15,7 @@ Ban Lung (Ratanakiri) | Banlung | Cambodge | 13.74 | 106.99 | zircon
 Lục Yên | Lục Yên | Viêt Nam | 22.1 | 104.72 | rubis, saphir, spinelle, tourmaline
 Quỳ Châu | Quỳ Châu | Viêt Nam | 19.55 | 105.1 | rubis, saphir
 Houay Xai | Houayxay | Laos | 20.27 | 100.43 | saphir
-Jegdalek | Jegdalek | Afghanistan | 34.43 | 69.82 | rubis, saphir
+Jegdalek | Mindat | Afghanistan | 34.4331 | 69.8167 | rubis, saphir
 Vallée du Panchir | Panjshir Valley | Afghanistan | 35.4 | 69.7 | émeraude
 Sar-e Sang | Sar-i Sang | Afghanistan | 36.21 | 70.79 | lapis-lazuli
 Nouristan | Nuristan Province | Afghanistan | 35.3 | 70.9 | tourmaline, kunzite, aigue-marine
@@ -24,7 +25,7 @@ Vallée de Hunza | Hunza Valley | Pakistan | 36.32 | 74.65 | rubis, spinelle, ai
 Katlang | Katlang | Pakistan | 34.36 | 72.08 | topaze
 Kishtwar (Padar) | Kishtwar district | Inde | 33.27 | 76.15 | saphir
 Panna | Panna | Inde | 24.72 | 80.19 | diamant
-Karur | Karur | Inde | 10.96 | 78.08 | aigue-marine, pierre de lune, grenat
+Karur | Karur | Inde | 10.96 | 78.08 | rubis, saphir, aigue-marine, pierre de lune, grenat
 Kalahandi (Orissa) | Kalahandi district | Inde | 19.9 | 83.2 | grenat, chrysobéryl, rubis
 Khambhat | Khambhat | Inde | 22.31 | 72.62 | agate
 Nichapur | Nishapur | Iran | 36.21 | 58.80 | turquoise
@@ -56,8 +57,8 @@ Mahenge | Mahenge | Tanzanie | -8.68 | 36.71 | spinelle, rubis
 Tunduru | Tunduru | Tanzanie | -11.11 | 37.35 | saphir, chrysobéryl, spinelle, grenat
 Longido | Longido | Tanzanie | -2.73 | 36.69 | rubis
 Songea | Songea | Tanzanie | -10.68 | 35.65 | saphir
-Voi (Taita-Taveta) | Voi | Kenya | -3.40 | 38.56 | grenat tsavorite, rubis
-Garba Tula | Garbatulla | Kenya | 0.53 | 38.52 | saphir
+Voi (Taita-Taveta) | Q1552910 | Kenya | -3.38 | 38.57 | grenat tsavorite, rubis
+Garba Tula | Q5521974 | Kenya | 0.53 | 38.52 | saphir
 Kitwe (Kafubu) | Kalulushi | Zambie | -12.84 | 28.09 | émeraude
 Sandawana (Mberengwa) | Mberengwa | Zimbabwe | -20.48 | 29.92 | émeraude
 Karoi | Karoi | Zimbabwe | -16.81 | 29.69 | aigue-marine, topaze
@@ -78,7 +79,7 @@ Shakiso | Shakiso | Éthiopie | 5.75 | 38.9 | émeraude
 Wegel Tena | Wegeltena | Éthiopie | 11.6 | 39.22 | opale
 Axoum | Axum | Éthiopie | 14.13 | 38.72 | saphir
 Jos | Jos | Nigeria | 9.93 | 8.89 | saphir, topaze, aigue-marine
-Mambilla | Mambilla Plateau | Nigeria | 7.0 | 11.0 | saphir
+Plateau de Mambilla (Gembu) | Q5530585 | Nigeria | 6.72 | 11.25 | saphir
 Zabargad | Zabargad Island | Égypte | 23.61 | 36.20 | péridot
 Sikait | Wadi Sikait | Égypte | 24.63 | 34.80 | émeraude
 Muzo | Muzo | Colombie | 5.53 | -74.11 | émeraude
@@ -108,7 +109,7 @@ Magdalena (Jalisco) | Magdalena | Mexique | 20.91 | -103.98 | opale
 Las Vigas | Las Vigas de Ramírez | Mexique | 19.63 | -97.1 | améthyste
 Simojovel | Simojovel | Mexique | 17.14 | -92.72 | ambre
 Barahona | Barahona | République dominicaine | 18.2 | -71.1 | larimar
-Vallée du Motagua | Río Motagua | Guatemala | 14.9 | -89.8 | jade
+Vallée du Motagua (Río Hondo) | Q593520 | Guatemala | 15.05 | -89.58 | jade
 Yogo | Yogo Peak | États-Unis | 46.85 | -110.31 | saphir
 Philipsburg (Montana) | Philipsburg | États-Unis | 46.33 | -113.29 | saphir
 Spruce Pine | Spruce Pine | États-Unis | 35.91 | -82.07 | émeraude, aigue-marine, grenat, pierre de lune
@@ -123,7 +124,7 @@ Virgin Valley | Denio | États-Unis | 41.9 | -118.7 | opale
 Plush | Plush | États-Unis | 42.41 | -119.90 | pierre de soleil
 Mount Antero | Mount Antero | États-Unis | 38.67 | -106.25 | aigue-marine
 Herkimer | Herkimer | États-Unis | 43.03 | -74.99 | quartz
-Mount Mica | Paris | États-Unis | 44.26 | -70.50 | tourmaline
+Mount Mica (Paris, Maine) | Q934294 | États-Unis | 44.26 | -70.50 | tourmaline
 Topaz Mountain | Topaz Mountain | États-Unis | 39.71 | -113.10 | topaze, béryl rouge
 Bancroft | Bancroft | Canada | 45.06 | -77.85 | sodalite, apatite
 Thunder Bay | Thunder Bay | Canada | 48.38 | -89.25 | améthyste
