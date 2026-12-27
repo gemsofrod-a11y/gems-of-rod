@@ -3,6 +3,7 @@ import { bearing, distance, formatDistance, formatHours, parseGpx, resample, til
 import { CATEGORIES, findHikes, findPlaces, hikeLines, searchPlace, wikipedia } from "./sources.js";
 import { GLYPHS, icon, pin } from "./icons.js";
 import { DEM, clearView, profileOf } from "./terrain.js";
+import { SIZE } from "./scene-data.js";
 import * as store from "./store.js";
 
 const $ = s => document.querySelector(s);
@@ -131,6 +132,7 @@ async function drawHikes() {
   map.getSource("hikes").setData({ type: "FeatureCollection", features: show ? listedHikes().filter(x => x.lines).map(lineFeature) : [] });
 }
 async function drawRoute(lines) {
+  state.route = lines;
   await ready;
   map.getSource("route").setData(lines ? lineFeature({ id: "", lines }) : empty());
   if (!lines) cursor.remove();
@@ -282,7 +284,8 @@ async function openPlace(p) {
     p.note && h("p", { class: "text" }, p.note), extra,
     cat?.warning && h("p", { class: "warn" }, cat.warning),
     h("div", { class: "actions" },
-      h("a", { class: "main", href: directions(p.point), target: "_blank", rel: "noopener" }, "Y aller"),
+      h("button", { class: "main", onclick: () => immerse(p.point, placeName(p)) }, "Vue immersive"),
+      h("a", { class: "second", href: directions(p.point), target: "_blank", rel: "noopener" }, "Y aller"),
       p.link && h("a", { class: "second", href: p.link, target: "_blank", rel: "noopener" }, "Fiche géologique officielle"),
       find && h("button", { class: "second", onclick: async () => { if (!confirm(`Supprimer « ${placeName(p)} » et sa photo ?`)) return; await store.remove(p.id); photos.delete(p.id); await refreshNotes(); closeView(); } }, "Supprimer")),
     h("p", { class: "empty" }, find ? "Ta trouvaille, visible sur ce téléphone seulement." : `Source : ${p.link ? "inventaire national du patrimoine géologique" : "IGN, BD TOPO"}. ${p.point[1].toFixed(5)}, ${p.point[0].toFixed(5)}`));
@@ -312,7 +315,7 @@ async function openHike(hike) {
   const keep = h("button", { class: "second", onclick: () => keepOffline(hike, keep) }, hike.offline ? "Actualiser la carte hors ligne" : "Garder hors ligne");
   const longest = hike.lines.reduce((a, b) => b.length > a.length ? b : a);
   body.replaceChildren(stats, chart,
-    h("div", { class: "actions" }, h("button", { class: "main", onclick: () => fly(hike) }, "Survoler en 3D"), keep, h("a", { class: "second", href: directions(longest[0]), target: "_blank", rel: "noopener" }, "Aller au départ")),
+    h("div", { class: "actions" }, h("button", { class: "main", onclick: () => immerse(longest[0], hike.name, hike.lines) }, "Vue immersive"), h("button", { class: "second", onclick: () => fly(hike) }, "Survoler"), keep, h("a", { class: "second", href: directions(longest[0]), target: "_blank", rel: "noopener" }, "Aller au départ")),
     h("p", { class: "empty" }, `${shape(hike.lines)}. Durée estimée sans les pauses. ${hike.imported ? "Tracé importé." : "Tracé IGN."} Vérifie la météo et les arrêtés locaux avant de partir.`));
   try {
     const p = await profileOf(hike.lines);
@@ -374,6 +377,43 @@ function fly(hike) {
 }
 $("#flight button").onclick = () => stopFlight?.();
 for (const e of ["mousedown", "touchstart", "wheel"]) $("#map").addEventListener(e, () => stopFlight?.(), { passive: true });
+
+/* ---------- Vue immersive ---------- */
+let world = null, building = null;
+const sceneBox = $("#scene");
+function leaveScene() {
+  building?.abort(); building = null; world?.close(); world = null;
+  sceneBox.hidden = true; sceneBox.querySelector("canvas")?.remove();
+}
+async function immerse(center, title, route) {
+  leaveScene();
+  const job = building = new AbortController(), bar = sceneBox.querySelector("progress"), load = $("#scene-load"), foot = sceneBox.querySelector("footer"), info = $("#scene-info"), canvas = h("canvas");
+  sceneBox.hidden = false; sceneBox.prepend(canvas); sceneBox.querySelector("h2").textContent = title; load.hidden = false; foot.hidden = info.hidden = true; bar.value = 0;
+  sceneBox.focus();
+  try {
+    const { openScene } = await import("./immersion.js");
+    const near = [...state.places, ...state.notes.filter(n => n.type === "find")].filter(p => distance(p.point, center) < SIZE);
+    const made = await openScene({
+      canvas, center, route, places: near, colorOf: p => CATEGORIES[p.category]?.color || "#14312b", signal: job.signal, progress: v => { bar.value = v; },
+      onEdge: v => { $("#scene-next").hidden = !v; }, onPick: p => { info.hidden = false; info.textContent = p.name ? `${p.name} · ${p.kind}` : p.kind; }
+    });
+    if (job.signal.aborted) return made.close();
+    world = made; load.hidden = true; foot.hidden = false;
+    let walking = false, moving = false;
+    const walk = $("#scene-walk"), move = $("#scene-move"), small = foot.querySelector("small");
+    const paint = () => { walk.textContent = walking ? "Vue d'en haut" : "Marcher"; move.hidden = !walking; move.textContent = moving ? "S'arrêter" : "Avancer"; small.textContent = "© IGN · " + (walking ? "Glisse pour regarder autour de toi" : "Déplace à un doigt, tourne et zoome à deux doigts"); };
+    walk.onclick = () => { walking = !walking; moving = false; made.walk(walking); paint(); };
+    move.onclick = () => { moving = !moving; made.move(moving); paint(); };
+    $("#scene-next").onclick = () => immerse(made.here(), title, route);
+    $("#scene-next").hidden = true; paint();
+  } catch (e) {
+    if (job.signal.aborted) return;
+    console.warn(e); leaveScene(); toast(navigator.onLine ? "Le paysage 3D n'a pas pu être construit ici. Réessaie dans un instant." : "La vue immersive a besoin de réseau pour un nouveau lieu.");
+  }
+}
+$("#scene-close").append(icon("close")); $("#scene-close").onclick = leaveScene;
+$("#immerse").append(icon("tree")); $("#immerse").onclick = () => immerse(here(), "Milieu de la carte", state.route);
+addEventListener("keydown", e => { if (e.key === "Escape" && !sceneBox.hidden) leaveScene(); });
 
 /* ---------- Hors ligne ---------- */
 async function keepOffline(hike, button) {

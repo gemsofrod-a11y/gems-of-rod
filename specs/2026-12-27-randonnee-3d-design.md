@@ -21,3 +21,19 @@ Comptes, partage public, guidage vocal.
 
 ## Choix techniques laissés à Claude
 Nom provisoire « Sentiers insolites ». OpenStreetMap (Overpass) a été écarté : serveurs publics gratuits trop instables, et l'IGN couvre le besoin. Durée : méthode DIN 33466 (4 km/h, 300 m/h en montée, 500 m/h en descente).
+
+## Vue immersive (ajout du 27/12/2026)
+
+**Demande :** « une vraie 3D avec des éléments en 3D comme les arbres les rivières les falaises les bâtiments », toujours gratuit.
+
+**Approches :** (1) ajouter des volumes dans MapLibre : simple, mais ni falaises ni arbres crédibles ; (2) CesiumJS : prêt pour le globe, mais les tuiles 3D réalistes sont payantes ; (3) scène three.js construite sur place avec les relevés de l'IGN. Choix : (3), dans une vue à part ouverte depuis un lieu, une randonnée ou la carte.
+
+**Une scène :** 1,2 km de côté, avec le relief simplifié jusqu'à 4,5 km autour.
+
+- Relief : modèle de terrain détaillé de l'IGN, photo aérienne plaquée, roche dessinée sur les pentes raides.
+- Arbres : un par sommet du couvert végétal (LiDAR HD ; à défaut, surface moins sol), à sa hauteur mesurée. L'essence, résineux ou feuillu, vient des zones de végétation, sinon de l'altitude.
+- Eau : surfaces et cours d'eau BD TOPO, courant animé, écume dans les pentes.
+- Bâtiments : contours et hauteurs BD TOPO. La forme des toits et les fenêtres sont déduites, pas mesurées.
+- Marche à hauteur d'homme, le long du tracé s'il y en a un.
+
+**Limites :** relevé vu du ciel, donc pas de creux sous la roche (intérieur de grotte, dessous d'une arche). Le nombre d'arbres est plafonné sur téléphone. Les huit derniers paysages environ restent disponibles hors ligne.

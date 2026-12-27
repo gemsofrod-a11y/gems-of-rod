@@ -26,10 +26,21 @@
 <button id="rescan" class="pill" hidden>Chercher dans cette zone</button>
 <div class="tools">
   <button id="relief" aria-pressed="true">3D</button>
+  <button id="immerse" aria-label="Vue immersive du milieu de la carte"></button>
   <button id="layer" aria-label="Changer de fond de carte"></button>
   <button id="locate" aria-label="Me localiser"></button>
 </div>
 <div id="flight" hidden><span></span><button class="pill">Arrêter le survol</button></div>
+<section id="scene" tabindex="-1" hidden aria-label="Vue immersive en 3D">
+  <header><button id="scene-close" class="round" aria-label="Fermer la vue immersive"></button><h2></h2></header>
+  <p id="scene-info" role="status" hidden></p>
+  <div id="scene-load"><b>Construction du paysage</b><progress max="1" value="0"></progress><span>Relief, arbres, eau et bâtiments mesurés par l'IGN</span></div>
+  <footer hidden>
+    <button id="scene-next" class="pill" hidden>Continuer par ici</button>
+    <div class="actions"><button id="scene-walk" class="second">Marcher</button><button id="scene-move" class="main" hidden>Avancer</button></div>
+    <small>© IGN · Déplace à un doigt, tourne et zoome à deux doigts</small>
+  </footer>
+</section>
 <main id="sheet" data-open="false">
   <button id="grip" aria-label="Agrandir ou réduire le panneau" aria-expanded="false"></button>
   <nav id="tabs" role="tablist">

@@ -1,6 +1,6 @@
 // Hors ligne : l'application, les cartes déjà vues et les parcours gardés.
-const APP = "sentiers-app-v1", SEEN = "sentiers-vus", KEPT = "sentiers-gardes", MAX = 1500;
-const FILES = ["./", "app.css", "icon.svg", "manifest.webmanifest", "js/app.js", "js/geo.js", "js/icons.js", "js/sources.js", "js/store.js", "js/terrain.js",
+const APP = "sentiers-app-v2", SEEN = "sentiers-vus", KEPT = "sentiers-gardes", SCENES = "sentiers-paysages", MAX = 1500;
+const FILES = ["./", "app.css", "icon.svg", "manifest.webmanifest", "js/app.js", "js/geo.js", "js/icons.js", "js/sources.js", "js/store.js", "js/terrain.js", "js/scene-data.js", "js/immersion.js", "vendor/three/three.min.js",
   "vendor/maplibre-gl.css", "vendor/maplibre-gl.mjs", "vendor/maplibre-gl-worker.mjs",
   "fonts/barlow-latin-400-normal.woff2", "fonts/barlow-latin-600-normal.woff2", "fonts/barlow-condensed-latin-600-normal.woff2"];
 self.addEventListener("install", e => e.waitUntil(caches.open(APP).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
@@ -13,8 +13,14 @@ async function remember(request, response) {
   await c.put(request, response);
   if (++writes % 100 === 0) { const keys = await c.keys(); await Promise.all(keys.slice(0, Math.max(0, keys.length - MAX)).map(k => c.delete(k))); }
 }
+/** Les paysages 3D sont lourds : on garde les huit derniers (cinq images chacun). */
+async function rememberScene(request, response) {
+  const c = await caches.open(SCENES); await c.put(request, response);
+  const keys = await c.keys(); await Promise.all(keys.slice(0, Math.max(0, keys.length - 40)).map(k => c.delete(k)));
+}
 const saved = async request => await (await caches.open(KEPT)).match(request) || await (await caches.open(SEEN)).match(request);
 const isTile = u => u.host === "tiles.mapterhorn.com" || (u.host === "data.geopf.fr" && /^\/(wmts|tms)/.test(u.pathname));
+const isScene = u => u.host === "data.geopf.fr" && u.pathname.startsWith("/wms-r");
 const isData = u => (u.host === "data.geopf.fr" && u.pathname.startsWith("/wfs")) || u.host === "fr.wikipedia.org";
 
 self.addEventListener("fetch", e => {
@@ -22,6 +28,7 @@ self.addEventListener("fetch", e => {
   if (request.method !== "GET") return;
   const store = r => { if (r.ok) e.waitUntil(remember(request, r.clone()).catch(() => {})); return r; };
   if (isTile(u)) e.respondWith(saved(request).then(r => r || fetch(request).then(store)));
+  else if (isScene(u)) e.respondWith(caches.open(SCENES).then(c => c.match(request)).then(r => r || fetch(request).then(r => { if (r.ok) e.waitUntil(rememberScene(request, r.clone()).catch(() => {})); return r; })));
   else if (isData(u)) e.respondWith(fetch(request).then(store).catch(async err => { const r = await saved(request); if (r) return r; throw err; }));
   else if (u.href.startsWith(self.registration.scope)) e.respondWith(
     fetch(request).then(r => { if (r.ok) { const copy = r.clone(); e.waitUntil(caches.open(APP).then(c => c.put(request, copy))); } return r; })
