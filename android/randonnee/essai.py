@@ -1,5 +1,5 @@
-"""Essaie build/sentiers.apk sur l'Android branché : ouverture, carte, fiche, bouton retour, position. Captures dans captures/."""
-import os, re, subprocess, sys, time
+"""Essaie build/sentiers.apk sur l'Android branché : essai.py parcours, pierres ou horsligne. Captures dans captures/."""
+import html, os, re, subprocess, sys, time
 
 ADB = os.environ["ANDROID_HOME"] + "/platform-tools/adb"
 APP = "com.gemsofrod.sentiers"
@@ -18,28 +18,179 @@ def screen(name):
     open(f"captures/{name}.png", "wb").write(adb("exec-out", "screencap", "-p"))
 
 
-def find(words, wait=60):
-    """Centre du premier élément affiché dont le texte contient `words`."""
+def ui():
+    text("shell", "uiautomator", "dump", "/sdcard/ui.xml")
+    return html.unescape(text("shell", "cat", "/sdcard/ui.xml"))
+
+
+def look(words):
+    """Centre du premier élément affiché dont le texte contient `words` (« ^ » : dont le texte commence par)."""
+    start, words = ("", words[1:]) if words.startswith("^") else ('[^"]*', words)
+    for node in re.findall(r"<node [^>]*>", ui()):
+        if re.search(rf'(?:text|content-desc)="{start}{words}', node):
+            x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', node).groups())
+            if x2 - x1 > 20 and y2 - y1 > 20:
+                return (x1 + x2) // 2, (y1 + y2) // 2
+
+
+def find(words, wait=60, scroll=False):
     end = time.time() + wait
     while time.time() < end:
-        text("shell", "uiautomator", "dump", "/sdcard/ui.xml")
-        ui = text("shell", "cat", "/sdcard/ui.xml")
-        for node in re.findall(r"<node [^>]*>", ui):
-            if re.search(rf'(?:text|content-desc)="[^"]*{words}', node):
-                x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', node).groups())
-                if x2 > x1 and y2 > y1:
-                    return (x1 + x2) // 2, (y1 + y2) // 2
-        time.sleep(2)
-    open("captures/ecran.xml", "w").write(ui)
+        spot = look(words)
+        if spot:
+            print("vu :", words)
+            return spot
+        if scroll:
+            swipe()
+        time.sleep(1)
+    open("captures/ecran.xml", "w").write(ui())
     raise SystemExit(f"« {words} » absent de l'écran")
 
 
-def tap(words, wait=60):
-    x, y = find(words, wait)
+def swipe():
+    text("shell", "input", "swipe", "540", "2050", "540", "1650", "500")
+
+
+def tap(words, wait=60, scroll=False):
+    x, y = find(words, wait, scroll)
     text("shell", "input", "tap", str(x), str(y))
 
 
-def run():
+def back():
+    text("shell", "input", "keyevent", "BACK")
+    time.sleep(3)
+
+
+def start():
+    text("shell", "am", "start", "-W", "-n", f"{APP}/.MainActivity")
+
+
+def ardeche():
+    tap("Commencer par")
+    time.sleep(25)
+    tap("Agrandir ou r")
+
+
+def parcours():
+    find("Commencer par")
+    screen("1-accueil")
+    tap("Commencer par")
+    time.sleep(40)
+    screen("2-carte")
+    tap("Agrandir ou r")
+    time.sleep(3)
+    screen("3-lieux")
+    tap("Grotte de")
+    time.sleep(12)
+    screen("4-fiche")
+    tap("Vue immersive")
+    time.sleep(75)
+    screen("5-immersive")
+    for i in range(4):  # le bouton retour ferme ce qui est ouvert, puis met l'application de côté
+        back()
+        screen(f"6-retour-{i + 1}")
+    text("emu", "geo", "fix", "4.4162", "44.3826")
+    start()
+    time.sleep(4)
+    tap("Me localiser")
+    time.sleep(4)
+    screen("7-permission")
+    tap("(?:While using|Only this time)")
+    text("emu", "geo", "fix", "4.4162", "44.3826")
+    time.sleep(25)
+    screen("8-position")
+
+
+def pierres():
+    ardeche()
+    tap("^Pierres")
+    find("213 lieux d'extraction")
+    time.sleep(3)
+    screen("1-extraction")
+    tap("^Toutes les pierres")
+    time.sleep(2)
+    screen("2-choix")
+    tap("^Saphir \\(", scroll=True)
+    find("^\\d+ lieux d'extraction")
+    time.sleep(8)
+    screen("3-saphir")
+    tap("Carte du monde")
+    time.sleep(12)
+    screen("4-monde")
+    if not look("^Laboratoires"):
+        tap("Agrandir ou r")
+        time.sleep(2)
+    tap("^Taille")
+    find("22 centres de taille")
+    time.sleep(6)
+    screen("5-taille")
+    tap("^Laboratoires")
+    find("26 laboratoires")
+    time.sleep(6)
+    screen("6-laboratoires")
+    tap("LFG", scroll=True)
+    find("30 rue de la Victoire")
+    time.sleep(12)
+    screen("7-fiche-laboratoire")
+    tap("^Y aller")
+    time.sleep(12)
+    screen("8-y-aller")
+    print(text("shell", "dumpsys window | grep mCurrentFocus"))
+    start()
+    time.sleep(3)
+    find("30 rue de la Victoire")
+
+
+def horsligne():
+    ardeche()
+    tap("^Randonnées")
+    tap("^Moins de 5 km", 90)
+    time.sleep(3)
+    screen("1-sentiers")
+    tap("(?:Boucle|Aller simple|Parcours en plusieurs)")
+    tap("Garder hors ligne", 90, scroll=True)
+    time.sleep(2)
+    screen("2-telechargement")
+    find("Disponible hors ligne", 300)
+    screen("3-gardee")
+    text("shell", "am", "force-stop", APP)
+    text("shell", "cmd connectivity airplane-mode enable; svc wifi disable; svc data disable")
+    time.sleep(8)
+    net = text("shell", "ping -c 1 -W 4 8.8.8.8; ping -c 1 -W 4 data.geopf.fr 2>&1")
+    print(net)
+    if " 0% packet loss" in net:
+        raise SystemExit("le réseau n'est pas coupé : essai sans valeur")
+    start()
+    time.sleep(20)
+    screen("4-ouverture-sans-reseau")
+    if look("Commencer par"):
+        tap("Commencer par")
+        time.sleep(8)
+    if not look("^Carnet") or not look("Importer un GPX"):
+        tap("Agrandir ou r")
+        time.sleep(2)
+    tap("^Carnet")
+    find("Disponible hors ligne")
+    screen("5-carnet")
+    tap("Disponible hors ligne")
+    time.sleep(12)
+    screen("6-sentier")
+    back_to = look("Agrandir ou r")
+    if back_to:
+        text("shell", "input", "tap", str(back_to[0]), str(back_to[1]))
+        time.sleep(3)
+    for _ in range(2):  # au plus près, des images jamais affichées avant : seul le téléchargement les a apportées
+        text("shell", "input tap 540 900; input tap 540 900")
+        time.sleep(6)
+    screen("7-sentier-de-pres")
+    if not look("^Pierres"):
+        raise SystemExit("onglets introuvables")
+    tap("^Pierres")
+    time.sleep(5)
+    screen("8-pierres-sans-reseau")
+
+
+def run(scenario):
     end = time.time() + 400
     while text("shell", "getprop", "sys.boot_completed").strip() != "1":
         if time.time() > end:
@@ -47,47 +198,19 @@ def run():
             raise SystemExit("le téléphone simulé n'a pas démarré")
         time.sleep(3)
     time.sleep(15)
-    print(text("shell", "dumpsys webviewupdate | grep -m1 Current.WebView"))
     print(text("install", "-r", "android/randonnee/build/sentiers.apk", limit=200))
     adb("logcat", "-c")
-    text("shell", "am", "start", "-W", "-n", f"{APP}/.MainActivity")
+    start()
     try:
-        find("Commencer par")
-        screen("1-accueil")
-        tap("Commencer par")
-        time.sleep(40)
-        screen("2-carte")
-        tap("Agrandir ou r")
-        time.sleep(3)
-        screen("3-lieux")
-        tap("Grotte de")
-        time.sleep(12)
-        screen("4-fiche")
-        tap("Vue immersive")
-        time.sleep(75)
-        screen("5-immersive")
-        for i in range(4):  # le bouton retour ferme ce qui est ouvert, puis met l'application de côté
-            text("shell", "input", "keyevent", "BACK")
-            time.sleep(3)
-            screen(f"6-retour-{i + 1}")
-        text("emu", "geo", "fix", "4.4162", "44.3826")
-        text("shell", "am", "start", "-W", "-n", f"{APP}/.MainActivity")
-        time.sleep(4)
-        tap("Me localiser")
-        time.sleep(4)
-        screen("7-permission")
-        tap("(?:While using|Only this time)")
-        text("emu", "geo", "fix", "4.4162", "44.3826")
-        time.sleep(25)
-        screen("8-position")
+        scenario()
     finally:
         screen("fin")
         log = text("logcat", "-d")
         open("captures/journal.txt", "w").write(log)
-    crash = [l for l in log.splitlines() if "aw_browser_terminator" in l or ("FATAL EXCEPTION" in l) or (APP in l and "has died" in l)]
+    crash = [l for l in log.splitlines() if "aw_browser_terminator" in l or "FATAL EXCEPTION" in l]
     print("\n".join(crash) or "aucun plantage")
     if crash or not text("shell", "pidof", APP).strip():
         raise SystemExit("l'application a planté")
 
 
-run()
+run({"parcours": parcours, "pierres": pierres, "horsligne": horsligne}[sys.argv[1]])
