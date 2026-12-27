@@ -1,4 +1,4 @@
-"""Essaie build/sentiers.apk sur l'Android branché : essai.py parcours, pierres ou horsligne. Captures dans captures/."""
+"""Essaie build/sentiers.apk sur l'Android branché : essai.py parcours, retours, pierres ou horsligne. Captures dans captures/."""
 import html, os, re, subprocess, sys, time
 
 ADB = os.environ["ANDROID_HOME"] + "/platform-tools/adb"
@@ -44,7 +44,10 @@ def find(words, wait=60, scroll=False):
         if scroll:
             swipe()
         time.sleep(1)
-    open("captures/ecran.xml", "w").write(ui())
+    page = ui()
+    open("captures/ecran.xml", "w").write(page)
+    print(text("shell", "dumpsys window | grep mCurrentFocus"), re.findall(r'(?:text|content-desc)="([^"]+)"', page)[:60])
+    print(*[l for l in text("logcat", "-d").splitlines() if re.search("aw_browser_term|FATAL EXC|ANR in|has died|Displayed com.gems", l)][-15:], sep="\n")
     raise SystemExit(f"« {words} » absent de l'écran")
 
 
@@ -85,6 +88,23 @@ def ardeche():
     tap("Commencer par", then="^Randonnées")
     time.sleep(30)
     tap("Agrandir ou r", then="lieux dans un rayon")
+
+
+def retours():
+    """Même suite que la fin du parcours, répétée : fiche, vue immersive, retours jusqu'à l'accueil, réouverture."""
+    ardeche()
+    for i in range(5):
+        print("tour", i + 1)
+        tap("Grotte de", then="^Y aller")
+        tap("^Vue immersive")
+        time.sleep(45)
+        for _ in range(4):
+            back()
+            print(text("shell", "dumpsys window | grep mCurrentFocus").split("/")[-1].strip(), bool(look("lieux dans un rayon")), bool(look("Me localiser")))
+        start()
+        time.sleep(4)
+        find("Me localiser")
+        tap("Agrandir ou r", then="lieux dans un rayon")
 
 
 def parcours():
@@ -223,4 +243,4 @@ def run(scenario):
         raise SystemExit("l'application a planté")
 
 
-run({"parcours": parcours, "pierres": pierres, "horsligne": horsligne}[sys.argv[1]])
+run({"parcours": parcours, "retours": retours, "pierres": pierres, "horsligne": horsligne}[sys.argv[1]])
