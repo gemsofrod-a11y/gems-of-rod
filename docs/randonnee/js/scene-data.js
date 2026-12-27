@@ -1,3 +1,4 @@
+import { loadWorld, rockColor, scatterTrees } from "./world.js";
 // Données d'une scène 3D : terrain, hauteur de la végétation, eau et bâtiments mesurés par l'IGN.
 export const SIZE = 1200, HALF = SIZE / 2, FAR = 9000;
 const rad = Math.PI / 180, R = 6378137;
@@ -122,9 +123,11 @@ async function features(layer, f, props, signal) {
 const polygons = (x, f) => (x.geometry.type === "Polygon" ? [x.geometry.coordinates] : x.geometry.type === "MultiPolygon" ? x.geometry.coordinates : []).map(rings => rings.map(ring => ring.map(f.toLocal)));
 const lines = (x, f) => (x.geometry.type === "LineString" ? [x.geometry.coordinates] : x.geometry.type === "MultiLineString" ? x.geometry.coordinates : []).map(l => l.map(f.toLocal));
 
-export async function loadScene(center, { cells, photo, trees: maxTrees }, signal, progress) {
-  const f = frame(center), box = f.bbox(HALF), H = 1024;
-  let done = 0; const total = 9, step = p => p.then(v => { progress(++done / total); return v; });
+/** Emprises larges où l'IGN peut avoir des données ; le relief reçu tranche près des frontières. */
+export const IGN_AREAS = [[-5.3, 41.2, 9.7, 51.2], [-63.2, 14.3, -60.7, 18.2], [-54.7, 2, -51.5, 5.9], [55.1, -21.5, 55.9, -20.8], [44.9, -13.1, 45.4, -12.6]];
+export const maybeFrance = ([lon, lat]) => IGN_AREAS.some(([w, s, e, n]) => lon > w && lon < e && lat > s && lat < n);
+
+async function loadFrance(f, box, H, photo, signal, step) {
   const optional = p => step(p.catch(e => { if (signal.aborted) throw e; return []; }));
   const ground = step(grid("ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES", box, H, -100, 4900, signal));
   // Hauteur du couvert : scan laser, sinon différence entre surface et sol.
@@ -136,13 +139,22 @@ export async function loadScene(center, { cells, photo, trees: maxTrees }, signa
       .then(async s => { const g = await ground; return s && g ? s.map((v, i) => v - g[i]) : null; }).catch(() => null);
     return await Promise.race([laser, surface].map(p => p.then(v => v || new Promise(() => {}))).concat(Promise.all([laser, surface]).then(([a, b]) => a || b)));
   })());
+  // Sans relief IGN, on est hors de France : inutile d'attendre le reste.
+  if (!await ground) return null;
   const [g, tall, image, farGround, farImage, buildings, woods, surfaces, streams] = await Promise.all([
     ground, canopy, step(picture(box, photo, signal)),
     step(grid("ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES", f.bbox(FAR / 2), 256, -100, 4900, signal).catch(() => null)), step(picture(f.bbox(FAR / 2), 1024, signal).catch(() => null)),
     optional(features("batiment", f, "nature,hauteur,altitude_minimale_sol,altitude_maximale_toit", signal)), optional(features("zone_de_vegetation", f, "nature", signal)),
     optional(features("surface_hydrographique", f, "nature,persistance,position_par_rapport_au_sol", signal)), optional(features("troncon_hydrographique", f, "nature,fictif,persistance,position_par_rapport_au_sol,classe_de_largeur", signal))
   ]);
-  if (!g) throw new Error("Pas de relief détaillé ici.");
+  return { g, tall, image, farGround, farImage, buildings, woods, surfaces, streams };
+}
+export async function loadScene(center, { cells, photo, trees: maxTrees }, signal, progress) {
+  const f = frame(center), box = f.bbox(HALF), H = 1024;
+  let done = 0, total = 9; const step = p => p.then(v => { progress(Math.min(1, ++done / total)); return v; });
+  let data = maybeFrance(center) ? await loadFrance(f, box, H, photo, signal, step) : null;
+  if (!data?.g) { done = 0; total = 5; data = await loadWorld({ center, f, half: HALF, far: FAR, n: H, photoSize: photo, signal, step }); }
+  const { g, tall, image, farGround, farImage, buildings, woods, surfaces, streams, coarse = false, credit = "© IGN" } = data;
   if (signal.aborted) throw new DOMException("", "AbortError");
 
   const heightAt = sampler(unstep(g, H), H, HALF);
@@ -170,13 +182,19 @@ export async function loadScene(center, { cells, photo, trees: maxTrees }, signa
       for (const l of lines(s, f)) { x.beginPath(); l.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.stroke(); }
     }
   });
-  const trees = tall ? findTrees(tall, H, HALF, (x, z) => built.at(x, z)[3] > 0 || water.at(x, z)[3] > 0 || slopeAt(x, z) > 1.8, maxTrees) : [];
+  const skip = (x, z) => built.at(x, z)[3] > 0 || water.at(x, z)[3] > 0 || slopeAt(x, z) > 1.8;
+  const world = credit !== "© IGN", size = image.width, pixels = world && image.getContext("2d").getImageData(0, 0, size, size).data;
+  const colorAt = (x, z) => { const q = (Math.min(size - 1, Math.max(0, Math.floor((z + HALF) / SIZE * size))) * size + Math.min(size - 1, Math.max(0, Math.floor((x + HALF) / SIZE * size)))) * 4; return [pixels[q], pixels[q + 1], pixels[q + 2]]; };
+  const trees = world ? scatterTrees(HALF, (x, z) => kinds.at(x, z)[3] > 128, colorAt, (x, z) => skip(x, z) || slopeAt(x, z) > 0.95, maxTrees) : tall ? findTrees(tall, H, HALF, skip, maxTrees) : [];
+  const rock = world && rockColor(pixels, q => slopeAt((q % size + 0.5) / size * SIZE - HALF, (Math.floor(q / size) + 0.5) / size * SIZE - HALF) > 0.7);
+  let crowns = tall, cn = H;
+  if (world) { cn = 300; crowns = new Float32Array(cn * cn); for (const t of trees) { const q = Math.floor((t.z + HALF) / SIZE * cn) * cn + Math.floor((t.x + HALF) / SIZE * cn); crowns[q] = Math.max(crowns[q], t.h); } }
   const alt = heightAt(0, 0);
   for (const t of trees) {
     const [r, green, b, a] = kinds.at(t.x, t.z);
     // Essence : zone IGN ; à défaut, l'altitude donne la plus probable.
-    const share = a < 128 || (r && green) ? (alt > 1300 ? 0.85 : alt > 800 ? 0.45 : 0.12) : r ? 0.96 : b ? 0.03 : 0.5;
+    const share = Math.abs(center[1]) < 24 && alt < 2500 ? 0.02 : a < 128 || (r && green) ? (alt > 1300 ? 0.85 : alt > 800 ? 0.45 : 0.12) : r ? 0.96 : b ? 0.03 : 0.5;
     t.conifer = t.h > 3 && noise(t.x * 7.3 + t.z) < share;
   }
-  return { frame: f, center, cells, heightAt, slopeAt, tallAt: tall ? sampler(tall, H, HALF) : () => 0, image, farAt: farGround && sampler(farGround, 256, FAR / 2), farImage, homes, water, trees, blocked: (x, z) => built.at(x, z)[3] > 0 || water.at(x, z)[3] > 0 };
+  return { frame: f, center, cells, heightAt, slopeAt, coarse, credit, world, rock, tallAt: crowns ? sampler(crowns, cn, HALF) : () => 0, image, farAt: farGround && sampler(farGround, 256, FAR / 2), farImage, homes, water, trees, blocked: (x, z) => built.at(x, z)[3] > 0 || water.at(x, z)[3] > 0 };
 }

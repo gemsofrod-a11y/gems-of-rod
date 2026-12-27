@@ -3,7 +3,7 @@ import { bearing, distance, formatDistance, formatHours, parseGpx, resample, til
 import { CATEGORIES, findHikes, findPlaces, hikeLines, searchPlace, wikipedia } from "./sources.js";
 import { GLYPHS, icon, pin } from "./icons.js";
 import { DEM, clearView, profileOf } from "./terrain.js";
-import { SIZE } from "./scene-data.js";
+import { IGN_AREAS, SIZE } from "./scene-data.js";
 import * as store from "./store.js";
 
 const $ = s => document.querySelector(s);
@@ -41,11 +41,13 @@ let start = DEMO, firstVisit = true;
 try { const v = JSON.parse(localStorage.getItem("sentiers-vue")); if (v?.center) { start = v; firstVisit = false; } } catch { /* première visite */ }
 
 const map = new maplibregl.Map({
-  container: "map", ...start, maxPitch: 80, minZoom: 5, maxZoom: 18, attributionControl: false,
+  container: "map", ...start, maxPitch: 80, minZoom: 2, maxZoom: 18, attributionControl: false,
   style: {
     version: 8,
     sources: {
-      photo: { type: "raster", tiles: [PHOTO], tileSize: 256, maxzoom: 19, attribution: IGN },
+      world: { type: "raster", tiles: ["https://tiles.mapterhorn.com/imagery/{z}/{x}/{y}.webp"], tileSize: 512, maxzoom: 13, attribution: '<a href="https://mapterhorn.com/attribution" target="_blank" rel="noopener">© Mapterhorn</a>' },
+      // L'IGN sert aussi une image floue du monde entier : on la limite à la France.
+      ...Object.fromEntries(IGN_AREAS.map((bounds, i) => [`photo${i}`, { type: "raster", tiles: [PHOTO], tileSize: 256, maxzoom: 19, bounds, attribution: IGN }])),
       plan: { type: "raster", tiles: [PLAN], tileSize: 256, maxzoom: 18, attribution: IGN },
       dem: dem(), shade: dem(),
       bdtopo: { type: "vector", tiles: ["https://data.geopf.fr/tms/1.0.0/BDTOPO/{z}/{x}/{y}.pbf"], minzoom: 15, maxzoom: 16, attribution: IGN },
@@ -53,7 +55,8 @@ const map = new maplibregl.Map({
     },
     layers: [
       { id: "fond", type: "background", paint: { "background-color": "#cfd8cc" } },
-      { id: "photo", type: "raster", source: "photo" },
+      { id: "world", type: "raster", source: "world" },
+      ...IGN_AREAS.map((_, i) => ({ id: `photo${i}`, type: "raster", source: `photo${i}` })),
       { id: "plan", type: "raster", source: "plan", layout: { visibility: "none" } },
       { id: "shade", type: "hillshade", source: "shade", layout: { visibility: "none" }, paint: { "hillshade-exaggeration": 0.35, "hillshade-shadow-color": "#3b4a3f" } },
       { id: "hikes", type: "line", source: "hikes", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#f2b705", "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1.2, 15, 3], "line-opacity": 0.85 } },
@@ -401,7 +404,7 @@ async function immerse(center, title, route) {
     world = made; load.hidden = true; foot.hidden = false;
     let walking = false, moving = false;
     const walk = $("#scene-walk"), move = $("#scene-move"), small = foot.querySelector("small");
-    const paint = () => { walk.textContent = walking ? "Vue d'en haut" : "Marcher"; move.hidden = !walking; move.textContent = moving ? "S'arrêter" : "Avancer"; small.textContent = "© IGN · " + (walking ? "Glisse pour regarder autour de toi" : "Déplace à un doigt, tourne et zoome à deux doigts"); };
+    const paint = () => { walk.textContent = walking ? "Vue d'en haut" : "Marcher"; move.hidden = !walking; move.textContent = moving ? "S'arrêter" : "Avancer"; small.textContent = made.credit + " · " + (walking ? "Glisse pour regarder autour de toi" : "Déplace à un doigt, tourne et zoome à deux doigts"); };
     walk.onclick = () => { walking = !walking; moving = false; made.walk(walking); paint(); };
     move.onclick = () => { moving = !moving; made.move(moving); paint(); };
     $("#scene-next").onclick = () => immerse(made.here(), title, route);
@@ -481,7 +484,7 @@ function toggleRelief() {
 $("#relief").onclick = toggleRelief;
 $("#layer").onclick = () => {
   state.base = state.base === "photo" ? "plan" : "photo";
-  for (const [id, on] of [["photo", state.base === "photo"], ["plan", state.base === "plan"], ["shade", state.base === "plan"]]) map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
+  for (const [id, on] of [["world", state.base === "photo"], ...IGN_AREAS.map((_, i) => [`photo${i}`, state.base === "photo"]), ["plan", state.base === "plan"], ["shade", state.base === "plan"]]) map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
   toast(state.base === "plan" ? "Plan IGN" : "Photo aérienne");
 };
 $("#rescan").onclick = () => scan();

@@ -41,11 +41,13 @@ function terrain(d) {
       float layer=n3(vec3(vW.x*.02,vW.y*.55+n3(vW*.06)*3.,vW.z*.02)), crack=fbm(vec3(vW.x*.35,vW.y*.12,vW.z*.35)), grain=fbm(vW*1.3);
       float lum=dot(base,vec3(.3,.6,.1));
       vec3 rock=mix(vec3(.46,.43,.38),vec3(.64,.6,.53),layer)*(.55+.75*crack)*(.8+.4*grain);
-      rock=mix(rock,rock*base/max(lum,.04),.35)*clamp(.65+lum*1.6,.6,1.25);
+      ${d.rock ? `vec3 sunny=pow(vec3(${d.rock.map(v => v.toFixed(3)).join()}),vec3(2.2));sunny/=max(dot(sunny,vec3(.3,.6,.1)),.04);sunny=mix(vec3(1.),sunny,1.25);rock=rock*mix(sunny,base/max(lum,.04),.4*smoothstep(0.,.05,base.r-base.b))*.8;` : "rock=mix(rock,rock*base/max(lum,.04),.35);"}
+      rock=rock*clamp(.65+lum*1.6,.6,1.25);
+      ${d.world ? "{float l=dot(photo,vec3(.3,.6,.1));photo=mix(photo,vec3(l*1.25,l*1.2,l*1.08),smoothstep(-.005,.04,photo.b-photo.r)*.85);photo=max(mix(vec3(l),photo,1.4),0.);photo*=.8-.32*smoothstep(.2,.8,l);}" : ""}
       float shade=dot(photo,vec3(.3,.6,.1));
       // Les ombres violettes de la photo d'hiver redeviennent de l'herbe et de la terre.
       photo=mix(photo,vec3(.20,.22,.12)*(.35+shade*3.2),smoothstep(-.01,.03,photo.b-photo.g*.93)*(1.-smoothstep(.12,.3,shade))*.75);
-      photo=pow(photo,vec3(.88))*1.3*mix(1.,.6+.5*fbm(vW*2.4)+.45*n3(vW*9.),near);
+      photo=pow(photo,vec3(.88))*1.3*${d.coarse ? "(.66+.5*fbm(vW*.22)+.25*fbm(vW*.9))*" : ""}mix(1.,.6+.5*fbm(vW*2.4)+.45*n3(vW*9.),near);
       diffuseColor.rgb=mix(photo,rock,steep);
       float bump=((crack*1.6+layer*.9)*(1.-smoothstep(40.,240.,distance(vW,cameraPosition)))+grain*.5*(1.-smoothstep(15.,80.,distance(vW,cameraPosition))))*steep+(grain*.12+n3(vW*6.)*.05)*(1.-smoothstep(20.,110.,distance(vW,cameraPosition)))*(1.-steep);`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
@@ -64,7 +66,7 @@ function horizon(d) {
     if (i < n && j < n && c > HALF - 40) index.push(q, q + w, q + 1, q + 1, q + w, q + w + 1);
   }
   const material = patch(new T.MeshStandardMaterial({ map: photoTexture(d.farImage), roughness: 1 }), x => {
-    x.fragmentShader = x.fragmentShader.replace("#include <map_fragment>", "vec3 photo=texture2D(map,vMapUv).rgb;photo=mix(photo,vec3(.20,.24,.16)*(.4+dot(photo,vec3(3.))),smoothstep(-.01,.02,photo.b-photo.g*.93)*(1.-smoothstep(.15,.35,photo.g))*.7);diffuseColor.rgb=pow(photo,vec3(.8))*1.35;");
+    x.fragmentShader = x.fragmentShader.replace("#include <map_fragment>", "vec3 photo=texture2D(map,vMapUv).rgb;photo=mix(photo,vec3(.20,.24,.16)*(.4+dot(photo,vec3(3.))),smoothstep(-.01,.02,photo.b-photo.g*.93)*(1.-smoothstep(.15,.35,photo.g))*.7);diffuseColor.rgb=pow(photo,vec3(.8))*" + (d.world ? "(1.1-.5*smoothstep(.2,.8,photo.g))" : "1.35") + ";");
   });
   return new T.Mesh(geometry(pos, index, { uv: [uv, 2] }), material);
 }
@@ -224,6 +226,7 @@ function grass(d) {
   const g = cards([0, 1, 2].map(i => { const a = i * 1.05; return { o: [0, 0.5, 0], u: [Math.cos(a) * 0.9, 0, Math.sin(a) * 0.9], v: [0, 0.5, 0], up: -9, light: p => 0.5 + 0.6 * p[1] }; }));
   const m = new T.InstancedMesh(g, new T.MeshStandardMaterial({ map: t, alphaTest: 0.4, vertexColors: true, roughness: 1, side: T.DoubleSide }), 4200), dummy = new T.Object3D(), color = new T.Color(), px = d.image.getContext("2d");
   m.visible = false; m.receiveShadow = true; m.frustumCulled = false; m.material.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal=normalize(vNormal);"); };
+  const arid = d.rock && d.rock[0] - d.rock[2] > 0.035;
   let last = [1e9, 0];
   return { mesh: m, place([cx, cz]) {
     if (Math.hypot(cx - last[0], cz - last[1]) < 5) return; last = [cx, cz];
@@ -233,7 +236,7 @@ function grass(d) {
       if (Math.hypot(x - cx, z - cz) > w - 2 || Math.max(Math.abs(x), Math.abs(z)) > HALF - 2 || d.blocked(x, z) || d.slopeAt(x, z) > 0.9 || d.onPath?.(x, z)) continue;
       const q = ((Math.floor((z + HALF) * k) - z0) * side + Math.floor((x + HALF) * k) - x0) * 4, R = data[q], G = data[q + 1], B = data[q + 2];
       // Pas d'herbe sur ce qui est gris ou clair : routes, places, rochers, plages.
-      if (G < Math.max(R, B) * 0.94 || G > 185) continue;
+      if (G < Math.max(R, B) * 0.94 || G > 185 || (arid && hash(a, b + 5) > 0.05)) continue;
       const h = 0.25 + hash(a, b + 9) * 0.45; dummy.position.set(x, d.heightAt(x, z) - 0.05, z); dummy.rotation.set(0, hash(a + 3, b) * 6.283, 0); dummy.scale.set(0.8, h, 0.8); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix);
       color.setRGB(R / 255, G / 255, B / 255, T.SRGBColorSpace).lerp(new T.Color(0x6f8a3e), 0.6); m.setColorAt(i++, color);
     }
@@ -366,10 +369,12 @@ export async function openScene({ canvas, center, places, colorOf, route, signal
   let best = null;
   for (let a = 0; a < 360; a += 10) {
     const x = Math.sin(a / 57.3), z = Math.cos(a / 57.3); let s = -9;
-    for (const r of [60, 120, 200, 280, 340]) s = Math.max(s, (d.heightAt(x * r, z * r) + Math.min(25, d.tallAt(x * r, z * r)) - y0) / r);
+    for (const r of [60, 120, 200, 280, 340, 450]) s = Math.max(s, (d.heightAt(x * r, z * r) + Math.min(25, d.tallAt(x * r, z * r)) - y0) / r);
     if (!best || s < best.s) best = { s, x, z };
   }
-  const reach = 290; controls.target.set(0, y0 + 6, 0);
+  // Grand relief : on prend du recul pour voir la paroi entière.
+  let low = y0, high = y0; for (let a = 0; a < 12; a++) for (const r of [120, 240, 360]) { const y = d.heightAt(Math.sin(a / 1.91) * r, Math.cos(a / 1.91) * r); low = Math.min(low, y); high = Math.max(high, y); }
+  const reach = Math.min(560, Math.max(290, (high - low) * 1.15)); controls.target.set(0, y0 + 6, 0);
   camera.position.set(best.x * reach, y0 + reach * Math.max(0.36, best.s + 0.1), best.z * reach);
 
   /* Marche à hauteur d'homme */
@@ -450,7 +455,7 @@ export async function openScene({ canvas, center, places, colorOf, route, signal
   frame = requestAnimationFrame(tick);
 
   return {
-    camera, controls, scene, stats: { trees: d.trees.length, buildings: d.homes.length, water: !!river, route: !!parts.length },
+    camera, controls, scene, credit: d.credit, stats: { trees: d.trees.length, buildings: d.homes.length, water: !!river, route: !!parts.length },
     walk(on) { on ? startWalk() : stopWalk(); lawn.mesh.visible = on; if (trace) { trace.visible = !on; for (const m of path0) m.visible = on; } }, move(on) { moving = on; },
     here: () => d.frame.toLonLat(...(walking ? at : [controls.target.x, controls.target.z])),
     close() {

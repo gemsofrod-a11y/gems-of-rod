@@ -37,3 +37,14 @@ Nom provisoire « Sentiers insolites ». OpenStreetMap (Overpass) a été écart
 - Marche à hauteur d'homme, le long du tracé s'il y en a un.
 
 **Limites :** relevé vu du ciel, donc pas de creux sous la roche (intérieur de grotte, dessous d'une arche). Le nombre d'arbres est plafonné sur téléphone. Les huit derniers paysages environ restent disponibles hors ligne.
+
+## Essai hors de France (27/12/2026)
+
+La vue immersive et le fond de carte fonctionnent hors des zones couvertes par l'IGN. Quand l'IGN n'a pas de relief, `js/world.js` prend le relais, sans clé :
+
+- relief et photos : tuiles Mapterhorn (données ouvertes, réutilisation permise). Finesse variable : environ 1 à 3 m là où un pays publie ses relevés, 30 m ailleurs ; photo à 10 m en général, bien plus fine en Suisse par exemple ;
+- photos des États-Unis : USGS, domaine public ;
+- eau, bois et bâtiments : OpenStreetMap par OpenFreeMap. Les cours d'eau intermittents ne sont pas dessinés ;
+- arbres : estimés, répartis dans les bois sur les points sombres de la photo. L'application l'indique à l'écran.
+
+Reste à faire si l'essai est retenu : recherche de lieux, lieux insolites et sentiers hors de France.
