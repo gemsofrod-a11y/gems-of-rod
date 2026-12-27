@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { countStones, family, fromMercator, pointOf, routeLines, toMercator, toWorldHikes, toWorldPlaces, toWorldResults } from "../../docs/randonnee/js/planet.js";
+import { countStones, directions, family, fromMercator, loadGems, pointOf, routeLines, toMercator, toWorldHikes, toWorldPlaces, toWorldResults } from "../../docs/randonnee/js/planet.js";
 import { CATEGORIES, mergePlaces, rankResults } from "../../docs/randonnee/js/sources.js";
 import { totalLength } from "../../docs/randonnee/js/geo.js";
 
@@ -65,4 +65,16 @@ test("centres de taille et laboratoires : complets, sans doublon", async () => {
     assert.doesNotMatch(x.note, /semi-pr/i);
   }
   assert.ok(list.filter(x => x.category === "taille").length >= 20 && list.filter(x => x.category === "labo").length >= 20);
+});
+
+test("les lieux d'extraction restent affichés si le fichier des métiers manque", async t => {
+  const mine = { id: "a", name: "Mine", country: "France", stones: ["saphir"], point: [1, 45] };
+  t.mock.method(globalThis, "fetch", async url => String(url).includes("metiers") ? { ok: false, status: 404 } : { ok: true, json: async () => [mine] });
+  assert.deepEqual((await loadGems()).map(g => [g.id, g.category]), [["a", "pierre"]]);
+});
+test("« Y aller » cherche un laboratoire par son nom et son adresse, un lieu par ses coordonnées", () => {
+  const to = p => new URL(directions(p)).searchParams.get("destination");
+  assert.equal(to({ point: [2.5, 45] }), "45.000000,2.500000");
+  assert.equal(to({ category: "taille", name: "Ville", point: [2.5, 45] }), "45.000000,2.500000");
+  assert.equal(to({ category: "labo", name: "Labo (ex-X)", note: "1 rue A & B, 2e et 3e étages (sur rendez-vous)", country: "France", point: [2.5, 45] }), "Labo, 1 rue A & B, France");
 });

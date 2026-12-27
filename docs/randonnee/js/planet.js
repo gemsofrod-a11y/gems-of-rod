@@ -101,10 +101,17 @@ export const worldSearch = async text => toWorldResults(await sparql(`SELECT ?i 
   ?i wdt:P625 ?p; wikibase:sitelinks ?s. SERVICE wikibase:label { bd:serviceParam wikibase:language "${LANGS}". } } GROUP BY ?i ?iLabel ?iDescription`));
 
 export async function loadGems() {
-  const [mined, trades] = await Promise.all(["pierres", "metiers"].map(f => get(new URL(`../data/${f}.json`, import.meta.url).href)));
+  const load = f => get(new URL(`../data/${f}.json`, import.meta.url).href);
+  // Sans le fichier des métiers, les lieux d'extraction restent affichés.
+  const [mined, trades] = await Promise.all([load("pierres"), load("metiers").catch(() => [])]);
   return [...mined, ...trades].map(g => ({
     ...g, category: g.category || "pierre", kind: `${g.stones.length ? g.stones[0][0].toUpperCase() + g.stones.join(", ").slice(1) : "Laboratoire"} · ${g.country}`, link: "", source: g.source || "Wikidata", wiki: g.fr ? { lang: "fr", title: g.fr } : g.en ? { lang: "en", title: g.en } : null
   }));
+}
+/** Un laboratoire s'ouvre dans Google Maps par son nom et son adresse, plus sûrs que le repère ; le reste par ses coordonnées. */
+export function directions(p) {
+  const to = p.category === "labo" ? [p.name, p.note, p.country].join(", ").replace(/ \([^)]*\)|, [^,]*étages?/g, "") : `${p.point[1].toFixed(6)},${p.point[0].toFixed(6)}`;
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(to)}`;
 }
 /** « grenat démantoïde » se range avec le grenat : on filtre par famille. */
 export const family = stone => ["grenat", "tourmaline", "topaze", "jade", "béryl"].find(f => stone.startsWith(f)) || stone;

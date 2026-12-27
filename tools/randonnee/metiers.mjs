@@ -1,5 +1,5 @@
 // Construit docs/randonnee/data/metiers.json : centres de taille (taille.txt) et laboratoires de gemmologie (laboratoires.txt).
-// Les villes sont placées par Wikidata (moins de 30 km de la position attendue), les adresses par l'IGN en France et par OpenStreetMap ailleurs (moins de 4 km).
+// Les villes sont placées par Wikidata (moins de 30 km de la position attendue), les adresses par l'IGN en France et par OpenStreetMap ailleurs (moins de 300 m de la position vérifiée, 2,5 km pour un repère approximatif).
 // Usage : node tools/randonnee/metiers.mjs
 import { readFile, writeFile } from "node:fs/promises";
 import { execFile } from "node:child_process";
@@ -24,11 +24,15 @@ for (let i = 0; i < towns.length; i += 8) {
     out.push({ id: `taille-${hit.id}`, category: "taille", name: t.name, country: t.country, stones: t.stones, note: t.note, point: hit.point.map(v => +v.toFixed(4)), fr: hit.fr });
   }
 }
-if (!process.argv.includes("--sans-laboratoires")) for (const [name, address, country, lat, lon, site, query, about] of await rows("laboratoires.txt")) {
+for (const [name, address, country, lat, lon, site, query, about] of await rows("laboratoires.txt")) {
   let point, source;
   if (country === "France") { point = (await curl("https://data.geopf.fr/geocodage/search", { q: query || address, limit: 1 })).features[0]?.geometry.coordinates; source = "IGN"; }
-  else { const r = (await curl("https://nominatim.openstreetmap.org/search", { q: query || address, format: "json", limit: 1 }))[0]; point = r && [+r.lon, +r.lat]; source = "OpenStreetMap"; await wait(1200); }
-  if (!point || distance(point, [+lon, +lat]) > 4000) { refused.push(`${name}${point ? ` (${Math.round(distance(point, [+lon, +lat]) / 1000)} km)` : ""}`); continue; }
+  else {
+    // Le service gratuit répond parfois par une page d'erreur : un seul nouvel essai, après une pause.
+    const search = () => curl("https://nominatim.openstreetmap.org/search", { q: query || address, format: "json", limit: 1 }), r = (await search().catch(() => wait(8000).then(search)))[0]; point = r && [+r.lon, +r.lat]; source = "OpenStreetMap"; await wait(1500);
+  }
+  const gap = point && Math.round(distance(point, [+lon, +lat]));
+  if (!point || gap > (about ? 2500 : 300)) { refused.push(`${name}${point ? ` (${gap} m)` : ""}`); continue; }
   out.push({ id: `labo-${slug(name)}`, category: "labo", name, country, stones: [], note: address, point: point.map(v => +v.toFixed(5)), source, ...(about ? { about } : {}), ...(site ? { site } : {}) });
 }
 out.sort((a, b) => a.name.localeCompare(b.name, "fr"));
