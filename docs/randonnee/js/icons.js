@@ -1,6 +1,8 @@
 // Pictogrammes dessinés sur une grille de 24, en traits.
 export const GLYPHS = {
   pierre: "M7 4h10l4 5-9 11L3 9zM3 9h18M7 4l2.500 5L12 20l2.500-11L17 4",
+  taille: "M7 13.500h10l-2 3-3 3.500-3-3.500zM7 13.500l5 3 5-3M3 10.500h18M12 10.500V3M9 5.500l3-2.500 3 2.500",
+  labo: "M9 3h6M10.500 3v6L5 18.500A1.700 1.700 0 0 0 6.500 21h11a1.700 1.700 0 0 0 1.500-2.500L13.500 9V3M7.500 15h9",
   eau: "M5 4h14M8 4v9M12 4v12M16 4v9M4 19c2-2 4-2 6 0s4 2 6 0 3-1.5 4-1",
   grotte: "M3 20C3 10 7 4 12 4s9 6 9 16M8 20c0-5 1.5-8 4-8s4 3 4 8M3 20h18",
   mineral: "M12 3 6 9l2 11h8l2-11zM6 9h12M12 3v17",

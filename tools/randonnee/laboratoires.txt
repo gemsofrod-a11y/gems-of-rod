@@ -1,0 +1,26 @@
+# Laboratoires de gemmologie : nom | adresse affichée | pays | lat | lon attendues (environ) | site | adresse cherchée si elle diffère | précision (rue, quartier) si le bâtiment exact est inconnu
+# Adresses relevées en ligne en décembre 2026 (sites des laboratoires, annuaires professionnels). Position calculée par OpenStreetMap ou l'IGN.
+LFG, Laboratoire Français de Gemmologie | 30 rue de la Victoire, 75009 Paris | France | 48.875 | 2.338 | https://laboratoire-francais-gemmologie.fr/
+SSEF, Institut suisse de gemmologie | Aeschengraben 26, 4051 Basel | Suisse | 47.55 | 7.59 | https://www.ssef.ch/
+Gübelin Gem Lab Lucerne | Maihofstrasse 102, 6006 Luzern | Suisse | 47.06 | 8.31 | https://www.gubelingemlab.com/
+GGTL Laboratories Genève | Route des Jeunes 4bis, 1227 Les Acacias | Suisse | 46.19 | 6.13 |
+DSEF German Gem Lab | Prof.-Schlossmacher-Straße 1, 55743 Idar-Oberstein | Allemagne | 49.71 | 7.31 | https://www.dsef.de/
+CISGEM | Via Vittor Pisani 12, 20124 Milano | Italie | 45.48 | 9.20 | https://www.cisgem.com/
+HRD Antwerp | Hoveniersstraat 22, 2018 Antwerpen | Belgique | 51.215 | 4.42 | https://hrdantwerp.com/ | Hoveniersstraat, Antwerpen, 2018 | rue
+IGI Anvers | Schupstraat 1, 2018 Antwerpen | Belgique | 51.215 | 4.42 | https://www.igi.org/
+GIA Carlsbad | 5345 Armada Drive, Carlsbad, CA 92008 | États-Unis | 33.13 | -117.32 | https://www.gia.edu/locations
+GIA New York | 50 West 47th Street, New York, NY 10036 | États-Unis | 40.757 | -73.98 | https://www.gia.edu/locations
+AGL, American Gemological Laboratories | 580 5th Avenue, New York, NY 10036 | États-Unis | 40.757 | -73.98 | https://www.aglgemlab.com/
+CDTEC Gemlab | Calle 12B 6-82, Bogotá | Colombie | 4.60 | -74.07 |  | Calle 12B 6, La Candelaria, Bogotá | rue
+GIA Bangkok | 944 Rama IV Road, Pathum Wan, Bangkok 10330 | Thaïlande | 13.733 | 100.53 | https://www.gia.edu/locations
+GIT, Gem and Jewelry Institute of Thailand | 140 Silom Road, Bang Rak, Bangkok 10500 | Thaïlande | 13.728 | 100.53 | https://www.git.or.th/
+AIGS | 919 Silom Road, Bang Rak, Bangkok 10500 | Thaïlande | 13.723 | 100.52 | https://www.aigsthailand.com/ | Jewelry Trade Center, Silom, Bangkok | 
+Lotus Gemology | 45/1 Silom Soi 19, Bang Rak, Bangkok 10500 | Thaïlande | 13.723 | 100.52 | https://www.lotusgemology.com/
+Gübelin Gem Lab Bangkok | 45/1 Silom Soi 19, Bang Rak, Bangkok 10500 | Thaïlande | 13.723 | 100.52 | https://www.gubelingemlab.com/
+GIA Mumbai | Trade Centre, Bandra Kurla Complex, Mumbai 400098 | Inde | 19.065 | 72.865 | https://www.gia.edu/locations
+GIA Surat | Swastik Universal, Dumas Road, Piplod, Surat 395007 | Inde | 21.16 | 72.77 | https://www.gia.edu/locations | Piplod Main Road, Surat | quartier
+IIGJ-RLC (ex-GTL) Jaipur | Sitapura Industrial Area, Jaipur 302022 | Inde | 26.78 | 75.84 |  |  | quartier
+GIA Hong Kong | 17 Kai Cheung Road, Kowloon Bay | Hong Kong | 22.32 | 114.21 | https://www.gia.edu/locations
+GIA Tokyo | 4-19-9 Taito, Taito-ku, Tokyo 110-0016 | Japon | 35.71 | 139.78 | https://www.gia.edu/locations
+GIA Dubaï | Uptown Tower, First Al Khail Street, Dubai (professionnels uniquement, sur rendez-vous) | Émirats arabes unis | 25.07 | 55.14 | https://www.gia.edu/locations | Uptown Tower, First Al Khail Street, Dubai
+GIA Gaborone | Diamond Technology Park, Block 8, Gaborone | Botswana | -24.62 | 25.92 | https://www.gia.edu/locations

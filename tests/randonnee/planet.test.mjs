@@ -53,3 +53,16 @@ test("fichier des pierres : complet, sans doublon, sans « semi-précieuse »", 
   const n = new Map(countStones(gems)); assert.ok(n.get("saphir") > 20 && n.get("grenat") > 10);
   assert.equal(family("grenat démantoïde"), "grenat"); assert.ok(CATEGORIES.pierre.warning);
 });
+
+test("centres de taille et laboratoires : complets, sans doublon", async () => {
+  const list = JSON.parse(await readFile(new URL("../../docs/randonnee/data/metiers.json", import.meta.url), "utf8"));
+  assert.equal(new Set(list.map(x => x.id)).size, list.length);
+  for (const x of list) {
+    assert.ok(x.name && x.country && x.note && CATEGORIES[x.category].warning, x.id);
+    assert.ok(Math.abs(x.point[0]) <= 180 && Math.abs(x.point[1]) <= 90, x.id);
+    assert.equal(x.category === "taille", x.stones.length > 0, x.id);
+    if (x.site) assert.match(x.site, /^https:\/\//);
+    assert.doesNotMatch(x.note, /semi-pr/i);
+  }
+  assert.ok(list.filter(x => x.category === "taille").length >= 20 && list.filter(x => x.category === "labo").length >= 20);
+});

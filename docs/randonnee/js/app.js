@@ -29,7 +29,7 @@ function toast(text) {
 
 const RADIUS = 8000, EXAGGERATION = 1.15;
 const DEMO = { center: [4.4166, 44.3822], zoom: 13.6, pitch: 66, bearing: -30 };
-const state = { tab: "places", gems: [], stone: "", radius: RADIUS, places: [], hikes: [], notes: [], hidden: new Set(), length: "all", scanned: null, loading: true, failed: false, me: null, view: null, base: "photo", relief: true };
+const state = { tab: "places", gems: [], stone: "", trade: "pierre", radius: RADIUS, places: [], hikes: [], notes: [], hidden: new Set(), length: "all", scanned: null, loading: true, failed: false, me: null, view: null, base: "photo", relief: true };
 
 /* ---------- Carte ---------- */
 const wmts = (layer, format) => `https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&STYLE=normal&TILEMATRIXSET=PM&LAYER=${layer}&FORMAT=${format}&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}`;
@@ -66,8 +66,8 @@ const map = new maplibregl.Map({
       { id: "route-edge", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#fff", "line-width": 9 } },
       { id: "route", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#c42f26", "line-width": 5 } },
       { id: "bati", type: "fill-extrusion", source: "bdtopo", "source-layer": "batiment", minzoom: 15, paint: { "fill-extrusion-color": "#e6dccb", "fill-extrusion-height": ["coalesce", ["get", "hauteur"], 4], "fill-extrusion-opacity": 0.92 } },
-      { id: "gems-dot", type: "circle", source: "gems", paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, 3.5, 6, 6], "circle-color": CATEGORIES.pierre.color, "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 } },
-      { id: "gems", type: "symbol", source: "gems", minzoom: 3, layout: { "icon-image": "pierre", "icon-size": ["interpolate", ["linear"], ["zoom"], 3, 0.7, 10, 1], "icon-padding": 0 } },
+      { id: "gems-dot", type: "circle", source: "gems", paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, 3.5, 6, 6], "circle-color": ["get", "color"], "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 } },
+      { id: "gems", type: "symbol", source: "gems", minzoom: 3, layout: { "icon-image": ["get", "icon"], "icon-size": ["interpolate", ["linear"], ["zoom"], 3, 0.7, 10, 1], "icon-padding": 0 } },
       { id: "places", type: "symbol", source: "places", minzoom: 7, layout: { "icon-image": ["get", "icon"], "icon-size": ["interpolate", ["linear"], ["zoom"], 9, 0.7, 14, 1], "icon-padding": 0, "symbol-sort-key": ["get", "order"] } }
     ],
     terrain: { source: "dem", exaggeration: EXAGGERATION },
@@ -132,10 +132,12 @@ async function drawPlaces() {
     features: [...mine, ...visiblePlaces().map(p => ({ ...p, icon: p.category, order: p.name ? 1 : 2 }))].map(p => ({ type: "Feature", geometry: { type: "Point", coordinates: p.point }, properties: { id: p.id, icon: p.icon, order: p.order } }))
   });
 }
-const listedGems = () => state.gems.filter(g => !state.stone || g.stones.some(s => family(s) === state.stone));
+const TRADES = { pierre: ["Extraction", "lieu d'extraction", "lieux d'extraction"], taille: ["Taille", "centre de taille", "centres de taille"], labo: ["Laboratoires", "laboratoire", "laboratoires"] };
+const ofTrade = (k = state.trade) => state.gems.filter(g => g.category === k);
+const listedGems = () => ofTrade().filter(g => !state.stone || g.stones.some(s => family(s) === state.stone));
 async function drawGems() {
   await ready;
-  map.getSource("gems").setData({ type: "FeatureCollection", features: listedGems().map(g => ({ type: "Feature", geometry: { type: "Point", coordinates: g.point }, properties: { id: g.id } })) });
+  map.getSource("gems").setData({ type: "FeatureCollection", features: listedGems().map(g => ({ type: "Feature", geometry: { type: "Point", coordinates: g.point }, properties: { id: g.id, icon: g.category, color: CATEGORIES[g.category].color } })) });
 }
 const lineFeature = x => ({ type: "Feature", geometry: { type: "MultiLineString", coordinates: x.lines || x.preview }, properties: { id: x.id } });
 async function drawHikes() {
@@ -247,13 +249,15 @@ function renderPlaces() {
 
 function renderGems() {
   if (!state.gems.length) return show(notice("La carte des pierres n'a pas pu être chargée.", "Vérifie ta connexion, puis réessaie.", h("div", { class: "actions" }, h("button", { class: "second", onclick: fetchGems }, "Réessayer"))));
-  const from = state.me || here(), list = listedGems().map(g => [distance(from, g.point), g]).sort((a, b) => a[0] - b[0]);
+  const from = state.me || state.scanned || here(), list = listedGems().map(g => [distance(from, g.point), g]).sort((a, b) => a[0] - b[0]);
   const pick = h("select", { "aria-label": "Choisir une pierre", onchange: () => { state.stone = pick.value; drawGems(); renderGems(); seeWorld(); } },
-    h("option", { value: "" }, `Toutes les pierres (${state.gems.length})`), countStones(state.gems).map(([s, n]) => h("option", { value: s }, `${s[0].toUpperCase() + s.slice(1)} (${n})`)));
+    h("option", { value: "" }, `Toutes les pierres (${ofTrade().length})`), countStones(ofTrade()).map(([s, n]) => h("option", { value: s }, `${s[0].toUpperCase() + s.slice(1)} (${n})`)));
   pick.value = state.stone;
-  show(h("div", { class: "gems" }, pick, h("button", { class: "second", onclick: () => { openSheet(wide.matches); seeWorld(); } }, "Carte du monde")),
-    h("p", { class: "count" }, `${list.length} ${list.length > 1 ? "lieux d'extraction" : "lieu d'extraction"}, ${state.me ? "du plus proche de toi" : "du plus proche du centre"}`),
-    h("ul", { class: "rows" }, list.map(([d, g]) => h("li", {}, h("button", { class: "row", onclick: () => openPlace(g) }, badge("pierre"), h("span", {}, h("b", {}, g.name), h("small", {}, g.kind)), h("em", {}, formatDistance(d)))))));
+  const [, one, many] = TRADES[state.trade];
+  show(h("div", { class: "trades", role: "group", "aria-label": "Type de lieu" }, Object.entries(TRADES).map(([k, [label]]) => h("button", { "aria-pressed": String(k === state.trade), onclick: () => { state.trade = k; state.stone = ""; drawGems(); renderGems(); seeWorld(); $(`.trades [aria-pressed="true"]`)?.focus(); } }, label))),
+    h("div", { class: "gems" }, state.trade !== "labo" && pick, h("button", { class: "second", onclick: () => { openSheet(wide.matches); seeWorld(); } }, "Carte du monde")),
+    h("p", { class: "count" }, `${list.length} ${list.length > 1 ? many : one}, ${state.me ? "du plus proche de toi" : "du plus proche de ta zone"}`),
+    h("ul", { class: "rows" }, list.map(([d, g]) => h("li", {}, h("button", { class: "row", onclick: () => openPlace(g) }, badge(g.category), h("span", {}, h("b", {}, g.name), h("small", {}, g.kind)), h("em", {}, formatDistance(d)))))));
 }
 /** Un téléphone montre une moitié du monde : on se place là où il y a le plus de lieux. */
 function seeWorld() {
@@ -312,7 +316,7 @@ const directions = p => `https://www.google.com/maps/dir/?api=1&destination=${p[
 
 async function openPlace(p) {
   state.view = { type: "place", id: p.id }; ring.setLngLat(p.point).addTo(map); drawRoute(null); drawHikes();
-  const find = p.type === "find", gem = p.category === "pierre" && !find, cat = CATEGORIES[p.category], extra = h("div");
+  const find = p.type === "find", gem = !!TRADES[p.category] && !find, cat = CATEGORIES[p.category], extra = h("div");
   const away = state.me ? ` · à ${formatDistance(distance(state.me, p.point))}` : "";
   show(head(placeName(p), (p.name ? p.kind : "Sans nom sur la carte") + away, find ? null : star(p.id, () => ({ ...p, type: "place" }))),
     p.photo && h("img", { class: "photo", src: photoUrl(p), alt: `Photo de ${placeName(p)}` }),
@@ -322,9 +326,10 @@ async function openPlace(p) {
       h("button", { class: "main", onclick: () => immerse(p.point, placeName(p)) }, "Vue immersive"),
       h("a", { class: "second", href: directions(p.point), target: "_blank", rel: "noopener" }, "Y aller"),
       gem && h("button", { class: "second", onclick: () => { state.tab = "places"; closeView(); goTo(p.point, 12); scan(p.point); } }, "Lieux et sentiers autour"),
+      p.site && h("a", { class: "second", href: p.site, target: "_blank", rel: "noopener" }, "Site du laboratoire"),
       p.link && h("a", { class: "second", href: p.link, target: "_blank", rel: "noopener" }, "Fiche géologique officielle"),
       find && h("button", { class: "second", onclick: async () => { if (!confirm(`Supprimer « ${placeName(p)} » et sa photo ?`)) return; await store.remove(p.id); photos.delete(p.id); await refreshNotes(); closeView(); } }, "Supprimer")),
-    h("p", { class: "empty" }, find ? "Ta trouvaille, visible sur ce téléphone seulement." : gem ? `${p.area ? "Le repère marque la localité, pas un puits précis. Pierres données à titre indicatif ; l'extraction peut y être arrêtée." : "Mine recensée par Wikidata ; elle peut être fermée."} Position : ${p.source || "Wikidata"}. ${p.point[1].toFixed(3)}, ${p.point[0].toFixed(3)}` : `Source : ${p.source || (p.link ? "inventaire national du patrimoine géologique" : "IGN, BD TOPO")}. ${p.point[1].toFixed(5)}, ${p.point[0].toFixed(5)}`));
+    h("p", { class: "empty" }, find ? "Ta trouvaille, visible sur ce téléphone seulement." : gem ? `${p.category === "labo" ? `Adresse relevée en ligne en décembre 2026, à confirmer.${p.about ? ` Repère approximatif : ${p.about === "rue" ? "la rue" : "le quartier"}.` : ""}` : p.category === "taille" ? "Le repère marque la ville, pas un atelier précis." : p.area ? "Le repère marque la localité, pas un puits précis. Pierres données à titre indicatif ; l'extraction peut y être arrêtée." : "Mine recensée par Wikidata ; elle peut être fermée."} Position : ${p.source || "Wikidata"}. ${p.point[1].toFixed(3)}, ${p.point[0].toFixed(3)}` : `Source : ${p.source || (p.link ? "inventaire national du patrimoine géologique" : "IGN, BD TOPO")}. ${p.point[1].toFixed(5)}, ${p.point[0].toFixed(5)}`));
   openSheet(true); goTo(p.point, gem ? (p.area ? 11.5 : 13.5) : 15);
   if (find) return;
   try {
@@ -540,8 +545,8 @@ $("#search").onsubmit = async e => {
   if (q.length < 3) return;
   results.hidden = false; results.replaceChildren(h("li", {}, h("p", {}, "Recherche…")));
   try {
-    const stone = countStones(state.gems).find(([s]) => plain(s) === plain(q) || plain(s) === plain(q).replace(/s$/, ""));
-    if (stone) { results.hidden = true; $("#q").blur(); state.stone = stone[0]; state.tab = "gems"; closeView(); drawGems(); toggleSheet(true); return seeWorld(); }
+    const stone = countStones(ofTrade("pierre")).find(([s]) => plain(s) === plain(q) || plain(s) === plain(q).replace(/s$/, ""));
+    if (stone) { results.hidden = true; $("#q").blur(); state.trade = "pierre"; state.stone = stone[0]; state.tab = "gems"; closeView(); drawGems(); toggleSheet(true); return seeWorld(); }
     const found = await searchPlace(q);
     results.replaceChildren(...(found.length ? found.map(f => h("li", {}, h("button", { onclick: () => { results.hidden = true; $("#q").value = f.name; $("#q").blur(); closeView(); goTo(f.point, 13.5); scan(f.point); } }, f.name, h("small", {}, f.detail)))) : [h("li", {}, h("p", {}, "Aucun lieu trouvé."))]));
   } catch { results.replaceChildren(h("li", {}, h("p", {}, "La recherche ne répond pas. Réessaie dans un instant."))); }

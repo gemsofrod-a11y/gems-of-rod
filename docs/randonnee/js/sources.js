@@ -6,6 +6,8 @@ import { maybeFrance } from "./scene-data.js";
 const MINE = "Ne pénètre jamais dans une ancienne mine : effondrement, puits et air vicié. À regarder de l'extérieur.";
 export const CATEGORIES = {
   pierre: { label: "Pierres", one: "Pierres à tailler", color: "#8a6508", warning: "Mines et concessions sont souvent privées, gardées ou dangereuses : demande l'accord sur place, et renseigne-toi sur la sécurité du pays et sur ses règles d'export." },
+  taille: { label: "Taille", one: "Centre de taille", color: "#1f6b5c", warning: "Les ateliers sont souvent privés : demande avant d'entrer ou de photographier, et vérifie qu'ils reçoivent du public." },
+  labo: { label: "Laboratoires", one: "Laboratoire de gemmologie", color: "#33508f", warning: "Confirme l'adresse et prends rendez-vous auprès du laboratoire avant de te déplacer ou d'envoyer une pierre." },
   eau: { label: "Cascades", one: "Cascade", color: "#1c74a8", warning: "Rochers glissants. Attention aux crues et aux lâchers d'eau en aval des barrages." },
   grotte: { label: "Grottes", one: "Grotte", color: "#574887", warning: "N'entre pas sans équipement ni accompagnement. Certaines grottes sont fermées pour protéger les chauves-souris." },
   mineral: { label: "Minéraux", one: "Site minéralogique", color: "#a3246b", warning: "Observe sans prélever : la collecte demande l'accord du propriétaire, et elle est interdite sur les sites protégés." },

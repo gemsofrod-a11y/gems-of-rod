@@ -1,0 +1,24 @@
+# Centres de taille : nom affiché | nom cherché dans Wikidata | pays | lat | lon | pierres | note
+# Chaque ligne s'appuie sur une source lue en ligne (GIA, inventaires du patrimoine, presse). Ne rien ajouter sans source.
+Jaipur | Jaipur | Inde | 26.92 | 75.79 | émeraude, rubis, tanzanite, aigue-marine | Grand centre mondial de la taille des pierres de couleur, connu surtout pour l'émeraude.
+Surat | Surat | Inde | 21.17 | 72.83 | diamant | La très grande majorité des diamants du monde y passe pour être taillée.
+Khambhat | Khambhat | Inde | 22.31 | 72.62 | agate | Taille et polissage de l'agate.
+Chanthaburi | Chanthaburi | Thaïlande | 12.61 | 102.10 | saphir, rubis | C'est ici que se fait l'essentiel de la taille thaïlandaise, plus qu'à Bangkok.
+Bangkok | Bangkok | Thaïlande | 13.75 | 100.50 | saphir, rubis | Place mondiale du négoce et du traitement des rubis et saphirs, avec des ateliers de taille.
+Beruwala (China Fort) | Beruwala | Sri Lanka | 6.48 | 79.98 | saphir, chrysobéryl | Marché aux pierres et ateliers de taille, alimentés par tout le Sri Lanka et par l'Afrique.
+Mogok | Mogok | Birmanie | 22.92 | 96.51 | rubis, saphir, spinelle | Taille à domicile, souvent sur des machines à pédale.
+Mandalay | Mandalay | Birmanie | 21.98 | 96.08 | jade jadéite | Marché du jade où l'on scie, taille et polit sur place.
+Peshawar (Namak Mandi) | Peshawar | Pakistan | 34.01 | 71.58 | émeraude, tourmaline, aigue-marine, kunzite | Surtout un marché de pierres brutes, avec quelques ateliers de taille.
+Kofu | Kōfu | Japon | 35.66 | 138.57 | quartz | Taille et sculpture du cristal de roche, savoir-faire reconnu de la préfecture de Yamanashi.
+Sihui | Sihui | Chine | 23.33 | 112.73 | jade jadéite | Grand centre de sculpture et de négoce du jade.
+Canton (Guangzhou) | Guangzhou | Chine | 23.13 | 113.26 | jade jadéite | Centre historique de la sculpture et du commerce du jade.
+Wuzhou | Wuzhou | Chine | 23.48 | 111.28 | pierres de synthèse | Capitale mondiale des pierres de synthèse : ici, on ne taille pas surtout du naturel.
+Idar-Oberstein | Idar-Oberstein | Allemagne | 49.71 | 7.31 | agate, améthyste, tourmaline | Centre historique de l'agate, devenu une place de la taille de précision et des pierres de couleur.
+Anvers | Antwerp | Belgique | 51.22 | 4.40 | diamant | Place mondiale du négoce du diamant. La taille y subsiste, très réduite.
+Turnov | Turnov | Tchéquie | 50.59 | 15.16 | grenat pyrope | Centre de taille du grenat de Bohême.
+Torre del Greco | Torre del Greco | Italie | 40.79 | 14.37 | corail | Centre italien de la sculpture du corail et du camée.
+Ramat Gan | Ramat Gan | Israël | 32.08 | 34.81 | diamant | Bourse du diamant. La taille y a fortement diminué.
+Teófilo Otoni | Teófilo Otoni | Brésil | -17.86 | -41.51 | aigue-marine, topaze, tourmaline, chrysobéryl | Grand centre brésilien de taille des pierres de couleur, en recul depuis les années 1990.
+Septmoncel | Septmoncel | France | 46.37 | 5.91 | saphir, rubis, grenat | Village de lapidaires du Haut-Jura, longtemps taillant à domicile pierres fines et pierres de synthèse.
+Saint-Claude | Saint-Claude | France | 46.39 | 5.86 | diamant | Ancien district industriel de la taille du diamant.
+Royat | Royat | France | 45.77 | 3.05 | améthyste, agate, opale | Taillerie fondée en 1899 sur la Tiretaine, qui travaillait notamment l'améthyste d'Auvergne.

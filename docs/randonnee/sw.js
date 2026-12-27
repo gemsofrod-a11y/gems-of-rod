@@ -1,6 +1,6 @@
 // Hors ligne : l'application, les cartes déjà vues et les parcours gardés.
-const APP = "sentiers-app-v6", SEEN = "sentiers-vus", KEPT = "sentiers-gardes", SCENES = "sentiers-paysages", MAX = 1500;
-const FILES = ["./", "app.css", "icon.svg", "manifest.webmanifest", "js/app.js", "js/geo.js", "js/icons.js", "js/sources.js", "js/planet.js", "data/pierres.json", "js/store.js", "js/terrain.js", "js/scene-data.js", "js/world.js", "js/mvt.js", "js/immersion.js", "vendor/three/three.min.js",
+const APP = "sentiers-app-v7", SEEN = "sentiers-vus", KEPT = "sentiers-gardes", SCENES = "sentiers-paysages", MAX = 1500;
+const FILES = ["./", "app.css", "icon.svg", "manifest.webmanifest", "js/app.js", "js/geo.js", "js/icons.js", "js/sources.js", "js/planet.js", "data/pierres.json", "data/metiers.json", "js/store.js", "js/terrain.js", "js/scene-data.js", "js/world.js", "js/mvt.js", "js/immersion.js", "vendor/three/three.min.js",
   "vendor/maplibre-gl.css", "vendor/maplibre-gl.mjs", "vendor/maplibre-gl-worker.mjs",
   "fonts/barlow-latin-400-normal.woff2", "fonts/barlow-latin-600-normal.woff2", "fonts/barlow-condensed-latin-600-normal.woff2"];
 self.addEventListener("install", e => e.waitUntil(caches.open(APP).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));

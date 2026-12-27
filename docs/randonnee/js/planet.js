@@ -101,8 +101,9 @@ export const worldSearch = async text => toWorldResults(await sparql(`SELECT ?i 
   ?i wdt:P625 ?p; wikibase:sitelinks ?s. SERVICE wikibase:label { bd:serviceParam wikibase:language "${LANGS}". } } GROUP BY ?i ?iLabel ?iDescription`));
 
 export async function loadGems() {
-  return (await get(new URL("../data/pierres.json", import.meta.url).href)).map(g => ({
-    ...g, category: "pierre", kind: `${g.stones[0][0].toUpperCase() + g.stones.join(", ").slice(1)} · ${g.country}`, link: "", source: g.source || "Wikidata", wiki: g.fr ? { lang: "fr", title: g.fr } : g.en ? { lang: "en", title: g.en } : null
+  const [mined, trades] = await Promise.all(["pierres", "metiers"].map(f => get(new URL(`../data/${f}.json`, import.meta.url).href)));
+  return [...mined, ...trades].map(g => ({
+    ...g, category: g.category || "pierre", kind: `${g.stones.length ? g.stones[0][0].toUpperCase() + g.stones.join(", ").slice(1) : "Laboratoire"} · ${g.country}`, link: "", source: g.source || "Wikidata", wiki: g.fr ? { lang: "fr", title: g.fr } : g.en ? { lang: "en", title: g.en } : null
   }));
 }
 /** « grenat démantoïde » se range avec le grenat : on filtre par famille. */
