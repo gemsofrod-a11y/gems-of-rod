@@ -1,8 +1,11 @@
-// Données ouvertes, gratuites et sans clé : IGN (BD TOPO, recherche), inventaire géologique (INPG), Wikipédia.
-import { bboxAround, chain, distance, totalLength } from "./geo.js";
+// Données ouvertes, gratuites et sans clé. En France : IGN (BD TOPO, recherche) et inventaire géologique (INPG). Ailleurs : planet.js.
+import { bboxAround, chain, distance, plain, totalLength } from "./geo.js";
+import { worldHikeLines, worldHikes, worldPlaces, worldSearch } from "./planet.js";
+import { maybeFrance } from "./scene-data.js";
 
 const MINE = "Ne pénètre jamais dans une ancienne mine : effondrement, puits et air vicié. À regarder de l'extérieur.";
 export const CATEGORIES = {
+  pierre: { label: "Pierres", one: "Pierres à tailler", color: "#8a6508", warning: "Mines et concessions sont souvent privées, gardées ou dangereuses : demande l'accord sur place, et renseigne-toi sur la sécurité du pays et sur ses règles d'export." },
   eau: { label: "Cascades", one: "Cascade", color: "#1c74a8", warning: "Rochers glissants. Attention aux crues et aux lâchers d'eau en aval des barrages." },
   grotte: { label: "Grottes", one: "Grotte", color: "#574887", warning: "N'entre pas sans équipement ni accompagnement. Certaines grottes sont fermées pour protéger les chauves-souris." },
   mineral: { label: "Minéraux", one: "Site minéralogique", color: "#a3246b", warning: "Observe sans prélever : la collecte demande l'accord du propriétaire, et elle est interdite sur les sites protégés." },
@@ -71,7 +74,7 @@ const LAYERS = {
 // Toujours la même grille de coordonnées : deux recherches voisines donnent la même adresse, donc la même réponse hors ligne.
 const box = (center, radius) => bboxAround(center.map(v => Math.round(v * 100) / 100), radius).map(v => v.toFixed(4)).join(",");
 
-export async function findPlaces(center, radius) {
+async function francePlaces(center, radius) {
   const b = box(center, radius);
   const answers = await Promise.allSettled([
     ...Object.entries(LAYERS).map(([layer, filter]) => wfs({
@@ -96,7 +99,7 @@ export function toHikes(features) {
 
 const HIKE = "nature='Itinéraire de randonnée pédestre'";
 /** Les grands itinéraires (GR…) pèsent plusieurs mégaoctets : leur tracé n'est chargé qu'à l'ouverture. */
-export async function findHikes(center, radius) {
+async function franceHikes(center, radius) {
   const area = `BBOX(geometrie,${box(center, radius)}) AND ${HIKE} AND geomLength(geometrie)`;
   const [near, long] = await Promise.all([
     wfs({ TYPENAMES: "BDTOPO_V3:itineraire_autre", CQL_FILTER: `${area}<0.5`, PROPERTYNAME: "cleabs,toponyme,nature_detaillee,geometrie" }),
@@ -104,7 +107,23 @@ export async function findHikes(center, radius) {
   ]);
   return toHikes([...near, ...long.map(f => ({ ...f, geometry: null }))]);
 }
+/** Hors de France, ou de l'autre côté de la frontière, l'IGN ne connaît rien : les sources mondiales prennent le relais. */
+export async function findPlaces(center, radius) {
+  if (!maybeFrance(center)) return { ...await worldPlaces(center), partial: false };
+  const [home] = await Promise.allSettled([francePlaces(center, radius)]), found = home.value?.places || [];
+  if (found.length >= 5) return { ...home.value, radius };
+  const [world] = await Promise.allSettled([worldPlaces(center, !found.length)]);
+  if (home.status === "rejected" && !world.value?.places.length) throw home.reason;
+  return { places: mergePlaces(found, world.value?.places || []), radius: found.length ? radius : world.value?.radius || radius, partial: home.status === "rejected" || home.value.partial || world.status === "rejected" };
+}
+export const mergePlaces = (first, second) => [...first, ...second.filter(w => !first.some(f => f.category === w.category && distance(f.point, w.point) < (sameName(f.name, w.name) ? 2000 : 150)))];
+export async function findHikes(center, radius) {
+  if (!maybeFrance(center)) return worldHikes(center, radius);
+  const hikes = await franceHikes(center, radius);
+  return hikes.length ? hikes : worldHikes(center, radius);
+}
 export async function hikeLines(id) {
+  if (id.startsWith("osm-")) return worldHikeLines(id);
   const [h] = toHikes(await wfs({ TYPENAMES: "BDTOPO_V3:itineraire_autre", CQL_FILTER: `cleabs='${id.replace(/[^\w]/g, "")}'`, PROPERTYNAME: "cleabs,toponyme,nature_detaillee,geometrie" }));
   if (!h?.lines?.length) throw new Error("Tracé introuvable.");
   return h.lines;
@@ -124,19 +143,35 @@ export function toResults(features) {
   return all.filter((a, i) => !(a.commune && all.some(b => b !== a && b.town && b.name === a.name && b.code === a.code))
     && !all.some((b, k) => k < i && b.name === a.name && b.code === a.code && distance(a.point, b.point) < 1000)).slice(0, 7);
 }
-export const searchPlace = async text => toResults((await get("https://data.geopf.fr/geocodage/search", { q: text, index: "poi,address", limit: 12 })).features);
+const searchFrance = async text => toResults((await get("https://data.geopf.fr/geocodage/search", { q: text, index: "poi,address", limit: 12 })).features);
 
-const plain = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+/** D'abord les lieux très connus qui portent ce nom, puis les réponses exactes de l'IGN, puis le reste du monde. */
+export function rankResults(text, france, world) {
+  const exact = r => plain(r.name) === plain(text), near = (a, b) => distance(a.point, b.point) < 15000 && plain(a.name) === plain(b.name);
+  const ranked = [...world.filter(r => exact(r) && r.known >= 40), ...france.filter(exact), ...world.filter(r => !(exact(r) && r.known >= 40)), ...france.filter(r => !exact(r))];
+  return ranked.filter((r, i) => !ranked.slice(0, i).some(o => near(o, r))).slice(0, 8);
+}
+export async function searchPlace(text) {
+  const [france, world] = await Promise.allSettled([searchFrance(text), worldSearch(text)]);
+  if (france.status === "rejected" && world.status === "rejected") throw world.reason;
+  return rankResults(text, france.value || [], world.value || []);
+}
+
 export const sameName = (a, b) => { const x = plain(a); return x.length > 3 && x === plain(b.replace(/\s*\(.*\)$/, "")); };
 
-/** Texte et photo Wikipédia, seulement si un article porte exactement le nom du lieu à moins de 2 km. */
+/** Texte et photo Wikipédia : l'article relié au lieu, sinon celui qui porte exactement son nom à moins de 2 km. */
 export async function wikipedia(place) {
-  if (!place.name) return null;
-  const url = "https://fr.wikipedia.org/w/api.php", base = { format: "json", formatversion: 2, origin: "*", action: "query" };
-  const near = await get(url, { ...base, list: "geosearch", gscoord: `${place.point[1].toFixed(4)}|${place.point[0].toFixed(4)}`, gsradius: 2000, gslimit: 50 });
-  const hit = near.query?.geosearch?.find(g => sameName(place.name, g.title));
-  if (!hit) return null;
-  const j = await get(url, { ...base, prop: "extracts|pageimages|info", inprop: "url", exintro: 1, explaintext: 1, exsentences: 4, piprop: "thumbnail", pithumbsize: 800, pageids: hit.pageid });
+  if (!place.name || (place.source && !place.wiki)) return null;
+  const lang = place.wiki?.lang === "en" ? "en" : "fr";
+  const url = `https://${lang}.wikipedia.org/w/api.php`, base = { format: "json", formatversion: 2, origin: "*", action: "query" };
+  let which = { titles: place.wiki?.title, redirects: 1 };
+  if (!place.wiki) {
+    const near = await get(url, { ...base, list: "geosearch", gscoord: `${place.point[1].toFixed(4)}|${place.point[0].toFixed(4)}`, gsradius: 2000, gslimit: 50 });
+    const hit = near.query?.geosearch?.find(g => sameName(place.name, g.title));
+    if (!hit) return null;
+    which = { pageids: hit.pageid };
+  }
+  const j = await get(url, { ...base, prop: "extracts|pageimages|info", inprop: "url", exintro: 1, explaintext: 1, exsentences: 4, piprop: "thumbnail", pithumbsize: 800, ...which });
   const p = j.query?.pages?.[0];
-  return p ? { title: p.title, text: (p.extract || "").trim(), image: p.thumbnail?.source || "", url: p.fullurl } : null;
+  return p && !p.missing ? { title: p.title, text: (p.extract || "").trim(), image: p.thumbnail?.source || "", url: p.fullurl, lang } : null;
 }

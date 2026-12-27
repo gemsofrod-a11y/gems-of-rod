@@ -17,7 +17,7 @@
 <header class="top">
   <form id="search" role="search">
     <label class="sr" for="q">Chercher un lieu</label>
-    <input id="q" type="search" placeholder="Commune, sommet, lac…" autocomplete="off" enterkeyhint="search">
+    <input id="q" type="search" placeholder="Ville, sommet, pierre…" autocomplete="off" enterkeyhint="search">
     <button aria-label="Chercher"></button>
   </form>
   <ul id="results" hidden></ul>
@@ -46,6 +46,7 @@
   <nav id="tabs" role="tablist">
     <button role="tab" data-tab="places">Insolites</button>
     <button role="tab" data-tab="hikes">Randonnées</button>
+    <button role="tab" data-tab="gems">Pierres</button>
     <button role="tab" data-tab="notes">Carnet</button>
   </nav>
   <div id="panel" tabindex="-1"></div>
@@ -53,7 +54,7 @@
 <dialog id="welcome">
   <img src="icon.svg" alt="" width="64" height="64">
   <h1>Sentiers insolites</h1>
-  <p>Cascades, grottes, anciennes mines, mégalithes et sites géologiques de France, sur une carte en relief.</p>
+  <p>Cascades, grottes, mines et sites géologiques du monde entier, avec les zones où l'on extrait les pierres, sur une carte en relief.</p>
   <button class="main" data-go="me">Voir autour de moi</button>
   <button class="link" data-go="demo">Commencer par les gorges de l'Ardèche</button>
 </dialog>

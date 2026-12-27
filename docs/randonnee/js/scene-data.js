@@ -196,5 +196,5 @@ export async function loadScene(center, { cells, photo, trees: maxTrees }, signa
     const share = Math.abs(center[1]) < 24 && alt < 2500 ? 0.02 : a < 128 || (r && green) ? (alt > 1300 ? 0.85 : alt > 800 ? 0.45 : 0.12) : r ? 0.96 : b ? 0.03 : 0.5;
     t.conifer = t.h > 3 && noise(t.x * 7.3 + t.z) < share;
   }
-  return { frame: f, center, cells, heightAt, slopeAt, coarse, credit, world, rock, tallAt: crowns ? sampler(crowns, cn, HALF) : () => 0, image, farAt: farGround && sampler(farGround, 256, FAR / 2), farImage, homes, water, trees, blocked: (x, z) => built.at(x, z)[3] > 0 || water.at(x, z)[3] > 0 };
+  return { frame: f, center, cells, heightAt, slopeAt, coarse, credit: world && coarse && trees.length < 300 ? credit.replace("Arbres estimés", "Paysage peu détaillé ici") : credit, world, rock, tallAt: crowns ? sampler(crowns, cn, HALF) : () => 0, image, farAt: farGround && sampler(farGround, 256, FAR / 2), farImage, homes, water, trees, blocked: (x, z) => built.at(x, z)[3] > 0 || water.at(x, z)[3] > 0 };
 }

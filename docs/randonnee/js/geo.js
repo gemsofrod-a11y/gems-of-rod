@@ -134,3 +134,5 @@ export function formatHours(h) {
   const min = Math.round(h * 12) * 5;
   return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? " " + String(min % 60).padStart(2, "0") : ""}`;
 }
+/** Texte réduit à ses lettres et chiffres, pour comparer deux noms. */
+export const plain = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();

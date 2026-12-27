@@ -1,6 +1,7 @@
 import * as maplibregl from "../vendor/maplibre-gl.mjs";
-import { bearing, distance, formatDistance, formatHours, parseGpx, resample, tilesAlong, totalLength } from "./geo.js";
+import { bearing, distance, formatDistance, formatHours, parseGpx, plain, resample, tilesAlong, totalLength } from "./geo.js";
 import { CATEGORIES, findHikes, findPlaces, hikeLines, searchPlace, wikipedia } from "./sources.js";
+import { FERRATA, countStones, family, loadGems } from "./planet.js";
 import { GLYPHS, icon, pin } from "./icons.js";
 import { DEM, clearView, profileOf } from "./terrain.js";
 import { IGN_AREAS, SIZE } from "./scene-data.js";
@@ -28,7 +29,7 @@ function toast(text) {
 
 const RADIUS = 8000, EXAGGERATION = 1.15;
 const DEMO = { center: [4.4166, 44.3822], zoom: 13.6, pitch: 66, bearing: -30 };
-const state = { tab: "places", places: [], hikes: [], notes: [], hidden: new Set(), length: "all", scanned: null, loading: true, failed: false, me: null, view: null, base: "photo", relief: true };
+const state = { tab: "places", gems: [], stone: "", radius: RADIUS, places: [], hikes: [], notes: [], hidden: new Set(), length: "all", scanned: null, loading: true, failed: false, me: null, view: null, base: "photo", relief: true };
 
 /* ---------- Carte ---------- */
 const wmts = (layer, format) => `https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&STYLE=normal&TILEMATRIXSET=PM&LAYER=${layer}&FORMAT=${format}&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}`;
@@ -41,7 +42,7 @@ let start = DEMO, firstVisit = true;
 try { const v = JSON.parse(localStorage.getItem("sentiers-vue")); if (v?.center) { start = v; firstVisit = false; } } catch { /* première visite */ }
 
 const map = new maplibregl.Map({
-  container: "map", ...start, maxPitch: 80, minZoom: 2, maxZoom: 18, attributionControl: false,
+  container: "map", ...start, maxPitch: 80, minZoom: 0.5, maxZoom: 18, attributionControl: false,
   style: {
     version: 8,
     sources: {
@@ -51,7 +52,8 @@ const map = new maplibregl.Map({
       plan: { type: "raster", tiles: [PLAN], tileSize: 256, maxzoom: 18, attribution: IGN },
       dem: dem(), shade: dem(),
       bdtopo: { type: "vector", tiles: ["https://data.geopf.fr/tms/1.0.0/BDTOPO/{z}/{x}/{y}.pbf"], minzoom: 15, maxzoom: 16, attribution: IGN },
-      hikes: { type: "geojson", data: empty() }, route: { type: "geojson", data: empty() }, places: { type: "geojson", data: empty() }
+      hikes: { type: "geojson", data: empty() }, route: { type: "geojson", data: empty() }, places: { type: "geojson", data: empty() },
+      gems: { type: "geojson", data: empty(), attribution: '<a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a>' }
     },
     layers: [
       { id: "fond", type: "background", paint: { "background-color": "#cfd8cc" } },
@@ -64,7 +66,9 @@ const map = new maplibregl.Map({
       { id: "route-edge", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#fff", "line-width": 9 } },
       { id: "route", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#c42f26", "line-width": 5 } },
       { id: "bati", type: "fill-extrusion", source: "bdtopo", "source-layer": "batiment", minzoom: 15, paint: { "fill-extrusion-color": "#e6dccb", "fill-extrusion-height": ["coalesce", ["get", "hauteur"], 4], "fill-extrusion-opacity": 0.92 } },
-      { id: "places", type: "symbol", source: "places", layout: { "icon-image": ["get", "icon"], "icon-size": ["interpolate", ["linear"], ["zoom"], 9, 0.7, 14, 1], "icon-padding": 0, "symbol-sort-key": ["get", "order"] } }
+      { id: "gems-dot", type: "circle", source: "gems", paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, 3.5, 6, 6], "circle-color": CATEGORIES.pierre.color, "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 } },
+      { id: "gems", type: "symbol", source: "gems", minzoom: 3, layout: { "icon-image": "pierre", "icon-size": ["interpolate", ["linear"], ["zoom"], 3, 0.7, 10, 1], "icon-padding": 0 } },
+      { id: "places", type: "symbol", source: "places", minzoom: 7, layout: { "icon-image": ["get", "icon"], "icon-size": ["interpolate", ["linear"], ["zoom"], 9, 0.7, 14, 1], "icon-padding": 0, "symbol-sort-key": ["get", "order"] } }
     ],
     terrain: { source: "dem", exaggeration: EXAGGERATION },
     sky: { "sky-color": "#6fa3cf", "horizon-color": "#dfeaf0", "fog-color": "#dfe8ea", "sky-horizon-blend": 0.6, "horizon-fog-blend": 0.7, "fog-ground-blend": 0.85 }
@@ -128,11 +132,16 @@ async function drawPlaces() {
     features: [...mine, ...visiblePlaces().map(p => ({ ...p, icon: p.category, order: p.name ? 1 : 2 }))].map(p => ({ type: "Feature", geometry: { type: "Point", coordinates: p.point }, properties: { id: p.id, icon: p.icon, order: p.order } }))
   });
 }
-const lineFeature = x => ({ type: "Feature", geometry: { type: "MultiLineString", coordinates: x.lines }, properties: { id: x.id } });
+const listedGems = () => state.gems.filter(g => !state.stone || g.stones.some(s => family(s) === state.stone));
+async function drawGems() {
+  await ready;
+  map.getSource("gems").setData({ type: "FeatureCollection", features: listedGems().map(g => ({ type: "Feature", geometry: { type: "Point", coordinates: g.point }, properties: { id: g.id } })) });
+}
+const lineFeature = x => ({ type: "Feature", geometry: { type: "MultiLineString", coordinates: x.lines || x.preview }, properties: { id: x.id } });
 async function drawHikes() {
   await ready;
   const show = state.tab === "hikes" && state.view?.type !== "hike";
-  map.getSource("hikes").setData({ type: "FeatureCollection", features: show ? listedHikes().filter(x => x.lines).map(lineFeature) : [] });
+  map.getSource("hikes").setData({ type: "FeatureCollection", features: show ? listedHikes().filter(x => x.lines || x.preview).map(lineFeature) : [] });
 }
 async function drawRoute(lines) {
   state.route = lines;
@@ -145,6 +154,8 @@ map.on("click", e => {
   const at = [[e.point.x - 10, e.point.y - 10], [e.point.x + 10, e.point.y + 10]];
   const p = map.queryRenderedFeatures(at, { layers: ["places"] })[0];
   if (p) { const x = state.places.find(q => q.id === p.properties.id) || state.notes.find(q => q.id === p.properties.id); if (x) openPlace(x); return; }
+  const g = map.queryRenderedFeatures(at, { layers: ["gems", "gems-dot"] })[0], gem = g && state.gems.find(x => x.id === g.properties.id);
+  if (gem) return openPlace(gem);
   const r = map.queryRenderedFeatures(at, { layers: ["hikes-touch"] })[0], hike = r && state.hikes.find(x => x.id === r.properties.id);
   if (hike) openHike(hike);
 });
@@ -153,7 +164,7 @@ map.on("moveend", () => {
   if (document.body.classList.contains("flying")) return;
   const c = here();
   if (!$("#welcome").open) try { localStorage.setItem("sentiers-vue", JSON.stringify({ center: c, zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() })); } catch { /* stockage refusé */ }
-  $("#rescan").hidden = state.loading || !state.scanned || distance(c, state.scanned) < RADIUS * 0.6 || map.getZoom() < 9.5;
+  $("#rescan").hidden = state.loading || !state.scanned || distance(c, state.scanned) < state.radius * 0.6 || map.getZoom() < 9.5;
 });
 
 /* ---------- Recherche des lieux et des randonnées ---------- */
@@ -167,7 +178,7 @@ async function scan(center = here()) {
   const byDistance = (a, b) => distance(center, a.point) - distance(center, b.point);
   state.loading = false;
   state.failed = p.status === "rejected"; state.hikesFailed = r.status === "rejected";
-  if (!state.failed) { state.places = p.value.places.filter(x => distance(center, x.point) <= RADIUS).sort(byDistance); if (p.value.partial) toast("Une source ne répond pas : la liste est incomplète."); }
+  if (!state.failed) { state.radius = p.value.radius; state.places = p.value.places.filter(x => distance(center, x.point) <= state.radius).sort(byDistance); if (p.value.partial) toast("Une source ne répond pas : la liste est incomplète."); }
   if (!state.hikesFailed) state.hikes = r.value;
   drawPlaces(); drawHikes(); drawChips();
   if (!state.view) render();
@@ -213,7 +224,8 @@ const notice = (title, text, ...more) => h("div", { class: "empty" }, h("b", {},
 function render() {
   document.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === state.tab));
   if (state.tab === "notes") return renderNotes();
-  if (state.loading) return show(notice("Recherche en cours…", "Lieux et sentiers dans un rayon de 8 km."));
+  if (state.tab === "gems") return renderGems();
+  if (state.loading) return show(notice("Recherche en cours…", "Lieux et sentiers autour du centre de la carte."));
   state.tab === "places" ? renderPlaces() : renderHikes();
 }
 const retry = () => h("div", { class: "actions" }, h("button", { class: "second", onclick: () => scan() }, "Réessayer"));
@@ -229,20 +241,40 @@ function renderPlaces() {
   if (state.failed) return show(notice("Les lieux n'ont pas pu être chargés.", "Vérifie ta connexion, puis réessaie.", retry()));
   const list = visiblePlaces();
   if (!list.length) return show(notice(state.places.length ? "Tous les types de lieux sont masqués." : "Aucun lieu insolite recensé ici.", state.places.length ? "Réactive-les en haut de la carte." : "Déplace la carte, puis touche « Chercher dans cette zone »."));
-  show(h("p", { class: "count" }, `${list.length} ${list.length > 1 ? "lieux" : "lieu"} dans un rayon de 8 km, ${state.me ? "du plus proche de toi" : "du plus proche du centre"}`),
+  show(h("p", { class: "count" }, `${list.length} ${list.length > 1 ? "lieux" : "lieu"} dans un rayon de ${state.radius / 1000} km, ${state.me ? "du plus proche de toi" : "du plus proche du centre"}`),
     h("ul", { class: "rows" }, (state.me ? [...list].sort((a, b) => distance(state.me, a.point) - distance(state.me, b.point)) : list).map(placeRow)));
 }
 
+function renderGems() {
+  if (!state.gems.length) return show(notice("La carte des pierres n'a pas pu être chargée.", "Vérifie ta connexion, puis réessaie.", h("div", { class: "actions" }, h("button", { class: "second", onclick: fetchGems }, "Réessayer"))));
+  const from = state.me || here(), list = listedGems().map(g => [distance(from, g.point), g]).sort((a, b) => a[0] - b[0]);
+  const pick = h("select", { "aria-label": "Choisir une pierre", onchange: () => { state.stone = pick.value; drawGems(); renderGems(); seeWorld(); } },
+    h("option", { value: "" }, `Toutes les pierres (${state.gems.length})`), countStones(state.gems).map(([s, n]) => h("option", { value: s }, `${s[0].toUpperCase() + s.slice(1)} (${n})`)));
+  pick.value = state.stone;
+  show(h("div", { class: "gems" }, pick, h("button", { class: "second", onclick: () => { openSheet(wide.matches); seeWorld(); } }, "Carte du monde")),
+    h("p", { class: "count" }, `${list.length} ${list.length > 1 ? "lieux d'extraction" : "lieu d'extraction"}, ${state.me ? "du plus proche de toi" : "du plus proche du centre"}`),
+    h("ul", { class: "rows" }, list.map(([d, g]) => h("li", {}, h("button", { class: "row", onclick: () => openPlace(g) }, badge("pierre"), h("span", {}, h("b", {}, g.name), h("small", {}, g.kind)), h("em", {}, formatDistance(d)))))));
+}
+/** Un téléphone montre une moitié du monde : on se place là où il y a le plus de lieux. */
+function seeWorld() {
+  const list = listedGems(), inView = lon => list.filter(g => Math.abs(g.point[0] - lon) < 75).length;
+  const lon = [-90, -60, -30, 0, 20, 40, 60, 80, 100, 120].reduce((a, b) => inView(b) > inView(a) ? b : a);
+  trip++; map.easeTo({ center: [lon, 8], zoom: wide.matches ? 1.4 : 0.8, pitch: 0, bearing: 0, padding: padding(), duration: 0 });
+}
+async function fetchGems() { try { state.gems = await loadGems(); drawGems(); } catch { state.gems = []; } if (state.tab === "gems" && !state.view) render(); }
+
 const LENGTHS = { all: ["Toutes", () => true], short: ["Moins de 5 km", m => m && m < 5000], half: ["5 à 12 km", m => m >= 5000 && m <= 12000], day: ["Plus de 12 km", m => !m || m > 12000] };
-const listedHikes = () => state.hikes.filter(x => LENGTHS[state.length][1](x.meters));
+// Hors de France, la longueur n'est connue qu'à l'ouverture : pas de tri possible.
+const measured = () => state.hikes.some(x => !x.source);
+const listedHikes = () => measured() ? state.hikes.filter(x => LENGTHS[state.length][1](x.meters)) : state.hikes;
 function renderHikes() {
   const add = h("button", { onclick: () => $("#gpx").click() }, "Importer un GPX");
   if (state.hikesFailed) return show(h("div", { class: "seg" }, add), notice("Les sentiers n'ont pas pu être chargés.", "Vérifie ta connexion, puis réessaie.", retry()));
   const list = listedHikes();
-  show(h("div", { class: "seg" }, Object.entries(LENGTHS).map(([k, [label]]) => h("button", { "aria-pressed": String(state.length === k), onclick: () => { state.length = k; drawHikes(); render(); } }, label)), add),
+  show(h("div", { class: "seg" }, measured() && Object.entries(LENGTHS).map(([k, [label]]) => h("button", { "aria-pressed": String(state.length === k), onclick: () => { state.length = k; drawHikes(); render(); } }, label)), add),
     list.length ? h("ul", { class: "rows" }, list.map(x => h("li", {}, h("button", { class: "row", onclick: () => openHike(x) },
-      h("span", { class: "blaze" + (x.meters ? "" : " long") }), h("span", {}, h("b", {}, x.name), h("small", {}, x.meters ? shape(x.lines) : "Grand itinéraire")), h("em", {}, x.meters ? formatDistance(x.meters) : "")))))
-      : notice("Aucun sentier de cette longueur ici.", "Change de longueur ou déplace la carte."));
+      h("span", { class: "blaze" + (x.meters ? "" : " long") }), h("span", {}, h("b", {}, x.name), h("small", {}, x.source ? x.theme : x.meters ? shape(x.lines) : "Grand itinéraire")), h("em", {}, x.meters ? formatDistance(x.meters) : "")))))
+      : measured() ? notice("Aucun sentier de cette longueur ici.", "Change de longueur ou déplace la carte.") : notice("Aucun sentier balisé recensé ici.", "Déplace la carte, puis touche « Chercher dans cette zone »."));
 }
 function shape(lines) {
   if (lines.length > 1) return "Parcours en plusieurs tronçons";
@@ -275,12 +307,12 @@ function star(id, item) {
   };
   return b;
 }
-const head = (title, sub, right) => h("div", { class: "head" }, h("button", { class: "round", "aria-label": "Retour à la liste", onclick: closeView }, icon("back")), h("div", {}, h("h2", {}, title), h("small", {}, sub)), right);
+const head = (title, sub, right) => h("div", { class: "head" }, h("button", { class: "round", "aria-label": "Retour à la liste", onclick: closeView }, icon("back")), h("div", {}, h("h2", {}, title), h("small", {}, sub[0].toUpperCase() + sub.slice(1))), right);
 const directions = p => `https://www.google.com/maps/dir/?api=1&destination=${p[1].toFixed(6)},${p[0].toFixed(6)}`;
 
 async function openPlace(p) {
   state.view = { type: "place", id: p.id }; ring.setLngLat(p.point).addTo(map); drawRoute(null); drawHikes();
-  const find = p.type === "find", cat = CATEGORIES[p.category], extra = h("div");
+  const find = p.type === "find", gem = p.category === "pierre" && !find, cat = CATEGORIES[p.category], extra = h("div");
   const away = state.me ? ` · à ${formatDistance(distance(state.me, p.point))}` : "";
   show(head(placeName(p), (p.name ? p.kind : "Sans nom sur la carte") + away, find ? null : star(p.id, () => ({ ...p, type: "place" }))),
     p.photo && h("img", { class: "photo", src: photoUrl(p), alt: `Photo de ${placeName(p)}` }),
@@ -289,22 +321,23 @@ async function openPlace(p) {
     h("div", { class: "actions" },
       h("button", { class: "main", onclick: () => immerse(p.point, placeName(p)) }, "Vue immersive"),
       h("a", { class: "second", href: directions(p.point), target: "_blank", rel: "noopener" }, "Y aller"),
+      gem && h("button", { class: "second", onclick: () => { state.tab = "places"; closeView(); goTo(p.point, 12); scan(p.point); } }, "Lieux et sentiers autour"),
       p.link && h("a", { class: "second", href: p.link, target: "_blank", rel: "noopener" }, "Fiche géologique officielle"),
       find && h("button", { class: "second", onclick: async () => { if (!confirm(`Supprimer « ${placeName(p)} » et sa photo ?`)) return; await store.remove(p.id); photos.delete(p.id); await refreshNotes(); closeView(); } }, "Supprimer")),
-    h("p", { class: "empty" }, find ? "Ta trouvaille, visible sur ce téléphone seulement." : `Source : ${p.link ? "inventaire national du patrimoine géologique" : "IGN, BD TOPO"}. ${p.point[1].toFixed(5)}, ${p.point[0].toFixed(5)}`));
-  openSheet(true); goTo(p.point);
+    h("p", { class: "empty" }, find ? "Ta trouvaille, visible sur ce téléphone seulement." : gem ? `${p.area ? "Le repère marque la localité, pas un puits précis. Pierres données à titre indicatif." : "Mine recensée par Wikidata ; elle peut être fermée."} Position : Wikidata. ${p.point[1].toFixed(3)}, ${p.point[0].toFixed(3)}` : `Source : ${p.source || (p.link ? "inventaire national du patrimoine géologique" : "IGN, BD TOPO")}. ${p.point[1].toFixed(5)}, ${p.point[0].toFixed(5)}`));
+  openSheet(true); goTo(p.point, gem ? (p.area ? 11.5 : 13.5) : 15);
   if (find) return;
   try {
     const w = await wikipedia(p);
     if (!w || state.view?.id !== p.id) return;
     extra.append(...[w.image && h("img", { class: "photo", src: w.image, alt: w.title, onerror: e => e.target.remove() }),
-      h("p", { class: "text" }, w.text + " ", h("a", { href: w.url, target: "_blank", rel: "noopener" }, "Lire sur Wikipédia"))].filter(Boolean));
+      h("p", { class: "text" }, w.text + " ", h("a", { href: w.url, target: "_blank", rel: "noopener" }, w.lang === "en" ? "Lire sur Wikipédia (en anglais)" : "Lire sur Wikipédia"))].filter(Boolean));
   } catch { /* pas de réseau : la fiche reste utile sans l'article */ }
 }
 
 async function openHike(hike) {
   const view = state.view = { type: "hike", id: hike.id }, mine = () => state.view === view;
-  const right = star(hike.id, () => ({ id: hike.id, type: "hike", name: hike.name, lines: hike.lines, meters: hike.meters, offline: hike.offline }));
+  const right = star(hike.id, () => ({ id: hike.id, type: "hike", name: hike.name, source: hike.source, theme: hike.theme, lines: hike.lines, meters: hike.meters, offline: hike.offline }));
   const body = h("div", {}, h("p", { class: "empty" }, "Chargement du tracé…"));
   right.disabled = !hike.lines; ring.remove();
   show(head(hike.name, hike.theme || "Randonnée pédestre", right), body); openSheet(true); drawHikes();
@@ -319,7 +352,7 @@ async function openHike(hike) {
   const longest = hike.lines.reduce((a, b) => b.length > a.length ? b : a);
   body.replaceChildren(stats, chart,
     h("div", { class: "actions" }, h("button", { class: "main", onclick: () => immerse(longest[0], hike.name, hike.lines) }, "Vue immersive"), h("button", { class: "second", onclick: () => fly(hike) }, "Survoler"), keep, h("a", { class: "second", href: directions(longest[0]), target: "_blank", rel: "noopener" }, "Aller au départ")),
-    h("p", { class: "empty" }, `${shape(hike.lines)}. Durée estimée sans les pauses. ${hike.imported ? "Tracé importé." : "Tracé IGN."} Vérifie la météo et les arrêtés locaux avant de partir.`));
+    h("p", { class: "empty" }, `${shape(hike.lines)}. Durée estimée sans les pauses. ${hike.imported ? "Tracé importé." : hike.source ? "Tracé © OpenStreetMap, par Waymarked Trails." : "Tracé IGN."}${FERRATA.test(hike.name) ? " Passage équipé : matériel de via ferrata obligatoire." : ""} Vérifie la météo et les arrêtés locaux avant de partir.`));
   try {
     const p = await profileOf(hike.lines);
     if (!mine()) return;
@@ -437,7 +470,7 @@ async function keepOffline(hike, button) {
     }));
     if (failed > urls.length * 0.05) throw new Error("incomplet");
     hike.offline = true;
-    await store.save({ id: hike.id, type: "hike", name: hike.name, lines: hike.lines, meters: hike.meters, offline: true });
+    await store.save({ id: hike.id, type: "hike", name: hike.name, source: hike.source, theme: hike.theme, lines: hike.lines, meters: hike.meters, offline: true });
     navigator.storage?.persist?.(); await refreshNotes();
     button.textContent = "Disponible hors ligne"; toast(`Carte gardée avec le fond ${state.base === "plan" ? "plan" : "photo"}, et parcours ajouté au carnet.`);
   } catch { button.textContent = "Reprendre le téléchargement"; button.disabled = false; toast("Téléchargement incomplet. Les morceaux reçus sont gardés."); }
@@ -507,8 +540,10 @@ $("#search").onsubmit = async e => {
   if (q.length < 3) return;
   results.hidden = false; results.replaceChildren(h("li", {}, h("p", {}, "Recherche…")));
   try {
+    const stone = countStones(state.gems).find(([s]) => plain(s) === plain(q) || plain(s) === plain(q).replace(/s$/, ""));
+    if (stone) { results.hidden = true; $("#q").blur(); state.stone = stone[0]; state.tab = "gems"; closeView(); drawGems(); toggleSheet(true); return seeWorld(); }
     const found = await searchPlace(q);
-    results.replaceChildren(...(found.length ? found.map(f => h("li", {}, h("button", { onclick: () => { results.hidden = true; $("#q").value = f.name; $("#q").blur(); closeView(); goTo(f.point, 13.5); scan(f.point); } }, f.name, h("small", {}, f.detail)))) : [h("li", {}, h("p", {}, "Aucun lieu trouvé en France."))]));
+    results.replaceChildren(...(found.length ? found.map(f => h("li", {}, h("button", { onclick: () => { results.hidden = true; $("#q").value = f.name; $("#q").blur(); closeView(); goTo(f.point, 13.5); scan(f.point); } }, f.name, h("small", {}, f.detail)))) : [h("li", {}, h("p", {}, "Aucun lieu trouvé."))]));
   } catch { results.replaceChildren(h("li", {}, h("p", {}, "La recherche ne répond pas. Réessaie dans un instant."))); }
 };
 map.on("movestart", e => { if (e.originalEvent) results.hidden = true; });
@@ -522,5 +557,6 @@ openSheet(wide.matches);
 map.setPadding(padding());
 wide.addEventListener("change", () => { openSheet(sheet.dataset.open === "true"); map.setPadding(padding()); });
 render();
+fetchGems();
 refreshNotes().then(() => { if (!state.view) render(); });
 if (firstVisit) $("#welcome").showModal(); else scan();

@@ -48,3 +48,13 @@ La vue immersive et le fond de carte fonctionnent hors des zones couvertes par l
 - arbres : estimés, répartis dans les bois sur les points sombres de la photo. L'application l'indique à l'écran.
 
 Reste à faire si l'essai est retenu : recherche de lieux, lieux insolites et sentiers hors de France.
+
+## Monde entier et pierres
+
+- En France, rien ne change : IGN et inventaire géologique. Ailleurs, ou quand l'IGN répond moins de cinq lieux, `js/planet.js` prend le relais.
+- Lieux : Wikidata (CC0), 8 km, élargis à 20 km là où il y en a moins de 25. Une ville dense répond trop lentement à 20 km.
+- Sentiers : Waymarked Trails (OpenStreetMap). Aperçu des tronçons proches, tracé entier à l'ouverture. La longueur n'est connue qu'à ce moment : pas de filtre par longueur hors de France. Les via ferrata sont signalées.
+- Recherche : IGN et Wikidata ensemble. Une ville très connue passe avant un hameau français du même nom. Un nom de pierre ouvre l'onglet Pierres.
+- Pierres : `data/pierres.json`, fabriqué par `node tools/randonnee/pierres.mjs` à partir de `tools/randonnee/pierres.txt` et des mines de Wikidata (diamant, émeraude, rubis, saphir). Une zone n'est gardée que si Wikidata connaît ce lieu à moins de 60 km. **Les pierres associées à chaque zone sont une liste établie à la main, à titre indicatif, à relire.** L'application le dit.
+- Sources écartées : inventaire USGS (MRDS) et Photon, injoignables pendant le développement ; Overpass, instable.
+- Limite : sous les tropiques, photo et cartes libres sont souvent trop pauvres pour une belle vue immersive (Muzo). La vue l'indique au lieu d'inventer des arbres.
