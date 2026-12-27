@@ -67,7 +67,8 @@ def tap(words, wait=90, scroll=False, then=None):
             if look(then):
                 print("vu :", then)
                 return
-        print("sans effet :", words)
+        screen(f"sans-effet-{int(time.time())}")
+        print("sans effet :", words, "; à l'écran :", re.findall(r'(?:text|content-desc)="([^"]+)"', ui())[:60])
     raise SystemExit(f"« {words} » n'amène pas « {then} »")
 
 
@@ -120,9 +121,10 @@ def pierres():
     tap("^Pierres", then="213 lieux d'extraction")
     time.sleep(3)
     screen("1-extraction")
-    tap("^Toutes les pierres", then="^Saphir")
-    time.sleep(2)
+    tap("^(?:Toutes les pierres|Choisir une pierre)")
+    time.sleep(4)
     screen("2-choix")
+    print(re.findall(r'(?:text|content-desc)="([^"]+)"', ui())[:60])
     tap("^Saphir \\(", scroll=True, then="^\\d+ lieux d'extraction")
     time.sleep(8)
     screen("3-saphir")

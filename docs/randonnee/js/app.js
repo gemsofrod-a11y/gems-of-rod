@@ -296,7 +296,7 @@ function renderNotes() {
       n.photo ? h("img", { class: "badge", src: photoUrl(n), alt: "" }) : n.type === "hike" ? h("span", { class: "blaze" }) : badge(n.category),
       h("span", {}, h("b", {}, placeName(n)), h("small", {}, n.type === "hike" ? (n.offline ? "Disponible hors ligne" : "Randonnée") : n.kind)), h("em", {}, n.meters ? formatDistance(n.meters) : "")))))
       : notice("Ton carnet est vide.", "Touche l'étoile d'un lieu ou d'une randonnée pour le retrouver ici, même sans réseau."),
-    h("p", { class: "empty" }, "Le carnet reste sur ce téléphone. Il disparaît si tu effaces les données du navigateur."));
+    h("p", { class: "empty" }, "Le carnet reste sur ce téléphone. Il disparaît si tu effaces les données de l'application."));
 }
 
 /* ---------- Fiches ---------- */
