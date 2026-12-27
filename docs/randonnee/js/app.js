@@ -324,7 +324,7 @@ async function openPlace(p) {
       gem && h("button", { class: "second", onclick: () => { state.tab = "places"; closeView(); goTo(p.point, 12); scan(p.point); } }, "Lieux et sentiers autour"),
       p.link && h("a", { class: "second", href: p.link, target: "_blank", rel: "noopener" }, "Fiche géologique officielle"),
       find && h("button", { class: "second", onclick: async () => { if (!confirm(`Supprimer « ${placeName(p)} » et sa photo ?`)) return; await store.remove(p.id); photos.delete(p.id); await refreshNotes(); closeView(); } }, "Supprimer")),
-    h("p", { class: "empty" }, find ? "Ta trouvaille, visible sur ce téléphone seulement." : gem ? `${p.area ? "Le repère marque la localité, pas un puits précis. Pierres données à titre indicatif." : "Mine recensée par Wikidata ; elle peut être fermée."} Position : ${p.source || "Wikidata"}. ${p.point[1].toFixed(3)}, ${p.point[0].toFixed(3)}` : `Source : ${p.source || (p.link ? "inventaire national du patrimoine géologique" : "IGN, BD TOPO")}. ${p.point[1].toFixed(5)}, ${p.point[0].toFixed(5)}`));
+    h("p", { class: "empty" }, find ? "Ta trouvaille, visible sur ce téléphone seulement." : gem ? `${p.area ? "Le repère marque la localité, pas un puits précis. Pierres données à titre indicatif ; l'extraction peut y être arrêtée." : "Mine recensée par Wikidata ; elle peut être fermée."} Position : ${p.source || "Wikidata"}. ${p.point[1].toFixed(3)}, ${p.point[0].toFixed(3)}` : `Source : ${p.source || (p.link ? "inventaire national du patrimoine géologique" : "IGN, BD TOPO")}. ${p.point[1].toFixed(5)}, ${p.point[0].toFixed(5)}`));
   openSheet(true); goTo(p.point, gem ? (p.area ? 11.5 : 13.5) : 15);
   if (find) return;
   try {

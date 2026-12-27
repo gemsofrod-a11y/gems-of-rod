@@ -5,9 +5,9 @@ Mong Hsu | Mong Hsu | Birmanie | 21.9 | 98.3 | rubis
 Hpakant | Hpakant | Birmanie | 25.61 | 96.31 | jade
 Namya | Mindat | Birmanie | 25.6667 | 96.55 | rubis, spinelle
 Ratnapura | Ratnapura | Sri Lanka | 6.68 | 80.40 | saphir, chrysobéryl, spinelle, zircon, grenat, tourmaline
-Elahera | Elahera | Sri Lanka | 7.72 | 80.79 | saphir, spinelle, grenat, chrysobéryl
+Elahera | Elahera | Sri Lanka | 7.72 | 80.79 | saphir, spinelle, grenat, chrysobéryl, zircon, tourmaline
 Meetiyagoda | Mindat | Sri Lanka | 6.1983 | 80.0972 | pierre de lune
-Okkampitiya | Okkampitiya | Sri Lanka | 6.75 | 81.3 | saphir, grenat
+Okkampitiya | Okkampitiya | Sri Lanka | 6.75 | 81.3 | saphir, spinelle, grenat, tourmaline, zircon
 Chanthaburi | Chanthaburi | Thaïlande | 12.61 | 102.10 | saphir, rubis
 Bo Phloi | Bo Phloi | Thaïlande | 14.32 | 99.51 | saphir
 Pailin | Pailin | Cambodge | 12.85 | 102.61 | saphir, rubis, zircon
@@ -26,7 +26,7 @@ Katlang | Katlang | Pakistan | 34.36 | 72.08 | topaze
 Kishtwar (Padar) | Kishtwar district | Inde | 33.27 | 76.15 | saphir
 Panna | Panna | Inde | 24.72 | 80.19 | diamant
 Karur | Karur | Inde | 10.96 | 78.08 | rubis, saphir, aigue-marine, pierre de lune, grenat
-Kalahandi (Orissa) | Kalahandi district | Inde | 19.9 | 83.2 | grenat, chrysobéryl, rubis
+Kalahandi (Orissa) | Kalahandi district | Inde | 19.9 | 83.2 | rubis, grenat
 Khambhat | Khambhat | Inde | 22.31 | 72.62 | agate
 Nichapur | Nishapur | Iran | 36.21 | 58.80 | turquoise
 Khorog (Kuh-i-Lal) | Khorugh | Tadjikistan | 37.49 | 71.55 | spinelle, clinohumite
@@ -47,7 +47,7 @@ Didy | Didy | Madagascar | -18.12 | 48.53 | rubis, saphir
 Mananjary | Mananjary | Madagascar | -21.22 | 48.34 | émeraude
 Antsirabe | Antsirabe | Madagascar | -19.87 | 47.03 | béryl, tourmaline, quartz
 Ambondromifehy | Ambondromifehy | Madagascar | -12.9 | 49.2 | saphir
-Betroka | Betroka | Madagascar | -23.27 | 46.10 | saphir, spinelle, grenat
+Betroka | Betroka | Madagascar | -23.27 | 46.10 | saphir
 Montepuez | Montepuez | Mozambique | -13.13 | 39.00 | rubis
 Mavuco | Mogovolas | Mozambique | -15.7 | 39.2 | tourmaline
 Mpwapwa (Winza) | Mpwapwa | Tanzanie | -6.35 | 36.48 | rubis, saphir
@@ -56,7 +56,7 @@ Vallée de l'Umba | Umba River | Tanzanie | -4.6 | 39.1 | saphir, grenat, rubis
 Mahenge | Mahenge | Tanzanie | -8.68 | 36.71 | spinelle, rubis
 Tunduru | Tunduru | Tanzanie | -11.11 | 37.35 | saphir, chrysobéryl, spinelle, grenat
 Longido | Longido | Tanzanie | -2.73 | 36.69 | rubis
-Songea | Songea | Tanzanie | -10.68 | 35.65 | saphir
+Songea | Songea | Tanzanie | -10.68 | 35.65 | saphir, rubis
 Voi (Taita-Taveta) | Q1552910 | Kenya | -3.38 | 38.57 | grenat tsavorite, rubis
 Garba Tula | Q5521974 | Kenya | 0.53 | 38.52 | saphir
 Kitwe (Kafubu) | Kalulushi | Zambie | -12.84 | 28.09 | émeraude
@@ -99,7 +99,6 @@ Santa Terezinha de Goiás | Santa Terezinha de Goiás | Brésil | -14.44 | -49.7
 Ametista do Sul | Ametista do Sul | Brésil | -27.36 | -53.18 | améthyste
 Pedro II | Pedro II | Brésil | -4.42 | -41.46 | opale
 Diamantina | Diamantina | Brésil | -18.24 | -43.60 | diamant
-Curvelo | Curvelo | Brésil | -18.76 | -44.43 | quartz
 Artigas | Artigas | Uruguay | -30.40 | -56.47 | améthyste, agate
 Anahí (Puerto Suárez) | Puerto Suárez | Bolivie | -18.95 | -57.80 | amétrine
 Capillitas | Andalgalá | Argentine | -27.6 | -66.32 | rhodochrosite
