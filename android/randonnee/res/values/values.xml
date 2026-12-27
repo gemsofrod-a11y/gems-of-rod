@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Sentiers insolites</string>
+    <color name="vert">#14312B</color>
+    <style name="App" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/vert</item>
+        <item name="android:statusBarColor">@color/vert</item>
+        <item name="android:navigationBarColor">@color/vert</item>
+    </style>
+</resources>

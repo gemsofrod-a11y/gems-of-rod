@@ -540,7 +540,7 @@ async function locate() {
     state.me = await position(); meMarker.setLngLat(state.me).addTo(map); goTo(state.me, 13.5);
     if (!state.scanned || distance(state.scanned, state.me) > RADIUS * 0.6) scan(state.me); else if (!state.view) render();
     return true;
-  } catch (e) { toast(e.code === 1 ? "Position refusée. Autorise-la dans les réglages du navigateur, ou cherche une commune." : "Position introuvable. Cherche une commune à la place."); return false; }
+  } catch (e) { toast(e.code === 1 ? "Position refusée. Autorise-la dans les réglages du téléphone, ou cherche une commune." : "Position introuvable. Cherche une commune à la place."); return false; }
   finally { $("#locate").classList.remove("on"); }
 }
 $("#locate").onclick = locate;
@@ -560,6 +560,19 @@ $("#search").onsubmit = async e => {
 };
 map.on("movestart", e => { if (e.originalEvent) results.hidden = true; });
 $("#q").oninput = () => { if (!$("#q").value) results.hidden = true; };
+
+/** Bouton retour d'Android : ferme ce qui est ouvert, du plus haut au plus bas. Faux s'il n'y a rien à fermer. */
+window.sentiersRetour = () => {
+  if ($("#find").open) $("#find").close();
+  else if ($("#welcome").open) return false;
+  else if (!sceneBox.hidden) leaveScene();
+  else if (stopFlight) stopFlight();
+  else if (!results.hidden) results.hidden = true;
+  else if (state.view) closeView();
+  else if (sheet.dataset.open === "true" && !wide.matches) toggleSheet(false);
+  else return false;
+  return true;
+};
 
 /* ---------- Démarrage ---------- */
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
