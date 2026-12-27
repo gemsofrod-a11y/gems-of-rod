@@ -19,6 +19,7 @@ def screen(name):
 
 
 def ui():
+    text("shell", "rm", "-f", "/sdcard/ui.xml")  # sinon, si l'écran bouge encore, on relirait l'ancien
     text("shell", "uiautomator", "dump", "/sdcard/ui.xml")
     return html.unescape(text("shell", "cat", "/sdcard/ui.xml"))
 
@@ -51,9 +52,23 @@ def swipe():
     text("shell", "input", "swipe", "540", "2050", "540", "1650", "500")
 
 
-def tap(words, wait=60, scroll=False):
-    x, y = find(words, wait, scroll)
-    text("shell", "input", "tap", str(x), str(y))
+def tap(words, wait=90, scroll=False, then=None):
+    """Touche `words` une fois immobile ; recommence tant que `then` n'apparaît pas."""
+    for _ in range(4):
+        spot, end = find(words, wait, scroll), time.time() + 60
+        while (again := look(words)) != spot and time.time() < end:
+            spot = again or spot
+        text("shell", "input", "tap", *map(str, spot))
+        time.sleep(2)
+        if not then:
+            return
+        end = time.time() + 30
+        while time.time() < end:
+            if look(then):
+                print("vu :", then)
+                return
+        print("sans effet :", words)
+    raise SystemExit(f"« {words} » n'amène pas « {then} »")
 
 
 def back():
@@ -66,21 +81,20 @@ def start():
 
 
 def ardeche():
-    tap("Commencer par")
-    time.sleep(25)
-    tap("Agrandir ou r")
+    tap("Commencer par", then="^Randonnées")
+    time.sleep(30)
+    tap("Agrandir ou r", then="lieux dans un rayon")
 
 
 def parcours():
     find("Commencer par")
     screen("1-accueil")
-    tap("Commencer par")
+    tap("Commencer par", then="^Randonnées")
     time.sleep(40)
     screen("2-carte")
-    tap("Agrandir ou r")
-    time.sleep(3)
+    tap("Agrandir ou r", then="lieux dans un rayon")
     screen("3-lieux")
-    tap("Grotte de")
+    tap("Grotte de", then="^Y aller")
     time.sleep(12)
     screen("4-fiche")
     tap("Vue immersive")
@@ -103,15 +117,13 @@ def parcours():
 
 def pierres():
     ardeche()
-    tap("^Pierres")
-    find("213 lieux d'extraction")
+    tap("^Pierres", then="213 lieux d'extraction")
     time.sleep(3)
     screen("1-extraction")
-    tap("^Toutes les pierres")
+    tap("^Toutes les pierres", then="^Saphir")
     time.sleep(2)
     screen("2-choix")
-    tap("^Saphir \\(", scroll=True)
-    find("^\\d+ lieux d'extraction")
+    tap("^Saphir \\(", scroll=True, then="^\\d+ lieux d'extraction")
     time.sleep(8)
     screen("3-saphir")
     tap("Carte du monde")
@@ -120,16 +132,13 @@ def pierres():
     if not look("^Laboratoires"):
         tap("Agrandir ou r")
         time.sleep(2)
-    tap("^Taille")
-    find("22 centres de taille")
+    tap("^Taille", then="22 centres de taille")
     time.sleep(6)
     screen("5-taille")
-    tap("^Laboratoires")
-    find("26 laboratoires")
+    tap("^Laboratoires", then="26 laboratoires")
     time.sleep(6)
     screen("6-laboratoires")
-    tap("LFG", scroll=True)
-    find("30 rue de la Victoire")
+    tap("LFG", scroll=True, then="30 rue de la Victoire")
     time.sleep(12)
     screen("7-fiche-laboratoire")
     tap("^Y aller")
@@ -143,11 +152,11 @@ def pierres():
 
 def horsligne():
     ardeche()
-    tap("^Randonnées")
-    tap("^Moins de 5 km", 90)
+    tap("^Randonnées", then="^Moins de 5 km")
+    tap("^Moins de 5 km")
     time.sleep(3)
     screen("1-sentiers")
-    tap("(?:Boucle|Aller simple|Parcours en plusieurs)")
+    tap("(?:Boucle|Aller simple|Parcours en plusieurs)", then="^Survoler")
     tap("Garder hors ligne", 90, scroll=True)
     time.sleep(2)
     screen("2-telechargement")
@@ -169,11 +178,10 @@ def horsligne():
     if not look("^Carnet") or not look("Importer un GPX"):
         tap("Agrandir ou r")
         time.sleep(2)
-    tap("^Carnet")
-    find("Disponible hors ligne")
+    tap("^Carnet", then="Disponible hors ligne")
     screen("5-carnet")
-    tap("Disponible hors ligne")
-    time.sleep(12)
+    tap("Disponible hors ligne", then="^Survoler")
+    time.sleep(10)
     screen("6-sentier")
     back_to = look("Agrandir ou r")
     if back_to:
