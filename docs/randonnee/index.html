@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sentiers insolites : randonnées en relief 3D</title>
+<meta name="description" content="Cascades, grottes, mines, mégalithes et sites géologiques de France sur une carte en relief 3D, avec les sentiers balisés.">
+<meta name="theme-color" content="#14312b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-512.png">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="map" role="application" aria-label="Carte en relief"></div>
+<header class="top">
+  <form id="search" role="search">
+    <label class="sr" for="q">Chercher un lieu</label>
+    <input id="q" type="search" placeholder="Commune, sommet, lac…" autocomplete="off" enterkeyhint="search">
+    <button aria-label="Chercher"></button>
+  </form>
+  <ul id="results" hidden></ul>
+  <div id="chips" role="group" aria-label="Types de lieux affichés"></div>
+</header>
+<button id="rescan" class="pill" hidden>Chercher dans cette zone</button>
+<div class="tools">
+  <button id="relief" aria-pressed="true">3D</button>
+  <button id="layer" aria-label="Changer de fond de carte"></button>
+  <button id="locate" aria-label="Me localiser"></button>
+</div>
+<div id="flight" hidden><span></span><button class="pill">Arrêter le survol</button></div>
+<main id="sheet" data-open="false">
+  <button id="grip" aria-label="Agrandir ou réduire le panneau" aria-expanded="false"></button>
+  <nav id="tabs" role="tablist">
+    <button role="tab" data-tab="places">Insolites</button>
+    <button role="tab" data-tab="hikes">Randonnées</button>
+    <button role="tab" data-tab="notes">Carnet</button>
+  </nav>
+  <div id="panel" tabindex="-1"></div>
+</main>
+<dialog id="welcome">
+  <img src="icon.svg" alt="" width="64" height="64">
+  <h1>Sentiers insolites</h1>
+  <p>Cascades, grottes, anciennes mines, mégalithes et sites géologiques de France, sur une carte en relief.</p>
+  <button class="main" data-go="me">Voir autour de moi</button>
+  <button class="link" data-go="demo">Commencer par les gorges de l'Ardèche</button>
+</dialog>
+<dialog id="find"><form method="dialog"></form></dialog>
+<input id="gpx" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml" hidden>
+<div id="toast" role="status"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
