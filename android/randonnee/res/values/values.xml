@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Sentiers insolites</string>
+    <string name="plantage">La carte s\'est arrêtée deux fois de suite. Mets à jour « Android System WebView » et Chrome dans le Play Store, puis réessaie.</string>
+    <string name="reessayer">Réessayer</string>
+    <string name="fermer">Fermer</string>
     <color name="vert">#14312B</color>
     <style name="App" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/vert</item>

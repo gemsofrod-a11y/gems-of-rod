@@ -2,12 +2,14 @@ package com.gemsofrod.sentiers;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.WindowInsets;
 import android.webkit.GeolocationPermissions;
 import android.webkit.RenderProcessGoneDetail;
@@ -35,6 +37,7 @@ public class MainActivity extends Activity {
         Map.entry("json", "application/json"), Map.entry("webmanifest", "application/manifest+json"), Map.entry("txt", "text/plain"),
         Map.entry("svg", "image/svg+xml"), Map.entry("png", "image/png"), Map.entry("woff2", "font/woff2"));
 
+    private static long lastCrash;
     private WebView web;
     private ValueCallback<Uri[]> chosen;
     private GeolocationPermissions.Callback locating;
@@ -106,7 +109,17 @@ public class MainActivity extends Activity {
             web = null;
             ((FrameLayout) view.getParent()).removeView(view);
             view.destroy();
-            recreate();
+            // Un plantage isolé se répare en rouvrant la page ; répété, il tournerait en boucle : on le dit.
+            long now = SystemClock.elapsedRealtime();
+            boolean again = lastCrash > 0 && now - lastCrash < 300_000;
+            lastCrash = now;
+            if (!again) { recreate(); return true; }
+            new AlertDialog.Builder(MainActivity.this)
+                .setMessage(R.string.plantage)
+                .setPositiveButton(R.string.reessayer, (d, w) -> recreate())
+                .setNegativeButton(R.string.fermer, (d, w) -> finish())
+                .setCancelable(false)
+                .show();
             return true;
         }
     }
@@ -161,6 +174,7 @@ public class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (web == null) { moveTaskToBack(true); return; }
+        if (web == null) return;
         web.evaluateJavascript("!!window.sentiersRetour?.()", closed -> { if (!"true".equals(closed)) moveTaskToBack(true); });
     }
 
