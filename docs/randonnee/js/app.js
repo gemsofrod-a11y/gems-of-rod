@@ -431,11 +431,14 @@ async function openPlace(p) {
   const away = state.me ? ` · à ${formatDistance(distance(state.me, p.point))}` : "";
   show(head(placeName(p), (p.name ? p.kind : "Sans nom sur la carte") + away, find ? null : star(p.id, () => ({ ...p, type: "place" }))),
     p.photo && h("img", { class: "photo", src: photoUrl(p), alt: `Photo de ${placeName(p)}` }),
-    p.note && h("p", { class: "text" }, p.note), pictures, extra,
-    cat?.warning && h("p", { class: "warn" }, cat.warning),
+    p.note && h("p", { class: "text" }, p.note),
+    // Les boutons restent au-dessus de tout ce qui arrive plus tard : une photo ne doit jamais les déplacer sous le doigt.
     h("div", { class: "actions" },
       h("button", { class: "main", onclick: () => immerse(p.point, placeName(p)) }, "Vue immersive"),
-      h("a", { class: "second", href: directions(p), target: "_blank", rel: "noopener" }, "Y aller"),
+      h("a", { class: "second", href: directions(p), target: "_blank", rel: "noopener" }, "Y aller")),
+    pictures, extra,
+    cat?.warning && h("p", { class: "warn" }, cat.warning),
+    h("div", { class: "actions" },
       gem && h("button", { class: "second", onclick: () => { state.tab = "places"; closeView(); goTo(p.point, 12); scan(p.point); } }, "Lieux et sentiers autour"),
       p.site && h("a", { class: "second", href: p.site, target: "_blank", rel: "noopener" }, "Site du laboratoire"),
       p.link && h("a", { class: "second", href: p.link, target: "_blank", rel: "noopener" }, "Fiche géologique officielle"),

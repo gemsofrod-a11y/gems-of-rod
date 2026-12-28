@@ -11,7 +11,7 @@ const WORDS = {
   geologie: "geologie geologique geology rocher rochers rock rocks falaise falaises cliff volcan volcano gorge gorges canyon arche arch roche orgues"
 };
 const COMMON = new Set("les des dit dite aux sur sous saint sainte grand grande petit petite site ancien ancienne point vue table orientation".split(" "));
-const NOT = /\b(?:carte|map|plan|logo|blason|coat of arms|diagram|schema|boite a livres)\b/;
+const NOT = /\b(?:carte|map|plan|logo|blason|coat of arms|diagram|schema|boite a livres|panneaux?|signs?|signpost|pancarte|parking|buvette|restaurant|hotel|billetterie|affiche|poster|timbre)\b/;
 const words = s => plain(s).split(" ").filter(w => w.length > 2 || w === "if");
 const text = html => new DOMParser().parseFromString(html || "", "text/html").body.textContent.replace(/\s+/g, " ").trim();
 

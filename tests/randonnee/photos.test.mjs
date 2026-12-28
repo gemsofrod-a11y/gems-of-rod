@@ -7,7 +7,7 @@ const names = (pages, place) => pickPhotos(pages, { point: [2, 45], ...place }).
 test("ne garde que les photos qui montrent ce type de lieu", () => {
   const near = [page("Boîte à livres.jpg", 45.0001), page("Grande cascade 02.jpg", 45.001), page("Cascade au loin.jpg", 45.006), page("Buvette Gimel-les-Cascades.jpg", 45.0001), page("Carte de la cascade.png", 45), page("Cascade.svg", 45, { mime: "image/svg+xml" })];
   assert.deepEqual(names(near, { category: "eau", name: "" }), ["Grande cascade 02"]);
-  assert.deepEqual(names(near, { category: "grotte", name: "" }), []);
+  assert.deepEqual(names([...near, page("Pont d'Arc - Ancien panneau direction Aven d'Orgnac.jpg", 45.001)], { category: "grotte", name: "" }), []);
 });
 test("le nom du lieu passe avant la distance", () => {
   const near = [page("Une cascade.jpg", 45), page("Gour Bleu en hiver.jpg", 45.003)];
