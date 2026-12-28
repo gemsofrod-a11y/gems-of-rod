@@ -1,5 +1,5 @@
 // Données ouvertes, gratuites et sans clé. En France : IGN (BD TOPO, recherche) et inventaire géologique (INPG). Ailleurs : planet.js.
-import { bboxAround, chain, distance, plain, totalLength } from "./geo.js";
+import { bboxAround, chain, distance, plain, totalLength, within } from "./geo.js";
 import { worldHikeLines, worldHikes, worldPlaces, worldSearch } from "./planet.js";
 import { maybeFrance } from "./scene-data.js";
 
@@ -57,7 +57,7 @@ export function toPlaces(features) {
 }
 
 const get = async (url, params) => {
-  const r = await fetch(url + "?" + new URLSearchParams(params), { signal: AbortSignal.timeout(30000) });
+  const r = await fetch(url + "?" + new URLSearchParams(params), { signal: within(30000) });
   if (!r.ok) throw new Error(`${new URL(url).host} : ${r.status}`);
   return r.json();
 };

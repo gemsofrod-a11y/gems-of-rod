@@ -136,3 +136,5 @@ export function formatHours(h) {
 }
 /** Texte réduit à ses lettres et chiffres, pour comparer deux noms. */
 export const plain = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+/** Délai maximal d'une requête, y compris sur un téléphone dont le moteur web ne connaît pas AbortSignal.timeout. */
+export const within = ms => { if (AbortSignal.timeout) return AbortSignal.timeout(ms); const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; };

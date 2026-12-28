@@ -38,8 +38,10 @@ const IGN = '<a href="https://cartes.gouv.fr" target="_blank" rel="noopener">© 
 const dem = () => ({ type: "raster-dem", tiles: [DEM], encoding: "terrarium", tileSize: 512, maxzoom: 14, attribution: '<a href="https://mapterhorn.com/attribution" target="_blank" rel="noopener">© Mapterhorn</a>' });
 const empty = () => ({ type: "FeatureCollection", features: [] });
 
+// En dessous de ce niveau, la carte montre un pays ou le monde : on ne cherche pas de lieux, et on ne rouvre pas l'application là-dessus.
+const CLOSE = 9.5;
 let start = DEMO, firstVisit = true;
-try { const v = JSON.parse(localStorage.getItem("sentiers-vue")); if (v?.center) { start = v; firstVisit = false; } } catch { /* première visite */ }
+try { const v = JSON.parse(localStorage.getItem("sentiers-vue")); if (v?.center && v.zoom >= CLOSE) { start = v; firstVisit = false; } } catch { /* première visite */ }
 
 const map = new maplibregl.Map({
   container: "map", ...start, maxPitch: 80, minZoom: 0.5, maxZoom: 18, attributionControl: false,
@@ -166,25 +168,49 @@ map.on("contextmenu", e => { if (!document.body.classList.contains("flying")) op
 map.on("moveend", () => {
   if (document.body.classList.contains("flying")) return;
   const c = here();
-  if (!$("#welcome").open) try { localStorage.setItem("sentiers-vue", JSON.stringify({ center: c, zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() })); } catch { /* stockage refusé */ }
-  $("#rescan").hidden = state.loading || !state.scanned || distance(c, state.scanned) < state.radius * 0.6 || map.getZoom() < 9.5;
+  if (!$("#welcome").open && map.getZoom() >= CLOSE) try { localStorage.setItem("sentiers-vue", JSON.stringify({ center: c, zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() })); } catch { /* stockage refusé */ }
+  clearTimeout(arrival); drawHint();
+  // Arrivé dans un autre coin : la recherche part seule, sauf si une fiche ou la carte des pierres est ouverte.
+  if (moved() && map.getZoom() >= 11 && !state.view && state.tab !== "gems" && sceneBox.hidden && navigator.onLine) arrival = setTimeout(() => { if (moved() && !state.view && !map.isMoving()) scan(); }, 900);
 });
+let arrival;
+const moved = () => !state.loading && !!state.scanned && distance(here(), state.scanned) >= state.radius * 0.6;
+const comeBack = () => goTo(state.me || state.scanned || DEMO.center, 13);
+/** Pourquoi il n'y a pas d'icônes à cet endroit, et quoi faire : une carte vide n'est jamais laissée sans explication. */
+function drawHint() {
+  const zoom = map.getZoom(), far = zoom < CLOSE;
+  const [text, act] = state.view || (state.tab === "gems" && far) ? []
+    : zoom < 5 ? ["Revenir aux lieux insolites", comeBack]
+    : far ? ["Zoomer ici pour voir les lieux", () => goTo(here(), 12)]
+    : state.loading ? ["Recherche des lieux…", null]
+    : moved() ? ["Chercher dans cette zone", () => scan()]
+    : state.failed ? ["Lieux non chargés. Réessayer", () => scan()]
+    : !state.places.length ? ["Aucun lieu insolite recensé ici", null]
+    : !visiblePlaces().length ? ["Tout afficher", () => { state.hidden.clear(); drawChips(); drawPlaces(); render(); }] : [];
+  const b = $("#rescan"); b.hidden = !text; b.textContent = text || ""; b.disabled = !act; b.onclick = act;
+}
 
 /* ---------- Recherche des lieux et des randonnées ---------- */
 async function scan(center = here()) {
   const same = state.scanned = center;
   state.loading = true; state.failed = false; state.places = []; state.hikes = [];
-  $("#rescan").hidden = true;
-  if (!state.view) render();
-  const [p, r] = await Promise.allSettled([findPlaces(center, RADIUS), findHikes(center, RADIUS)]);
+  if (state.view) drawHint(); else render();
+  // Les lieux s'affichent dès leur arrivée, sans attendre les sentiers.
+  const hikes = findHikes(center, RADIUS); hikes.catch(() => {});
+  const [p] = await Promise.allSettled([findPlaces(center, RADIUS)]);
   if (state.scanned !== same) return;
   const byDistance = (a, b) => distance(center, a.point) - distance(center, b.point);
   state.loading = false;
-  state.failed = p.status === "rejected"; state.hikesFailed = r.status === "rejected";
+  state.failed = p.status === "rejected"; state.hikesLoading = true;
   if (!state.failed) { state.radius = p.value.radius; state.places = p.value.places.filter(x => distance(center, x.point) <= state.radius).sort(byDistance); if (p.value.partial) toast("Une source ne répond pas : la liste est incomplète."); }
-  if (!state.hikesFailed) state.hikes = r.value;
   drawPlaces(); drawHikes(); drawChips();
-  if (!state.view) render();
+  if (state.view) drawHint(); else render();
+  const [r] = await Promise.allSettled([hikes]);
+  if (state.scanned !== same) return;
+  state.hikesLoading = false; state.hikesFailed = r.status === "rejected";
+  if (!state.hikesFailed) state.hikes = r.value;
+  drawHikes();
+  if (!state.view && state.tab === "hikes") render();
 }
 
 function drawChips() {
@@ -219,16 +245,17 @@ const drop = e => {
 };
 addEventListener("pointerup", drop); addEventListener("pointercancel", drop);
 
-document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { if (dragged) return; state.tab = b.dataset.tab; closeView(); sheet.dataset.open === "true" || toggleSheet(true); });
+document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { if (dragged) return; state.tab = b.dataset.tab; closeView(); if (["places", "hikes"].includes(state.tab) && map.getZoom() < 5) comeBack(); sheet.dataset.open === "true" || toggleSheet(true); });
 function closeView() { state.view = null; ring.remove(); drawRoute(null); drawHikes(); render(); }
 function show(...nodes) { panel.replaceChildren(...nodes.flat().filter(Boolean)); panel.scrollTop = 0; }
 const notice = (title, text, ...more) => h("div", { class: "empty" }, h("b", {}, title), text, ...more);
 
 function render() {
   document.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === state.tab));
+  drawHint();
   if (state.tab === "notes") return renderNotes();
   if (state.tab === "gems") return renderGems();
-  if (state.loading) return show(notice("Recherche en cours…", "Lieux et sentiers autour du centre de la carte."));
+  if (state.loading || (state.tab === "hikes" && state.hikesLoading)) return show(notice("Recherche en cours…", "Lieux et sentiers autour du centre de la carte."));
   state.tab === "places" ? renderPlaces() : renderHikes();
 }
 const retry = () => h("div", { class: "actions" }, h("button", { class: "second", onclick: () => scan() }, "Réessayer"));
@@ -532,7 +559,6 @@ $("#layer").onclick = () => {
   for (const [id, on] of [["world", state.base === "photo"], ...IGN_AREAS.map((_, i) => [`photo${i}`, state.base === "photo"]), ["plan", state.base === "plan"], ["shade", state.base === "plan"]]) map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
   toast(state.base === "plan" ? "Plan IGN" : "Photo aérienne");
 };
-$("#rescan").onclick = () => scan();
 const position = () => new Promise((ok, ko) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => ok([p.coords.longitude, p.coords.latitude]), ko, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 }) : ko(new Error("absent")));
 async function locate() {
   $("#locate").classList.add("on");

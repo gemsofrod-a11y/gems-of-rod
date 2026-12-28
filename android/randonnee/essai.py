@@ -1,4 +1,4 @@
-"""Essaie build/sentiers.apk sur l'Android branché : essai.py parcours, retours, pierres ou horsligne. Captures dans captures/."""
+"""Essaie build/sentiers.apk sur l'Android branché : essai.py parcours, retours, insolites, pierres ou horsligne. Captures dans captures/."""
 import html, os, re, subprocess, sys, time
 
 ADB = os.environ["ANDROID_HOME"] + "/platform-tools/adb"
@@ -172,6 +172,26 @@ def pierres():
     find("30 rue de la Victoire")
 
 
+def insolites():
+    """Les icônes des lieux reviennent après la carte du monde, y compris quand on ferme puis rouvre l'application."""
+    ardeche()
+    tap("^Pierres", then="213 lieux d'extraction")
+    tap("Carte du monde")
+    time.sleep(10)
+    screen("1-monde")
+    tap("^Insolites", then="lieux dans un rayon")
+    time.sleep(15)
+    screen("2-retour-insolites")
+    tap("^Pierres", then="213 lieux d'extraction")
+    tap("Carte du monde")
+    time.sleep(8)
+    text("shell", "am", "force-stop", APP)
+    start()
+    time.sleep(20)
+    find("^Grottes")
+    screen("3-relance")
+
+
 def horsligne():
     ardeche()
     tap("^Randonnées", then="^Moins de 5 km")
@@ -243,4 +263,4 @@ def run(scenario):
         raise SystemExit("l'application a planté")
 
 
-run({"parcours": parcours, "retours": retours, "pierres": pierres, "horsligne": horsligne}[sys.argv[1]])
+run({"parcours": parcours, "retours": retours, "insolites": insolites, "pierres": pierres, "horsligne": horsligne}[sys.argv[1]])

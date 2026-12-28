@@ -1,8 +1,8 @@
 // Hors de France : lieux et recherche par Wikidata, sentiers balisés par Waymarked Trails (OpenStreetMap), zones de pierres du fichier data/pierres.json.
-import { chain, distance, plain, totalLength } from "./geo.js";
+import { chain, distance, plain, totalLength, within } from "./geo.js";
 
 const get = async url => {
-  const r = await fetch(url, { signal: AbortSignal.timeout(30000), headers: { Accept: "application/json" } });
+  const r = await fetch(url, { signal: within(30000), headers: { Accept: "application/json" } });
   if (!r.ok) throw new Error(`${new URL(url, location.href).host} : ${r.status}`);
   return r.json();
 };
