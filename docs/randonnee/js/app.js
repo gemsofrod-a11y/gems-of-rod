@@ -3,6 +3,7 @@ import { bearing, distance, formatDistance, formatHours, parseGpx, plain, resamp
 import { mergePlaces, CATEGORIES, findHikes, findPlaces, hikeLines, searchPlace, wikipedia } from "./sources.js";
 import { FERRATA, countStones, directions, family, loadAtlas, loadGems, nearestByType } from "./planet.js";
 import { GLYPHS, icon, pin } from "./icons.js";
+import { creditOf, linkedPhoto, photosAround, searchPhotos } from "./photos.js";
 import { DEM, clearView, profileOf } from "./terrain.js";
 import { IGN_AREAS, SIZE } from "./scene-data.js";
 import * as store from "./store.js";
@@ -404,13 +405,33 @@ function openSeveral(list) {
   show(head("Plusieurs lieux ici", `${list.length} ${TRADES[state.trade][2]}`), h("ul", { class: "rows" }, list.map(gemRow)));
   openSheet(true);
 }
+/** Les photos libres du lieu, avec leur auteur et leur licence ; rien si aucune ne montre vraiment ce type de lieu. */
+async function showPhotos(p, box) {
+  const mine = () => state.view?.id === p.id, credit = x => [x.by || "Auteur et licence sur Wikimedia Commons", x.licence === "Public domain" ? "domaine public" : x.licence].filter(Boolean).join(" · ");
+  const add = x => {
+    const small = h("small", {}, credit(x));
+    // Service chargé : on redemande une fois, puis on tente l'original, puis on retire la photo.
+    const next = [x.src, x.full].filter(Boolean), drop = e => { const img = e.target, src = next.shift(); if (src) return void setTimeout(() => { if (img.isConnected) img.src = src; }, 3000); img.closest("figure")?.remove(); box.hidden = !box.children.length; };
+    box.append(h("figure", {}, h("a", { href: x.page, target: "_blank", rel: "noopener" }, h("img", { src: x.src, alt: x.title, onerror: drop })), h("figcaption", {}, h("b", {}, x.title), x.away >= 30 && h("span", {}, `Prise à ${formatDistance(x.away)}`), small)));
+    box.hidden = false; box.parentNode.querySelector("div > .photo[src*=wikimedia]")?.remove();
+    return small;
+  };
+  const file = p.file || state.atlas.find(q => q.file && q.category === p.category && q.name === p.name && distance(q.point, p.point) < 300)?.file;
+  const linked = file && linkedPhoto(file, p), small = linked && add(linked);
+  try {
+    const around = (await photosAround(p)).filter(x => decodeURIComponent(x.page) !== (linked && decodeURIComponent(linked.page)));
+    if (mine()) around.forEach(add);
+    const c = linked && mine() && await creditOf(file);
+    if (c) small.textContent = credit(c);
+  } catch { /* service occupé ou pas de réseau : la fiche reste utile */ }
+}
 async function openPlace(p) {
   state.view = { type: "place", id: p.id }; ring.setLngLat(p.point).addTo(map); drawRoute(null); drawHikes();
-  const find = p.type === "find", gem = !!TRADES[p.category] && !find, cat = CATEGORIES[p.category], extra = h("div");
+  const find = p.type === "find", gem = !!TRADES[p.category] && !find, cat = CATEGORIES[p.category], extra = h("div"), pictures = h("div", { class: "photos", hidden: true });
   const away = state.me ? ` · à ${formatDistance(distance(state.me, p.point))}` : "";
   show(head(placeName(p), (p.name ? p.kind : "Sans nom sur la carte") + away, find ? null : star(p.id, () => ({ ...p, type: "place" }))),
     p.photo && h("img", { class: "photo", src: photoUrl(p), alt: `Photo de ${placeName(p)}` }),
-    p.note && h("p", { class: "text" }, p.note), extra,
+    p.note && h("p", { class: "text" }, p.note), pictures, extra,
     cat?.warning && h("p", { class: "warn" }, cat.warning),
     h("div", { class: "actions" },
       h("button", { class: "main", onclick: () => immerse(p.point, placeName(p)) }, "Vue immersive"),
@@ -418,14 +439,16 @@ async function openPlace(p) {
       gem && h("button", { class: "second", onclick: () => { state.tab = "places"; closeView(); goTo(p.point, 12); scan(p.point); } }, "Lieux et sentiers autour"),
       p.site && h("a", { class: "second", href: p.site, target: "_blank", rel: "noopener" }, "Site du laboratoire"),
       p.link && h("a", { class: "second", href: p.link, target: "_blank", rel: "noopener" }, "Fiche géologique officielle"),
+      !find && p.name && p.category !== "labo" && h("a", { class: "second", href: searchPhotos(p), target: "_blank", rel: "noopener" }, "Plus de photos"),
       find && h("button", { class: "second", onclick: async () => { if (!confirm(`Supprimer « ${placeName(p)} » et sa photo ?`)) return; await store.remove(p.id); photos.delete(p.id); await refreshNotes(); closeView(); } }, "Supprimer")),
     h("p", { class: "empty" }, find ? "Ta trouvaille, visible sur ce téléphone seulement." : gem ? `${p.category === "labo" ? `Adresse vérifiée en ligne en décembre 2026.${p.about ? ` Repère approximatif : ${p.about === "rue" ? "la rue" : "le quartier"}, « Y aller » cherche l'adresse exacte.` : ""}` : p.category === "taille" ? "Le repère marque la ville, pas un atelier précis." : p.area ? "Le repère marque la localité, pas un puits précis. Pierres données à titre indicatif ; l'extraction peut y être arrêtée." : "Mine recensée par Wikidata ; elle peut être fermée."} Position : ${p.source || "Wikidata"}. ${p.point[1].toFixed(3)}, ${p.point[0].toFixed(3)}` : `Source : ${p.source || (p.link ? "inventaire national du patrimoine géologique" : "IGN, BD TOPO")}. ${p.point[1].toFixed(5)}, ${p.point[0].toFixed(5)}`));
   openSheet(true); goTo(p.point, gem ? (p.area ? 11.5 : 13.5) : 15);
   if (find) return;
+  if (!["taille", "labo"].includes(p.category)) showPhotos(p, pictures);
   try {
     const w = await wikipedia(p);
     if (!w || state.view?.id !== p.id) return;
-    extra.append(...[w.image && h("img", { class: "photo", src: w.image, alt: w.title, onerror: e => e.target.remove() }),
+    extra.append(...[w.image && pictures.hidden && h("img", { class: "photo", src: w.image, alt: w.title, onerror: e => e.target.remove() }),
       h("p", { class: "text" }, w.text + " ", h("a", { href: w.url, target: "_blank", rel: "noopener" }, w.lang === "en" ? "Lire sur Wikipédia (en anglais)" : "Lire sur Wikipédia"))].filter(Boolean));
   } catch { /* pas de réseau : la fiche reste utile sans l'article */ }
 }

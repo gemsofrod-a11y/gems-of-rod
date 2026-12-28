@@ -1,6 +1,6 @@
 // Hors ligne : l'application, les cartes déjà vues et les parcours gardés.
-const APP = "sentiers-app-v15", SEEN = "sentiers-vus", KEPT = "sentiers-gardes", SCENES = "sentiers-paysages", MAX = 1500;
-const FILES = ["./", "app.css", "icon.svg", "manifest.webmanifest", "js/app.js", "js/geo.js", "js/icons.js", "js/sources.js", "js/planet.js", "data/pierres.json", "data/metiers.json", "data/france.json", "data/monde.json", "js/store.js", "js/terrain.js", "js/scene-data.js", "js/world.js", "js/mvt.js", "js/immersion.js", "vendor/three/three.min.js",
+const APP = "sentiers-app-v16", SEEN = "sentiers-vus", KEPT = "sentiers-gardes", SCENES = "sentiers-paysages", MAX = 1500;
+const FILES = ["./", "app.css", "icon.svg", "manifest.webmanifest", "js/app.js", "js/geo.js", "js/icons.js", "js/sources.js", "js/planet.js", "js/photos.js", "data/pierres.json", "data/metiers.json", "data/france.json", "data/monde.json", "js/store.js", "js/terrain.js", "js/scene-data.js", "js/world.js", "js/mvt.js", "js/immersion.js", "vendor/three/three.min.js",
   "vendor/maplibre-gl.css", "vendor/maplibre-gl.mjs", "vendor/maplibre-gl-worker.mjs",
   "fonts/barlow-latin-400-normal.woff2", "fonts/barlow-latin-600-normal.woff2", "fonts/barlow-condensed-latin-600-normal.woff2"];
 self.addEventListener("install", e => e.waitUntil(caches.open(APP).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
@@ -21,7 +21,7 @@ async function rememberScene(request, response) {
 const saved = async request => await (await caches.open(KEPT)).match(request) || await (await caches.open(SEEN)).match(request);
 const isTile = u => ["tiles.mapterhorn.com", "basemap.nationalmap.gov"].includes(u.host) || (u.host === "tiles.openfreemap.org" && u.pathname.endsWith(".pbf")) || (u.host === "data.geopf.fr" && /^\/(wmts|tms)/.test(u.pathname));
 const isScene = u => u.host === "data.geopf.fr" && u.pathname.startsWith("/wms-r");
-const isData = u => (u.host === "data.geopf.fr" && u.pathname.startsWith("/wfs")) || ["fr.wikipedia.org", "en.wikipedia.org", "query.wikidata.org", "hiking.waymarkedtrails.org", "tiles.openfreemap.org"].includes(u.host);
+const isData = u => (u.host === "data.geopf.fr" && u.pathname.startsWith("/wfs")) || ["fr.wikipedia.org", "en.wikipedia.org", "commons.wikimedia.org", "query.wikidata.org", "hiking.waymarkedtrails.org", "tiles.openfreemap.org"].includes(u.host);
 
 self.addEventListener("fetch", e => {
   const { request } = e, u = new URL(request.url);

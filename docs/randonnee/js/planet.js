@@ -111,9 +111,9 @@ export async function loadGems() {
 /** L'atlas embarqué : tous les lieux de France et ceux du monde qui ont un article, visibles à toutes les échelles, même sans réseau. Construit par tools/randonnee/lieux.mjs. */
 export const toAtlas = groups => Object.entries(groups).flatMap(([key, rows]) => {
   const [category, kind] = key.split("|");
-  return rows.map(([lon, lat, name, more]) => {
+  return rows.map(([lon, lat, name, more, file]) => {
     const wiki = more?.[2] === ":" ? { lang: more.slice(0, 2), title: more.slice(3) } : null;
-    return { id: `${category}-${lon}-${lat}`, category, kind, name, point: [lon, lat], link: more && !wiki ? `https://inpn.mnhn.fr/site/inpg/${more}` : "", ...wiki && { source: "Wikidata", wiki } };
+    return { id: `${category}-${lon}-${lat}`, category, kind, name, point: [lon, lat], link: more && !wiki ? `https://inpn.mnhn.fr/site/inpg/${more}` : "", ...wiki && { source: "Wikidata", wiki }, ...file && { file } };
   });
 });
 export async function loadAtlas() {
