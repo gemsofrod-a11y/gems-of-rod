@@ -250,6 +250,20 @@ def horsligne():
     screen("8-pierres-sans-reseau")
 
 
+def settle(calm=75, limit=300):
+    """Au premier démarrage, les services Google se remplacent eux-mêmes, et Android ferme alors toute application dont le moteur web s'y est raccroché
+    (« depends on provider com.google.android.gms/.fonts.provider.FontsProvider in dying proc »). On attend qu'ils ne changent plus."""
+    pid = lambda: text("shell", "pidof", "com.google.android.gms.persistent").strip()
+    begin = since = time.time()
+    last = pid()
+    while time.time() - begin < limit and (not last or time.time() - since < calm):
+        time.sleep(3)
+        now = pid()
+        if now != last:
+            last, since = now, time.time()
+    print(f"services Google : {'stables' if last and time.time() - since >= calm else 'encore instables'} après {time.time() - begin:.0f} s")
+
+
 def run(scenario):
     end = time.time() + 400
     while text("shell", "getprop", "sys.boot_completed").strip() != "1":
@@ -257,7 +271,7 @@ def run(scenario):
             print(open("captures/emulateur.log").read()[-3000:])
             raise SystemExit("le téléphone simulé n'a pas démarré")
         time.sleep(3)
-    time.sleep(15)
+    settle()
     print(text("install", "-r", "android/randonnee/build/sentiers.apk", limit=200))
     adb("logcat", "-c")
     start()
