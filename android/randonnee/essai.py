@@ -267,10 +267,11 @@ def run(scenario):
         screen("fin")
         log = text("logcat", "-d")
         open("captures/journal.txt", "w").write(log)
+        story(log)
     crash = [l for l in log.splitlines() if "aw_browser_terminator" in l or f"ANR in {APP}" in l]
     # Android nomme le programme fautif juste après « FATAL EXCEPTION ». L'outil de lecture d'écran (uiautomator) peut planter seul : on l'affiche sans accuser l'application.
     for block in re.findall(r"FATAL EXCEPTION.*(?:\n.*AndroidRuntime.*){0,12}", log):
-        ours = f"Process: {APP}" in block or "Process: " not in block and "uiautomator" not in block.lower()
+        ours = f"Process: {APP}" in block or "Process: " not in block and not block.startswith("FATAL EXCEPTION: UiAutomation")
         print("plantage de l'application :" if ours else "plantage d'un autre programme :", block, sep="\n")
         if ours:
             crash.append(block.splitlines()[0])
