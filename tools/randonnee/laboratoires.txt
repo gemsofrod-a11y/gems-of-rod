@@ -1,0 +1,28 @@
+# Laboratoires de gemmologie : nom | adresse affichée | pays | lat | lon vérifiées | site | adresse cherchée si elle diffère | précision (rue, quartier) si le bâtiment exact est inconnu
+# Adresses vérifiées en décembre 2026 sur les sites des laboratoires et sur une carte d'établissements. Position calculée par OpenStreetMap ou l'IGN, à moins de 300 m de la position vérifiée (2,5 km pour un repère approximatif).
+LFG, Laboratoire Français de Gemmologie | 30 rue de la Victoire, 75009 Paris | France | 48.875 | 2.338 | https://laboratoire-francais-gemmologie.fr/
+SSEF, Institut suisse de gemmologie | Aeschengraben 26, 4051 Basel | Suisse | 47.550 | 7.593 | https://www.ssef.ch/
+Gübelin Gem Lab Lucerne | Maihofstrasse 102, 6006 Luzern | Suisse | 47.067 | 8.315 | https://www.gubelingemlab.com/
+GGTL Laboratories Genève | Route des Jeunes 4bis, 1227 Les Acacias | Suisse | 46.189 | 6.127 | https://ggtl-lab.org/
+DSEF German Gem Lab | Prof.-Schlossmacher-Straße 1, 55743 Idar-Oberstein | Allemagne | 49.715 | 7.307 | https://www.dsef.de/
+CISGEM | Via Vittor Pisani 12, 20124 Milano | Italie | 45.482 | 9.201 | https://www.cisgem.com/
+HRD Antwerp | Hoveniersstraat 22, 2018 Antwerpen | Belgique | 51.215 | 4.418 | https://hrdantwerp.com/ | 18-22 Hoveniersstraat, Antwerpen
+IGI Anvers | Schupstraat 1, 2018 Antwerpen | Belgique | 51.215 | 4.419 | https://www.igi.org/
+GIA Carlsbad | 5355 Armada Drive, Carlsbad, CA 92008 | États-Unis | 33.132 | -117.317 | https://www.gia.edu/locations
+GIA New York | 50 West 47th Street, New York, NY 10036 | États-Unis | 40.757 | -73.981 | https://www.gia.edu/locations
+AGL, American Gemological Laboratories | 580 5th Avenue, New York, NY 10036 | États-Unis | 40.757 | -73.979 | https://www.aglgemlab.com/
+CDTEC Gemlab | Calle 12B 6-82, piso 11, Bogotá | Colombie | 4.600 | -74.074 | | Calle 12B 6, La Candelaria, Bogotá | rue
+GIA Bangkok | 944 Rama IV Road, Pathum Wan, Bangkok 10330 | Thaïlande | 13.734 | 100.528 | https://www.gia.edu/locations
+GIT, Gem and Jewelry Institute of Thailand | 140 Silom Road, Bang Rak, Bangkok 10500 | Thaïlande | 13.727 | 100.528 | https://www.git.or.th/
+AIGS | Jewelry Trade Center, 48e étage, 919/539 Silom Road, Bang Rak, Bangkok 10500 | Thaïlande | 13.723 | 100.520 | https://www.aigsthailand.com/ | Jewelry Trade Center, Silom, Bangkok
+Lotus Gemology | Silom 19 Building, Suite 411, 45/1 Silom Soi 19, Bang Rak, Bangkok 10500 | Thaïlande | 13.722 | 100.521 | https://www.lotusgemology.com/ | 45/1 Silom Soi 19, Bang Rak, Bangkok 10500
+Gübelin Gem Lab Bangkok | Silom 19 Building, Unit 211, 45/1 Silom Soi 19, Bang Rak, Bangkok 10500 | Thaïlande | 13.722 | 100.521 | https://www.gubelingemlab.com/ | 45/1 Silom Soi 19, Bang Rak, Bangkok 10500
+GIA Mumbai | Trade Centre, 10e étage, Bandra Kurla Complex, Mumbai 400098 | Inde | 19.073 | 72.871 | https://www.gia.edu/locations | Trade Centre, Bandra Kurla Complex, Mumbai 400098
+GIA Surat | Swastik Universal, 2e et 3e étages, Dumas Road, Piplod, Surat 395007 | Inde | 21.155 | 72.764 | https://www.gia.edu/locations | Piplod Main Road, Surat | quartier
+IIGJ Lab Jaipur (ex-GTL) | R.K. Derewala Tower, KGK Campus, Sitapura Industrial Area, Jaipur 302022 | Inde | 26.787 | 75.839 | https://iigjlab.org/ | Sitapura Industrial Area, Jaipur 302022 | quartier
+GIA Hong Kong | 17 Kai Cheung Road, Kowloon Bay | Hong Kong | 22.326 | 114.207 | https://www.gia.edu/locations
+GIA Tokyo | 4-19-9 Taito, Taito-ku, Tokyo 110-0016 | Japon | 35.706 | 139.776 | https://www.gia.edu/locations
+GIA Dubaï | Uptown Tower, 13e et 14e étages, First Al Khail Street, Dubai (professionnels uniquement, sur rendez-vous) | Émirats arabes unis | 25.061 | 55.141 | https://www.gia.edu/locations | Uptown Tower, First Al Khail Street, Dubai
+GIA Gaborone | GIA Centre, Diamond Technology Park, Plot 67782, Block 8, Gaborone | Botswana | -24.590 | 25.915 | https://www.gia.edu/locations | Diamond Technology Park, Block 8, Gaborone
+GIA Johannesburg | The Paragon, 2e étage, 1 Kramer Road, Bedfordview, Johannesburg 2007 | Afrique du Sud | -26.175 | 28.132 | https://www.gia.edu/locations | 1 Kramer Road, Bedfordview
+GRS Gemresearch Swisslab | Baumschulweg 13, 6045 Meggen (sur rendez-vous) | Suisse | 47.059 | 8.386 | https://www.gemresearch.ch/contact | Baumschulweg 13, 6045 Meggen

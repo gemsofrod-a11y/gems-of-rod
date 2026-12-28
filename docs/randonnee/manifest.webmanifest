@@ -1,0 +1,15 @@
+{
+  "name": "Sentiers insolites",
+  "short_name": "Sentiers",
+  "description": "Randonnées et lieux insolites de France sur une carte en relief 3D.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#14312b",
+  "theme_color": "#14312b",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
