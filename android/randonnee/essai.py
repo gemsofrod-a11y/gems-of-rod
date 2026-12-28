@@ -34,6 +34,12 @@ def look(words):
                 return (x1 + x2) // 2, (y1 + y2) // 2
 
 
+def story(log):
+    """Ce qu'Android dit de la vie de l'application : fermetures, relances, mises à jour en cours."""
+    keep = rf"(?:Kill|Force stop|Start proc|died|Displayed|START u0|finish|moveTask|Config).*{APP}|{APP}.*(?:died|kill|crash)|PACKAGE_(?:REPLACED|ADDED|REMOVED)|installPackage|deletePackage|WebViewUpdate|webview.*(?:relro|chang)|Killing .*(?:gms|webview|depend)|overlay.*chang|aw_browser_term|FATAL EXC|ANR in"
+    print("--- vie de l'application ---", *[l[:260] for l in log.splitlines() if re.search(keep, l)][-40:], "---", sep="\n")
+
+
 def find(words, wait=60, scroll=False):
     end = time.time() + wait
     while time.time() < end:
@@ -47,7 +53,7 @@ def find(words, wait=60, scroll=False):
     page = ui()
     open("captures/ecran.xml", "w").write(page)
     print(text("shell", "dumpsys window | grep mCurrentFocus"), re.findall(r'(?:text|content-desc)="([^"]+)"', page)[:60])
-    print(*[l for l in text("logcat", "-d").splitlines() if re.search("aw_browser_term|FATAL EXC|ANR in|has died|Displayed com.gems", l)][-15:], sep="\n")
+    story(text("logcat", "-d"))
     raise SystemExit(f"« {words} » absent de l'écran")
 
 
