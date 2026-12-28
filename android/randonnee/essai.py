@@ -271,6 +271,17 @@ def settle(calm=75, limit=300):
     print(f"services Google : {'stables' if last and time.time() - since >= calm else 'encore instables'} après {time.time() - begin:.0f} s")
 
 
+def crashes(log):
+    found = [l for l in log.splitlines() if "aw_browser_terminator" in l or f"ANR in {APP}" in l]
+    # Android nomme le programme fautif juste après « FATAL EXCEPTION ». L'outil de lecture d'écran (uiautomator) peut planter seul : on l'affiche sans accuser l'application.
+    for block in re.findall(r"FATAL EXCEPTION.*(?:\n.*AndroidRuntime.*){0,12}", log):
+        ours = f"Process: {APP}" in block or "Process: " not in block and not block.startswith("FATAL EXCEPTION: UiAutomation")
+        print("plantage de l'application :" if ours else "plantage d'un autre programme :", block, sep="\n")
+        if ours:
+            found.append(block.splitlines()[0])
+    return found
+
+
 def run(scenario):
     end = time.time() + 400
     while text("shell", "getprop", "sys.boot_completed").strip() != "1":
@@ -280,25 +291,32 @@ def run(scenario):
         time.sleep(3)
     settle()
     print(text("install", "-r", "android/randonnee/build/sentiers.apk", limit=200))
-    adb("logcat", "-c")
-    start()
-    try:
-        scenario()
-    finally:
+    for turn in range(3):
+        adb("logcat", "-c")
+        start()
+        failure = None
+        try:
+            scenario()
+        except SystemExit as e:
+            failure = e
         screen("fin")
         log = text("logcat", "-d")
-        open("captures/journal.txt", "w").write(log)
+        open(f"captures/journal{turn or ''}.txt", "w").write(log)
         story(log)
-    crash = [l for l in log.splitlines() if "aw_browser_terminator" in l or f"ANR in {APP}" in l]
-    # Android nomme le programme fautif juste après « FATAL EXCEPTION ». L'outil de lecture d'écran (uiautomator) peut planter seul : on l'affiche sans accuser l'application.
-    for block in re.findall(r"FATAL EXCEPTION.*(?:\n.*AndroidRuntime.*){0,12}", log):
-        ours = f"Process: {APP}" in block or "Process: " not in block and not block.startswith("FATAL EXCEPTION: UiAutomation")
-        print("plantage de l'application :" if ours else "plantage d'un autre programme :", block, sep="\n")
-        if ours:
-            crash.append(block.splitlines()[0])
-    print("\n".join(crash) or "aucun plantage")
-    if crash or not text("shell", "pidof", APP).strip():
-        raise SystemExit("l'application a planté")
+        crash = crashes(log)
+        print("\n".join(crash) or "aucun plantage")
+        if crash or not failure and not text("shell", "pidof", APP).strip():
+            raise SystemExit("l'application a planté")
+        if not failure:
+            return
+        # Seul cas où l'on recommence, depuis une application vide : Android l'a fermée parce que les services Google se mettaient à jour (voir settle).
+        if not re.search(rf"Killing \d+:{APP}/.*depends on provider com\.google\.android\.gms/.*in dying proc", log):
+            raise failure
+        print(f"{failure} : fermée par la mise à jour des services Google, tout le scénario est refait")
+        text("shell", "cmd connectivity airplane-mode disable; svc wifi enable; svc data enable")
+        text("shell", "pm", "clear", APP)
+        settle()
+    raise failure
 
 
 run({"parcours": parcours, "retours": retours, "insolites": insolites, "pierres": pierres, "horsligne": horsligne}[sys.argv[1]])
