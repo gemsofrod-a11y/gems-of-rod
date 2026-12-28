@@ -198,8 +198,15 @@ def insolites():
     text("shell", "am", "force-stop", APP)
     start()
     time.sleep(20)
-    find("^Grottes")
+    find("^Grottes [1-9]")
     screen("3-relance")
+    tap("Agrandir ou r")
+    tap("^Grottes")
+    time.sleep(4)
+    screen("4-grottes-eteintes")
+    text("shell", "input", "swipe", "900", "330", "150", "330", "400")
+    find("^(?:Arbres|Vestiges|Gisements)")
+    screen("5-boutons-defiles")
 
 
 def horsligne():

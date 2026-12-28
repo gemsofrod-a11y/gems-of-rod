@@ -31,6 +31,8 @@ const RADIUS = 8000, EXAGGERATION = 1.15;
 const DEMO = { center: [4.4166, 44.3822], zoom: 13.6, pitch: 66, bearing: -30 };
 const state = { tab: "places", gems: [], stone: "", trade: "pierre", radius: RADIUS, places: [], hikes: [], notes: [], hidden: new Set(), length: "all", scanned: null, loading: true, failed: false, me: null, view: null, base: "photo", relief: true };
 
+try { state.hidden = new Set(JSON.parse(localStorage.getItem("sentiers-types")) || []); } catch { /* tout reste affiché */ }
+
 /* ---------- Carte ---------- */
 const wmts = (layer, format) => `https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&STYLE=normal&TILEMATRIXSET=PM&LAYER=${layer}&FORMAT=${format}&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}`;
 const PHOTO = wmts("ORTHOIMAGERY.ORTHOPHOTOS", "image/jpeg"), PLAN = wmts("GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2", "image/png");
@@ -137,9 +139,11 @@ async function drawPlaces() {
 const TRADES = { pierre: ["Extraction", "lieu d'extraction", "lieux d'extraction"], taille: ["Taille", "centre de taille", "centres de taille"], labo: ["Laboratoires", "laboratoire", "laboratoires"] };
 const ofTrade = (k = state.trade) => state.gems.filter(g => g.category === k);
 const listedGems = () => ofTrade().filter(g => !state.stone || g.stones.some(s => family(s) === state.stone));
+/** Dans l'onglet Pierres, la carte suit la liste ; ailleurs, elle suit les boutons du haut. */
+const shownGems = () => state.tab === "gems" ? listedGems() : state.gems.filter(g => !state.hidden.has(g.category));
 async function drawGems() {
   await ready;
-  map.getSource("gems").setData({ type: "FeatureCollection", features: listedGems().map(g => ({ type: "Feature", geometry: { type: "Point", coordinates: g.point }, properties: { id: g.id, icon: g.category, color: CATEGORIES[g.category].color } })) });
+  map.getSource("gems").setData({ type: "FeatureCollection", features: shownGems().map(g => ({ type: "Feature", geometry: { type: "Point", coordinates: g.point }, properties: { id: g.id, icon: g.category, color: CATEGORIES[g.category].color } })) });
 }
 const lineFeature = x => ({ type: "Feature", geometry: { type: "MultiLineString", coordinates: x.lines || x.preview }, properties: { id: x.id } });
 async function drawHikes() {
@@ -189,7 +193,7 @@ function drawHint() {
     : moved() ? ["Chercher dans cette zone", () => scan()]
     : state.failed ? ["Lieux non chargés. Réessayer", () => scan()]
     : !state.places.length ? ["Aucun lieu insolite recensé ici", null]
-    : !visiblePlaces().length ? ["Tout afficher", () => { state.hidden.clear(); drawChips(); drawPlaces(); render(); }] : [];
+    : !visiblePlaces().length ? ["Tout afficher", () => { state.hidden.clear(); drawChips(); drawPlaces(); drawGems(); render(); }] : [];
   const b = $("#rescan"); b.hidden = !text; b.textContent = text || ""; b.disabled = !act; b.onclick = act;
 }
 
@@ -197,6 +201,7 @@ function drawHint() {
 async function scan(center = here()) {
   const same = state.scanned = center;
   state.loading = true; state.failed = false; state.places = []; state.hikes = [];
+  drawChips();
   if (state.view) drawHint(); else render();
   // Les lieux s'affichent dès leur arrivée, sans attendre les sentiers.
   const hikes = findHikes(center, RADIUS); hikes.catch(() => {});
@@ -216,13 +221,22 @@ async function scan(center = here()) {
   if (!state.view && state.tab === "hikes") render();
 }
 
+/** Tous les types, toujours affichés : un appui allume ou éteint ses icônes, et le choix est retenu. */
+const CHIPS = [...Object.keys(CATEGORIES).filter(k => !TRADES[k]), ...Object.keys(TRADES)];
+const CHIP_NAMES = { pierre: "Gisements", taille: "Centres de taille" };
+const chips = new Map(CHIPS.map(k => [k, h("button", { class: "chip", style: `--c:${CATEGORIES[k].color}`, onclick: () => toggleType(k) }, icon(k), h("span", {}, CHIP_NAMES[k] || CATEGORIES[k].label), h("small", {}))]));
+$("#chips").append(...chips.values());
+function toggleType(k) {
+  state.hidden.has(k) ? state.hidden.delete(k) : state.hidden.add(k);
+  drawChips(); TRADES[k] ? drawGems() : drawPlaces();
+  if (!state.view) render();
+}
 function drawChips() {
-  const box = $("#chips"), left = box.scrollLeft, used = Object.keys(CATEGORIES).filter(k => state.places.some(p => p.category === k));
-  box.replaceChildren(...used.map(k => h("button", {
-    class: "chip", style: `--c:${CATEGORIES[k].color}`, "aria-pressed": String(!state.hidden.has(k)),
-    onclick: () => { state.hidden.has(k) ? state.hidden.delete(k) : state.hidden.add(k); drawChips(); drawPlaces(); if (!state.view) render(); }
-  }, icon(k), CATEGORIES[k].label)));
-  box.scrollLeft = left;
+  for (const [k, b] of chips) {
+    b.setAttribute("aria-pressed", String(!state.hidden.has(k)));
+    b.querySelector("small").textContent = TRADES[k] || state.loading || state.failed ? "" : String(state.places.filter(p => p.category === k).length);
+  }
+  try { localStorage.setItem("sentiers-types", JSON.stringify([...state.hidden])); } catch { /* stockage refusé */ }
 }
 
 /* ---------- Panneau ---------- */
@@ -249,12 +263,13 @@ const drop = e => {
 addEventListener("pointerup", drop); addEventListener("pointercancel", drop);
 
 document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { if (dragged) return; state.tab = b.dataset.tab; closeView(); if (["places", "hikes"].includes(state.tab) && map.getZoom() < 5) comeBack(); sheet.dataset.open === "true" || toggleSheet(true); });
-function closeView() { state.view = null; ring.remove(); drawRoute(null); drawHikes(); render(); }
+function closeView() { state.view = null; ring.remove(); drawRoute(null); drawHikes(); drawGems(); render(); }
 function show(...nodes) { panel.replaceChildren(...nodes.flat().filter(Boolean)); panel.scrollTop = 0; }
 const notice = (title, text, ...more) => h("div", { class: "empty" }, h("b", {}, title), text, ...more);
 
 function render() {
   document.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === state.tab));
+  $("#chips").hidden = state.tab === "gems";
   drawHint();
   if (state.tab === "notes") return renderNotes();
   if (state.tab === "gems") return renderGems();
@@ -470,7 +485,7 @@ async function immerse(center, title, route) {
   sceneBox.focus();
   try {
     const { openScene } = await import("./immersion.js");
-    const near = [...state.places, ...state.notes.filter(n => n.type === "find")].filter(p => distance(p.point, center) < SIZE);
+    const near = [...visiblePlaces(), ...state.notes.filter(n => n.type === "find")].filter(p => distance(p.point, center) < SIZE);
     const made = await openScene({
       canvas, center, route, places: near, colorOf: p => CATEGORIES[p.category]?.color || "#14312b", signal: job.signal, progress: v => { bar.value = v; },
       onEdge: v => { $("#scene-next").hidden = !v; }, onPick: p => { info.hidden = false; info.textContent = p.name ? `${p.name} · ${p.kind}` : p.kind; }

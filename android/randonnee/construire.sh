@@ -5,7 +5,7 @@
 # La clé de signature ne va jamais dans le dépôt : sans elle, plus aucune mise à jour possible.
 set -euo pipefail
 cd "$(dirname "$0")"
-VERSION_CODE=5 VERSION_NAME=1.4
+VERSION_CODE=6 VERSION_NAME=1.5
 T="$ANDROID_HOME/build-tools/36.0.0" JAR="$ANDROID_HOME/platforms/android-36/android.jar" B=build
 rm -rf "$B"; mkdir -p "$B/classes" "$B/gen"
 "$T/aapt2" compile --dir res -o "$B/res.zip"
