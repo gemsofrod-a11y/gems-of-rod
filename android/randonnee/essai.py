@@ -174,6 +174,10 @@ def pierres():
 
 def insolites():
     """Les icônes des lieux reviennent après la carte du monde, y compris quand on ferme puis rouvre l'application."""
+    find("Commencer par")
+    time.sleep(5)
+    text("shell", "am", "force-stop", APP)  # fermée sans avoir choisi : l'accueil doit revenir
+    start()
     ardeche()
     tap("^Pierres", then="213 lieux d'extraction")
     tap("Carte du monde")

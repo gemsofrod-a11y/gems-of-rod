@@ -165,10 +165,13 @@ map.on("click", e => {
   if (hike) openHike(hike);
 });
 map.on("contextmenu", e => { if (!document.body.classList.contains("flying")) openFind(e.lngLat.toArray()); });
+/** Retient la vue pour le prochain lancement, une fois l'accueil passé. */
+function keepView() {
+  if (!firstVisit && map.getZoom() >= CLOSE) try { localStorage.setItem("sentiers-vue", JSON.stringify({ center: here(), zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() })); } catch { /* stockage refusé */ }
+}
 map.on("moveend", () => {
   if (document.body.classList.contains("flying")) return;
-  const c = here();
-  if (!$("#welcome").open && map.getZoom() >= CLOSE) try { localStorage.setItem("sentiers-vue", JSON.stringify({ center: c, zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() })); } catch { /* stockage refusé */ }
+  keepView();
   clearTimeout(arrival); drawHint();
   // Arrivé dans un autre coin : la recherche part seule, sauf si une fiche ou la carte des pierres est ouverte.
   if (moved() && map.getZoom() >= 11 && !state.view && state.tab !== "gems" && sceneBox.hidden && navigator.onLine) arrival = setTimeout(() => { if (moved() && !state.view && !map.isMoving()) scan(); }, 900);
@@ -602,8 +605,8 @@ window.sentiersRetour = () => {
 
 /* ---------- Démarrage ---------- */
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
-$("#welcome").querySelectorAll("[data-go]").forEach(b => b.onclick = async () => { $("#welcome").close(); if (b.dataset.go !== "me" || !await locate()) scan(); });
-$("#welcome").oncancel = () => scan();
+$("#welcome").querySelectorAll("[data-go]").forEach(b => b.onclick = async () => { firstVisit = false; keepView(); $("#welcome").close(); if (b.dataset.go !== "me" || !await locate()) scan(); });
+$("#welcome").oncancel = () => { firstVisit = false; keepView(); scan(); };
 openSheet(wide.matches);
 map.setPadding(padding());
 wide.addEventListener("change", () => { openSheet(sheet.dataset.open === "true"); map.setPadding(padding()); });
