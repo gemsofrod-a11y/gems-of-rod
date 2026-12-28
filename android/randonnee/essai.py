@@ -204,8 +204,14 @@ def insolites():
     tap("^Grottes")
     time.sleep(4)
     screen("4-grottes-eteintes")
-    text("shell", "input", "swipe", "900", "330", "150", "330", "400")
-    find("^(?:Arbres|Vestiges|Gisements)")
+    find("^\\d+ lieux dans un rayon")
+    row = str(look("^Cascades")[1])
+    for _ in range(12):  # jusqu'au dernier bouton de la rangée
+        if look("^Laboratoires"):
+            break
+        text("shell", "input", "swipe", "900", row, "250", row, "500")
+        time.sleep(2)
+    find("^Laboratoires", wait=5)
     screen("5-boutons-defiles")
 
 
