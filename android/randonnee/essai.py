@@ -189,6 +189,10 @@ def insolites():
     tap("Carte du monde")
     time.sleep(10)
     screen("1-monde")
+    tap("^Carnet", then="Ajouter une trouvaille")  # la carte reste au monde entier et montre tous les lieux à la fois
+    find("Revenir à ma zone")
+    time.sleep(10)
+    screen("1b-monde-tous-les-lieux")
     tap("^Insolites", then="lieux dans un rayon")
     time.sleep(15)
     screen("2-retour-insolites")

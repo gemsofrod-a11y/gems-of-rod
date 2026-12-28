@@ -14,7 +14,7 @@ const articleOf = r => { const url = r.fr || r.en; return url ? { lang: r.fr ? "
 const LANGS = "fr,en,mul,de,it,es,pt,nl,pl,cs,sv,no";
 
 // Du plus précis au plus général : un lieu qui a plusieurs types prend le premier de la liste.
-const TYPES = {
+export const TYPES = {
   Q34038: ["eau", "Cascade"], Q83471: ["eau", "Geyser"], Q177380: ["eau", "Source chaude"],
   Q35509: ["grotte", "Grotte"], Q188734: ["grotte", "Doline"],
   Q954501: ["geologie", "Arche naturelle"], Q854550: ["geologie", "Cheminée de fée"], Q55818: ["geologie", "Cratère d'impact"], Q8072: ["geologie", "Volcan"],
@@ -107,6 +107,28 @@ export async function loadGems() {
   return [...mined, ...trades].map(g => ({
     ...g, category: g.category || "pierre", kind: `${g.stones.length ? g.stones[0][0].toUpperCase() + g.stones.join(", ").slice(1) : "Laboratoire"} · ${g.country}`, link: "", source: g.source || "Wikidata", wiki: g.fr ? { lang: "fr", title: g.fr } : g.en ? { lang: "en", title: g.en } : null
   }));
+}
+/** L'atlas embarqué : tous les lieux de France et ceux du monde qui ont un article, visibles à toutes les échelles, même sans réseau. Construit par tools/randonnee/lieux.mjs. */
+export const toAtlas = groups => Object.entries(groups).flatMap(([key, rows]) => {
+  const [category, kind] = key.split("|");
+  return rows.map(([lon, lat, name, more]) => {
+    const wiki = more?.[2] === ":" ? { lang: more.slice(0, 2), title: more.slice(3) } : null;
+    return { id: `${category}-${lon}-${lat}`, category, kind, name, point: [lon, lat], link: more && !wiki ? `https://inpn.mnhn.fr/site/inpg/${more}` : "", ...wiki && { source: "Wikidata", wiki } };
+  });
+});
+export async function loadAtlas() {
+  const parts = await Promise.allSettled(["france", "monde"].map(f => get(new URL(`../data/${f}.json`, import.meta.url).href)));
+  return parts.flatMap(p => p.value ? toAtlas(p.value) : []);
+}
+/** Pour chaque type, le lieu le plus proche, au plus à 150 km. */
+export function nearestByType(atlas, from) {
+  const best = new Map();
+  for (const p of atlas) {
+    if (Math.abs(p.point[1] - from[1]) > 1.4) continue;
+    const d = distance(from, p.point);
+    if (d < 150000 && d < (best.get(p.category)?.away ?? Infinity)) best.set(p.category, { away: d, place: p });
+  }
+  return best;
 }
 /** Un laboratoire s'ouvre dans Google Maps par son nom et son adresse, plus sûrs que le repère ; le reste par ses coordonnées. */
 export function directions(p) {

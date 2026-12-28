@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { countStones, directions, family, fromMercator, loadGems, pointOf, routeLines, toMercator, toWorldHikes, toWorldPlaces, toWorldResults } from "../../docs/randonnee/js/planet.js";
+import { countStones, directions, family, fromMercator, loadGems, nearestByType, pointOf, routeLines, toAtlas, toMercator, toWorldHikes, toWorldPlaces, toWorldResults } from "../../docs/randonnee/js/planet.js";
 import { CATEGORIES, mergePlaces, rankResults } from "../../docs/randonnee/js/sources.js";
 import { totalLength } from "../../docs/randonnee/js/geo.js";
 
@@ -77,4 +77,20 @@ test("« Y aller » cherche un laboratoire par son nom et son adresse, un lieu p
   assert.equal(to({ point: [2.5, 45] }), "45.000000,2.500000");
   assert.equal(to({ category: "taille", name: "Ville", point: [2.5, 45] }), "45.000000,2.500000");
   assert.equal(to({ category: "labo", name: "Labo (ex-X)", note: "1 rue A & B, 2e et 3e étages (sur rendez-vous)", country: "France", point: [2.5, 45] }), "Labo, 1 rue A & B, France");
+});
+
+const atlas = async f => toAtlas(JSON.parse(await readFile(new URL(`../../docs/randonnee/data/${f}.json`, import.meta.url))));
+test("l'atlas contient tous les types de lieux, bien placés, en France et dans le monde", async () => {
+  const france = await atlas("france"), world = await atlas("monde"), types = Object.keys(CATEGORIES).filter(k => !["pierre", "taille", "labo"].includes(k));
+  assert.ok(france.length > 60000 && world.length > 20000);
+  for (const k of types) assert.ok(france.some(p => p.category === k), k);
+  for (const p of [...france, ...world]) assert.ok(types.includes(p.category) && p.kind && Math.abs(p.point[0]) <= 180 && Math.abs(p.point[1]) <= 90, JSON.stringify(p));
+  assert.ok(!france.some(p => p.kind === "Crématorium"));
+  assert.ok(france.filter(p => p.category === "eau").length > 7000);
+  assert.ok(world.every(p => p.wiki?.title) && france.filter(p => p.link).every(p => /inpg\/[A-Z0-9]+$/.test(p.link)));
+});
+test("donne la cascade la plus proche quand la zone n'en a pas", async () => {
+  const france = await atlas("france");
+  for (const [where, km] of [[[-0.009, 42.695], 1], [[-1.68, 48.11], 30], [[1.26, 45.83], 30]]) assert.ok(nearestByType(france, where).get("eau").away < km * 1000);
+  assert.equal(nearestByType(france, [-100, 40]).size, 0);
 });

@@ -32,6 +32,7 @@ const MINERAL = /min[ée]rali|min[ée]raux|min[ée]ralog|filon|m[ée]tallif|m[é
 
 export function categorize(p) {
   if (p.nom_site) return MINERAL.test(p.nom_site) ? "mineral" : "geologie";
+  if (p.nature_detaillee === "Crématorium") return null; // l'IGN le range avec les tombeaux
   return NATURES[p.nature_detaillee] || NATURES[p.nature] || null;
 }
 
@@ -66,7 +67,7 @@ const wfs = async params => (await get("https://data.geopf.fr/wfs/ows", {
 })).features;
 
 const list = natures => natures.map(n => `'${n}'`).join(",");
-const LAYERS = {
+export const LAYERS = {
   detail_hydrographique: `nature IN (${list(["Cascade", "Résurgence", "Perte"])})`,
   detail_orographique: `(nature IN (${list(["Grotte", "Gouffre", "Volcan"])}) OR nature_detaillee='Cheminée de fée')`,
   zone_d_activite_ou_d_interet: `(nature IN (${list(["Point de vue", "Mine", "Mégalithe", "Vestige archéologique", "Tombeau", "Habitation troglodytique"])}) OR nature_detaillee IN (${list(["Ancienne carrière", "Borie", "Four à chaux", "Télégraphe Chappe", "Moulin à vent"])}))`,

@@ -1,7 +1,7 @@
 import * as maplibregl from "../vendor/maplibre-gl.mjs";
 import { bearing, distance, formatDistance, formatHours, parseGpx, plain, resample, tilesAlong, totalLength } from "./geo.js";
-import { CATEGORIES, findHikes, findPlaces, hikeLines, searchPlace, wikipedia } from "./sources.js";
-import { FERRATA, countStones, directions, family, loadGems } from "./planet.js";
+import { mergePlaces, CATEGORIES, findHikes, findPlaces, hikeLines, searchPlace, wikipedia } from "./sources.js";
+import { FERRATA, countStones, directions, family, loadAtlas, loadGems, nearestByType } from "./planet.js";
 import { GLYPHS, icon, pin } from "./icons.js";
 import { DEM, clearView, profileOf } from "./terrain.js";
 import { IGN_AREAS, SIZE } from "./scene-data.js";
@@ -29,7 +29,7 @@ function toast(text) {
 
 const RADIUS = 8000, EXAGGERATION = 1.15;
 const DEMO = { center: [4.4166, 44.3822], zoom: 13.6, pitch: 66, bearing: -30 };
-const state = { tab: "places", gems: [], stone: "", trade: "pierre", radius: RADIUS, places: [], hikes: [], notes: [], hidden: new Set(), length: "all", scanned: null, loading: true, failed: false, me: null, view: null, base: "photo", relief: true };
+const state = { tab: "places", gems: [], atlas: [], next: new Map(), stone: "", trade: "pierre", radius: RADIUS, places: [], hikes: [], notes: [], hidden: new Set(), length: "all", scanned: null, loading: true, failed: false, me: null, view: null, base: "photo", relief: true };
 
 try { state.hidden = new Set(JSON.parse(localStorage.getItem("sentiers-types")) || []); } catch { /* tout reste affiché */ }
 
@@ -57,6 +57,7 @@ const map = new maplibregl.Map({
       dem: dem(), shade: dem(),
       bdtopo: { type: "vector", tiles: ["https://data.geopf.fr/tms/1.0.0/BDTOPO/{z}/{x}/{y}.pbf"], minzoom: 15, maxzoom: 16, attribution: IGN },
       hikes: { type: "geojson", data: empty() }, route: { type: "geojson", data: empty() }, places: { type: "geojson", data: empty() },
+      atlas: { type: "geojson", data: empty(), buffer: 32, tolerance: 0, attribution: IGN },
       gems: { type: "geojson", data: empty(), attribution: '<a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a>' }
     },
     layers: [
@@ -72,6 +73,9 @@ const map = new maplibregl.Map({
       { id: "bati", type: "fill-extrusion", source: "bdtopo", "source-layer": "batiment", minzoom: 15, paint: { "fill-extrusion-color": "#e6dccb", "fill-extrusion-height": ["coalesce", ["get", "hauteur"], 4], "fill-extrusion-opacity": 0.92 } },
       { id: "gems-dot", type: "circle", source: "gems", paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, 3.5, 6, 6], "circle-color": ["get", "color"], "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 } },
       { id: "gems", type: "symbol", source: "gems", minzoom: 3, layout: { "icon-image": ["get", "icon"], "icon-size": ["interpolate", ["linear"], ["zoom"], 3, 0.7, 10, 1], "icon-padding": 0 } },
+      // De loin, chaque lieu est un point de la couleur de son type ; de près, les icônes prennent le relais.
+      { id: "atlas-dot", type: "circle", source: "atlas", maxzoom: 11, layout: { visibility: "none" }, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 0, 2, 5, 2.2, 8, 3.4, 11, 5], "circle-color": ["get", "color"], "circle-stroke-color": "#fff", "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 0, 0.5, 5, 0.3, 8, 0.8] } },
+      { id: "atlas", type: "symbol", source: "atlas", minzoom: 8, layout: { visibility: "none", "icon-image": ["get", "icon"], "icon-size": ["interpolate", ["linear"], ["zoom"], 9, 0.7, 14, 1], "icon-padding": 0, "symbol-sort-key": ["get", "order"] } },
       { id: "places", type: "symbol", source: "places", minzoom: 7, layout: { "icon-image": ["get", "icon"], "icon-size": ["interpolate", ["linear"], ["zoom"], 9, 0.7, 14, 1], "icon-padding": 0, "symbol-sort-key": ["get", "order"] } }
     ],
     terrain: { source: "dem", exaggeration: EXAGGERATION },
@@ -142,9 +146,19 @@ const listedGems = () => ofTrade().filter(g => !state.stone || g.stones.some(s =
 /** Dans l'onglet Pierres, la carte suit la liste ; ailleurs, elle suit les boutons du haut. */
 const shownGems = () => state.tab === "gems" ? listedGems() : state.gems.filter(g => !state.hidden.has(g.category));
 async function drawGems() {
+  drawAtlas();
   await ready;
   map.getSource("gems").setData({ type: "FeatureCollection", features: shownGems().map(g => ({ type: "Feature", geometry: { type: "Point", coordinates: g.point }, properties: { id: g.id, icon: g.category, color: CATEGORIES[g.category].color } })) });
 }
+/** Les données ne sont envoyées qu'une fois à la carte ; les boutons ne changent que le filtre. */
+async function drawAtlas() {
+  await ready;
+  const filter = ["!", ["in", ["get", "icon"], ["literal", [...state.hidden]]]];
+  for (const l of ["atlas-dot", "atlas"]) { map.setFilter(l, filter); map.setLayoutProperty(l, "visibility", state.tab === "gems" ? "none" : "visible"); }
+}
+const withAtlas = (places, center, radius) => mergePlaces(places, state.atlas.filter(p => Math.abs(p.point[1] - center[1]) < 0.3 && distance(center, p.point) <= radius)).sort((a, b) => distance(center, a.point) - distance(center, b.point));
+/** Pour les types absents de la zone, le lieu le plus proche au-delà. */
+const farther = () => state.loading || state.failed ? [] : [...state.next].filter(([k]) => !state.places.some(p => p.category === k)).map(([, n]) => n).sort((a, b) => a.away - b.away);
 const lineFeature = x => ({ type: "Feature", geometry: { type: "MultiLineString", coordinates: x.lines || x.preview }, properties: { id: x.id } });
 async function drawHikes() {
   await ready;
@@ -164,6 +178,11 @@ map.on("click", e => {
   if (p) { const x = state.places.find(q => q.id === p.properties.id) || state.notes.find(q => q.id === p.properties.id); if (x) openPlace(x); return; }
   const ids = new Set(map.queryRenderedFeatures(at, { layers: ["gems", "gems-dot"] }).map(g => g.properties.id)), near = x => distance(e.lngLat.toArray(), x.point);
   const gems = state.gems.filter(x => ids.has(x.id)).sort((a, b) => near(a) - near(b));
+  if (!gems.length) {
+    const spots = map.queryRenderedFeatures(at, { layers: ["atlas", "atlas-dot"] }).map(f => state.atlas[f.properties.n]).sort((a, b) => near(a) - near(b));
+    // De loin, des dizaines de points se touchent : on s'approche au lieu d'en ouvrir un au hasard.
+    if (spots.length) return map.getZoom() < 8 ? void map.easeTo({ center: e.lngLat, zoom: map.getZoom() + 2.5 }) : openPlace(spots[0]);
+  }
   if (gems.length) return gems.length > 1 ? openSeveral(gems) : openPlace(gems[0]);
   const r = map.queryRenderedFeatures(at, { layers: ["hikes-touch"] })[0], hike = r && state.hikes.find(x => x.id === r.properties.id);
   if (hike) openHike(hike);
@@ -187,7 +206,8 @@ const comeBack = () => goTo(state.me || state.scanned || DEMO.center, 13);
 function drawHint() {
   const zoom = map.getZoom(), far = zoom < CLOSE;
   const [text, act] = state.view || (state.tab === "gems" && far) ? []
-    : zoom < 5 ? ["Revenir aux lieux insolites", comeBack]
+    : zoom < 5 ? ["Revenir à ma zone", comeBack]
+    : far && state.atlas.length ? []
     : far ? ["Zoomer ici pour voir les lieux", () => goTo(here(), 12)]
     : state.loading ? ["Recherche des lieux…", null]
     : moved() ? ["Chercher dans cette zone", () => scan()]
@@ -207,10 +227,13 @@ async function scan(center = here()) {
   const hikes = findHikes(center, RADIUS); hikes.catch(() => {});
   const [p] = await Promise.allSettled([findPlaces(center, RADIUS)]);
   if (state.scanned !== same) return;
-  const byDistance = (a, b) => distance(center, a.point) - distance(center, b.point);
   state.loading = false;
-  state.failed = p.status === "rejected"; state.hikesLoading = true;
-  if (!state.failed) { state.radius = p.value.radius; state.places = p.value.places.filter(x => distance(center, x.point) <= state.radius).sort(byDistance); if (p.value.partial) toast("Une source ne répond pas : la liste est incomplète."); }
+  state.hikesLoading = true; state.radius = p.value?.radius || RADIUS;
+  state.places = withAtlas((p.value?.places || []).filter(x => distance(center, x.point) <= state.radius), center, state.radius);
+  state.next = nearestByType(state.atlas, center);
+  // Sans réseau, l'atlas embarqué suffit à remplir la liste.
+  state.failed = p.status === "rejected" && !state.places.length;
+  if (p.value?.partial) toast("Une source ne répond pas : la liste est incomplète.");
   drawPlaces(); drawHikes(); drawChips();
   if (state.view) drawHint(); else render();
   const [r] = await Promise.allSettled([hikes]);
@@ -228,7 +251,7 @@ const chips = new Map(CHIPS.map(k => [k, h("button", { class: "chip", style: `--
 $("#chips").append(...chips.values());
 function toggleType(k) {
   state.hidden.has(k) ? state.hidden.delete(k) : state.hidden.add(k);
-  drawChips(); TRADES[k] ? drawGems() : drawPlaces();
+  drawChips(); TRADES[k] ? drawGems() : drawPlaces(); drawAtlas();
   if (!state.view) render();
 }
 function drawChips() {
@@ -236,6 +259,7 @@ function drawChips() {
     b.setAttribute("aria-pressed", String(!state.hidden.has(k)));
     b.querySelector("small").textContent = TRADES[k] || state.loading || state.failed ? "" : String(state.places.filter(p => p.category === k).length);
   }
+  for (const n of farther()) chips.get(n.place.category).querySelector("small").textContent = `à ${formatDistance(n.away)}`;
   try { localStorage.setItem("sentiers-types", JSON.stringify([...state.hidden])); } catch { /* stockage refusé */ }
 }
 
@@ -287,10 +311,11 @@ function placeRow(p) {
 }
 function renderPlaces() {
   if (state.failed) return show(notice("Les lieux n'ont pas pu être chargés.", "Vérifie ta connexion, puis réessaie.", retry()));
-  const list = visiblePlaces();
-  if (!list.length) return show(notice(state.places.length ? "Tous les types de lieux sont masqués." : "Aucun lieu insolite recensé ici.", state.places.length ? "Réactive-les en haut de la carte." : "Déplace la carte, puis touche « Chercher dans cette zone »."));
+  const list = visiblePlaces(), more = farther().filter(n => !state.hidden.has(n.place.category));
+  const beyond = more.length ? [h("p", { class: "count" }, "Pas dans cette zone, mais un peu plus loin :"), h("ul", { class: "rows" }, more.map(n => placeRow(n.place)))] : [];
+  if (!list.length) return show(notice(state.places.length ? "Tous les types de lieux sont masqués." : "Aucun lieu insolite recensé ici.", state.places.length ? "Réactive-les en haut de la carte." : "Déplace la carte, puis touche « Chercher dans cette zone »."), ...beyond);
   show(h("p", { class: "count" }, `${list.length} ${list.length > 1 ? "lieux" : "lieu"} dans un rayon de ${state.radius / 1000} km, ${state.me ? "du plus proche de toi" : "du plus proche du centre"}`),
-    h("ul", { class: "rows" }, (state.me ? [...list].sort((a, b) => distance(state.me, a.point) - distance(state.me, b.point)) : list).map(placeRow)));
+    h("ul", { class: "rows" }, (state.me ? [...list].sort((a, b) => distance(state.me, a.point) - distance(state.me, b.point)) : list).map(placeRow)), ...beyond);
 }
 
 const gemRow = (g, far) => h("li", {}, h("button", { class: "row", onclick: () => openPlace(g) }, badge(g.category), h("span", {}, h("b", {}, g.name), h("small", {}, g.kind)), typeof far === "string" && h("em", {}, far)));
@@ -313,6 +338,19 @@ function seeWorld() {
   trip++; map.easeTo({ center: [lon, 8], zoom: wide.matches ? 1.4 : 0.8, pitch: 0, bearing: 0, padding: padding(), duration: 0 });
 }
 async function fetchGems() { try { state.gems = await loadGems(); drawGems(); } catch { state.gems = []; } if (state.tab === "gems" && !state.view) render(); }
+
+async function fetchAtlas() {
+  state.atlas = await loadAtlas();
+  if (!state.atlas.length) return; // la recherche autour de soi fonctionne sans
+  await ready;
+  map.getSource("atlas").setData({ type: "FeatureCollection", features: state.atlas.map((p, n) => ({ type: "Feature", geometry: { type: "Point", coordinates: p.point }, properties: { n, icon: p.category, color: CATEGORIES[p.category].color, order: p.name ? 3 : 4 } })) });
+  if (!state.loading && state.scanned) {
+    state.places = withAtlas(state.places, state.scanned, state.radius); state.next = nearestByType(state.atlas, state.scanned);
+    if (state.places.length) state.failed = false;
+  }
+  drawPlaces(); drawAtlas(); drawChips(); drawHint();
+  if (state.tab === "places" && !state.view) render();
+}
 
 const LENGTHS = { all: ["Toutes", () => true], short: ["Moins de 5 km", m => m && m < 5000], half: ["5 à 12 km", m => m >= 5000 && m <= 12000], day: ["Plus de 12 km", m => !m || m > 12000] };
 // Hors de France, la longueur n'est connue qu'à l'ouverture : pas de tri possible.
@@ -626,6 +664,6 @@ openSheet(wide.matches);
 map.setPadding(padding());
 wide.addEventListener("change", () => { openSheet(sheet.dataset.open === "true"); map.setPadding(padding()); });
 render();
-fetchGems();
+fetchGems(); fetchAtlas();
 refreshNotes().then(() => { if (!state.view) render(); });
 if (firstVisit) $("#welcome").showModal(); else scan();
